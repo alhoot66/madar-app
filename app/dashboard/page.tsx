@@ -5,11 +5,13 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {themeFor} from '../../lib/theme';
 import {applyTheme} from '../../lib/applyTheme';
+import {readProfile, isOffline} from '../../lib/offline';
 
 const modules: {name: string; href?: string}[] = [
   {name: 'اليوم', href: '/today'},
   {name: 'الطلاب والسلوك والمواظبة', href: '/classes'},
   {name: 'تقارير الغياب', href: '/classes'},
+  {name: 'جدول حصصي', href: '/timetable'},
   {name: 'الدرجات والكشوف'},
   {name: 'الاعتمادات والتوقيعات'},
 ];
@@ -66,7 +68,7 @@ export default function Dashboard() {
         if (data.active !== false && !window.location.search.includes('menu=1')) { router.replace('/today'); return; }
         applyTheme((data as unknown as Profile).schools?.school_type as 'boys' | 'girls' | null);
         setProfile(data as unknown as Profile); setReady(true);
-      } catch { router.replace('/login'); }
+      } catch { router.replace(readProfile() && isOffline() ? '/today' : '/login'); }
     })();
     return () => { active = false; };
   }, [router]);

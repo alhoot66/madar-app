@@ -6,11 +6,15 @@ import {useSchool} from '../../lib/useSchool';
 import {todayLocal} from '../../lib/dates';
 import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
+import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT, type AbsentRow} from '../../lib/alerts';
+import {PERIODS, currentPeriod, schoolWeekday} from '../../lib/schedule';
+import {flush, pendingCount} from '../../lib/offline';
 
 type Cls = {id: string; name: string};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
 type Att = {student_id: string; status: 'present' | 'absent' | 'late' | 'excused'};
 type Beh = {category: 'positive' | 'negative'};
+type Slot = {period: number; class_id: string};
 
 // شاشة «اليوم»: كل ما يهم المعلم أو الإدارة صباحًا في مكان واحد.
 export default function Today() {
@@ -20,6 +24,9 @@ export default function Today() {
   const [students, setStudents] = useState<Stu[]>([]);
   const [att, setAtt] = useState<Att[]>([]);
   const [beh, setBeh] = useState<Beh[]>([]);
+  const [absentHist, setAbsentHist] = useState<AbsentRow[]>([]);
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [pending, setPending] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [names, setNames] = useState(true);
@@ -37,13 +44,22 @@ export default function Today() {
       const [y, m, d] = day.split('-').map(Number);
       const from = new Date(y, m - 1, d).toISOString();
       const to = new Date(y, m - 1, d + 1).toISOString();
-      const [c, s, a, b] = await Promise.all([
+      const since = new Date(y, m - 1, d - 35);
+      const sinceDay = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`;
+      const wd = schoolWeekday(new Date(y, m - 1, d));
+      const {data: {session}} = await db.auth.getSession();
+      // ما حُفظ دون اتصال يُرفع أولًا حتى تظهر الأرقام صحيحة.
+      if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
+      setPending(pendingCount());
+      const [c, s, a, b, h, tt] = await Promise.all([
         fetchAll<Cls>((f, e) => db.from('classes').select('id,name').order('name').order('id').range(f, e)),
         fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').order('id').range(f, e)),
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
         fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(f, e)),
+        fetchAll<AbsentRow>((f, e) => db.from('attendance').select('student_id,day').eq('status', 'absent').gte('day', sinceDay).order('day').order('id').range(f, e)),
+        wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]), // الجدول اختياري: لا يعطّل الشاشة إن لم تُنفَّذ migration 011
       ]);
-      setClasses(c); setStudents(s); setAtt(a); setBeh(b); setLoaded(true);
+      setClasses(c); setStudents(s); setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
   }, [day]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
@@ -78,6 +94,19 @@ export default function Today() {
       .filter(s => status.get(s.id) === 'absent' || status.get(s.id) === 'late')
       .map(s => ({id: s.id, name: s.full_name, phone: s.guardian_phone, cls: cname.get(s.class_id) ?? '', status: status.get(s.id) as 'absent' | 'late'}));
   }, [students, att, classes]);
+
+  const alerts = useMemo(() => {
+    const recorded = new Set(att.map(r => r.student_id));
+    const name = new Map(students.map(x => [x.id, x]));
+    const cname = new Map(classes.map(c => [c.id, c.name]));
+    return repeatedAbsence(absentHist, recorded, day).flatMap(f => {
+      const st = name.get(f.studentId);
+      return st ? [{...f, name: st.full_name, phone: st.guardian_phone, cls: cname.get(st.class_id) ?? ''}] : [];
+    });
+  }, [absentHist, att, students, classes, day]);
+
+  const periodNow = currentPeriod(new Date());
+  const mySlots = slots.map(sl => ({...sl, cls: classes.find(c => c.id === sl.class_id)?.name ?? '', time: PERIODS.find(p => p.n === sl.period)?.start ?? ''}));
 
   const text = summaryText(summary, names);
 
@@ -116,6 +145,7 @@ export default function Today() {
 
       {error && <p role="alert" style={{color: '#a12222'}}>{error} <button type="button" onClick={load} style={btn}>إعادة المحاولة</button></p>}
       {!loaded && !error && <p>جارٍ تحميل بيانات اليوم...</p>}
+      {pending > 0 && <p role="status" style={{padding: '10px 14px', borderRadius: 12, background: '#fff4e5', color: '#6b3a00'}}>بانتظار الرفع: {pending} سجل غياب. سيُرفع عند عودة الاتصال.</p>}
 
       {loaded && <>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, margin: '16px 0'}}>
@@ -124,6 +154,35 @@ export default function Today() {
           {stat('متأخر', summary.counts.late, '#b26a00')}
           {stat('بعذر', summary.counts.excused, '#4a6072')}
         </div>
+
+        {alerts.length > 0 && (
+          <section style={{...box, marginBottom: 14, boxShadow: 'inset 0 0 0 1.5px #f5c6c1'}}>
+            <h2 style={{margin: '0 0 4px', fontSize: 18, color: '#a12222'}}>غياب متكرر يحتاج متابعة</h2>
+            <p style={{margin: '0 0 10px', fontSize: 14, color: '#4a6072'}}>غياب {STREAK_LIMIT} أيام دراسية متتالية، أو {MONTH_LIMIT} أيام فأكثر هذا الشهر.</p>
+            <div style={{display: 'grid', gap: 8}}>
+              {alerts.map(a => (
+                <div key={a.studentId} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10}}>
+                  <span><strong>{a.name}</strong> <small style={{color: '#4a6072'}}>({a.cls} — {a.streak >= STREAK_LIMIT ? `${a.streak} أيام متتالية` : `${a.month} أيام هذا الشهر`})</small></span>
+                  <a href={waLink(parentMessage(a.name, 'absent', {school, girls, day}), a.phone)} target="_blank" rel="noopener noreferrer" style={btn}>رسالة لولي الأمر</a>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {mySlots.length > 0 && (
+          <section style={{...box, marginBottom: 14}}>
+            <h2 style={{margin: '0 0 10px', fontSize: 18}}>حصصك اليوم</h2>
+            <div style={{display: 'grid', gap: 8}}>
+              {mySlots.map(sl => (
+                <div key={sl.period} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, background: sl.period === periodNow ? t.soft : 'transparent'}}>
+                  <span><strong>الحصة {sl.period}</strong> <small style={{color: '#4a6072'}}>{sl.time} — {sl.cls}{sl.period === periodNow ? ' (الآن)' : ''}</small></span>
+                  <Link href={`/classes/attendance?id=${sl.class_id}`} style={btn}>الغياب</Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section style={{...box, marginBottom: 14}}>
           <h2 style={{margin: '0 0 10px', fontSize: 18}}>{manager ? 'الفصول' : 'فصولك'} — سُجّل {summary.classesRecorded} من {summary.classesTotal}</h2>
@@ -174,6 +233,7 @@ export default function Today() {
 
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
+          <Link href="/timetable" style={btn}>جدول حصصي</Link>
           <Link href="/dashboard?menu=1" style={btn}>كل الأقسام</Link>
         </div>
       </>}

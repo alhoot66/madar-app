@@ -6,9 +6,9 @@ import {supabase} from '../../lib/supabase';
 import {DEFAULT_ADMIN_PIN, checkPin, changePin, isDefaultPin, markUnlocked, isUnlocked, lockAdmin} from '../../lib/admin-pin';
 import {themeFor} from '../../lib/theme';
 
-const card: React.CSSProperties = {background: 'white', borderRadius: 18, boxShadow: '0 4px 14px rgba(23,63,104,0.07)', overflow: 'hidden'};
+const card: React.CSSProperties = {background: 'white', borderRadius: 18, boxShadow: '0 4px 14px rgba(74,15,36,0.07)', overflow: 'hidden'};
 const row: React.CSSProperties = {display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px', borderBottom: '1px solid #e6edf4'};
-const keyStyle = (c: string): React.CSSProperties => ({height: 64, border: 0, borderRadius: 18, background: 'white', boxShadow: '0 3px 10px rgba(23,63,104,0.08)', color: c, fontFamily: 'inherit', fontSize: 26, fontWeight: 700, cursor: 'pointer'});
+const keyStyle = (c: string): React.CSSProperties => ({height: 64, border: 0, borderRadius: 18, background: 'white', boxShadow: '0 3px 10px rgba(74,15,36,0.08)', color: c, fontFamily: 'inherit', fontSize: 26, fontWeight: 700, cursor: 'pointer'});
 
 type Profile = {role: string; full_name: string; schools: {name: string; school_type: string | null} | null};
 
@@ -55,7 +55,7 @@ export default function Admin() {
       <div role="img" aria-label={`أُدخل ${pin.length} من 4`} style={{display: 'flex', gap: 18, margin: '16px 0', direction: 'ltr'}}>
         {[0, 1, 2, 3].map(i => <span key={i} style={{width: 20, height: 20, borderRadius: '50%', border: `2px solid ${t.primary}`, background: i < pin.length ? t.primary : 'transparent'}}/>)}
       </div>
-      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: '#e3eef8', fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
+      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: '#f8e8ed', fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
       <div style={{flex: 1}}/>
       <div style={{width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, direction: 'ltr'}}>

@@ -9,7 +9,7 @@ type ClassRow = {id: string; name: string};
 type Subject = {id: string; name: string};
 type Assignment = {id: string; teacher_id: string; class_id: string; subject_id: string};
 
-const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(23,63,104,0.07)'};
+const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
 const COMMON_SUBJECTS = ['القرآن الكريم', 'الدراسات الإسلامية', 'لغتي', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'الدراسات الاجتماعية', 'المهارات الرقمية', 'التربية الفنية', 'التربية البدنية'];
 
 export default function Assignments() {

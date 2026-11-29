@@ -117,26 +117,26 @@ function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
 function Back({onPress}: {onPress: () => void}) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12} style={{alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center'}}>
-      <Text style={{color: '#173f68', fontWeight: '700', fontSize: 16}}>رجوع ›</Text>
+      <Text style={{color: '#8c1d40', fontWeight: '700', fontSize: 16}}>رجوع ›</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  heading: {fontSize: 21, fontWeight: '700', color: '#173f68', textAlign: 'right'},
+  heading: {fontSize: 21, fontWeight: '700', color: '#8c1d40', textAlign: 'right'},
   label: {fontWeight: '700', color: '#24384a', textAlign: 'right'},
   muted: {color: '#64748b', textAlign: 'right'},
-  hint: {backgroundColor: '#e3eef8', padding: 10, borderRadius: 10, fontSize: 13, textAlign: 'right', color: '#24384a'},
+  hint: {backgroundColor: '#f8e8ed', padding: 10, borderRadius: 10, fontSize: 13, textAlign: 'right', color: '#24384a'},
   error: {color: '#a12222', textAlign: 'right'},
   row: {backgroundColor: 'white', minHeight: 54, paddingHorizontal: 18, borderRadius: 14, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between'},
   rowText: {fontSize: 16, color: '#24384a'},
   chevron: {fontSize: 22, color: '#9fb0c0'},
   tab: {flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: '#d5dee7', backgroundColor: 'white', alignItems: 'center', justifyContent: 'center'},
-  tabOn: {backgroundColor: '#173f68', borderColor: '#173f68'},
+  tabOn: {backgroundColor: '#8c1d40', borderColor: '#8c1d40'},
   tabText: {fontWeight: '700', color: '#24384a'},
   input: {backgroundColor: 'white', borderColor: '#b9cbd8', borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl'},
-  button: {backgroundColor: '#173f68', minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center'},
+  button: {backgroundColor: '#8c1d40', minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center'},
   buttonText: {color: 'white', fontWeight: '700', fontSize: 16},
-  outline: {minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: '#173f68', alignItems: 'center', justifyContent: 'center'},
-  outlineText: {color: '#173f68', fontWeight: '700', fontSize: 16},
+  outline: {minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: '#8c1d40', alignItems: 'center', justifyContent: 'center'},
+  outlineText: {color: '#8c1d40', fontWeight: '700', fontSize: 16},
 });

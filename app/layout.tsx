@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#173f68',
+  themeColor: '#8c1d40',
   width: 'device-width',
   initialScale: 1,
 };
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="ar" dir="rtl">
-      <body style={{margin: 0, background: '#f2f6fb', fontFamily: 'system-ui,Arial', color: '#173f68'}}>
+      <body style={{margin: 0, background: '#fbf5f7', fontFamily: 'system-ui,Arial', color: '#8c1d40'}}>
         <script dangerouslySetInnerHTML={{__html: EARLY_THEME_SCRIPT}} />
         <PwaRegister />
         {children}

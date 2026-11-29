@@ -129,7 +129,7 @@ export default function Today() {
           {classes.length === 0 && <p style={{margin: 0}}>لا توجد فصول ظاهرة لك بعد.{manager ? ' أضفها من «الفصول والطلاب».' : ' اطلب من الإدارة إسنادك إلى فصل.'}</p>}
           <div style={{display: 'grid', gap: 8}}>
             {summary.classes.map((c, i) => (
-              <div key={classes[i].id} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? '1px solid #e3eef8' : 0}}>
+              <div key={classes[i].id} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? '1px solid #f8e8ed' : 0}}>
                 <div>
                   <strong>{c.name}</strong>
                   <div style={{fontSize: 14, color: c.recorded ? '#1d6f6b' : '#b26a00'}}>

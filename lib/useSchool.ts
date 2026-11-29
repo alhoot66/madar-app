@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {supabase} from './supabase';
 import {themeFor, type Theme} from './theme';
+import {applyTheme} from './applyTheme';
 
 export type SchoolProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
 
@@ -20,7 +21,7 @@ export function useSchool(): {ready: boolean; profile: SchoolProfile | null; the
         if (!user) { router.replace('/login'); return; }
         const {data, error} = await db.from('profiles').select('role,school_id,active,schools(name,school_type)').eq('user_id', user.id).single();
         if (error || !data || data.active === false) { router.replace('/dashboard'); return; }
-        if (active) { setProfile(data as unknown as SchoolProfile); setReady(true); }
+        if (active) { setProfile(data as unknown as SchoolProfile); applyTheme((data as unknown as SchoolProfile).schools?.school_type as 'boys' | 'girls' | null); setReady(true); }
       } catch { router.replace('/login'); }
     })();
     return () => { active = false; };

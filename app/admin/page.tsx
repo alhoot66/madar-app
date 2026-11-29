@@ -6,10 +6,9 @@ import {supabase} from '../../lib/supabase';
 import {DEFAULT_ADMIN_PIN, checkPin, changePin, isDefaultPin, markUnlocked, isUnlocked, lockAdmin} from '../../lib/admin-pin';
 import {themeFor} from '../../lib/theme';
 
-const navy = '#173f68';
-const card: React.CSSProperties = {background: 'white', borderRadius: 18, boxShadow: '0 4px 14px rgba(23,63,104,0.07)', overflow: 'hidden'};
+const card: React.CSSProperties = {background: 'white', borderRadius: 18, boxShadow: '0 4px 14px rgba(74,15,36,0.07)', overflow: 'hidden'};
 const row: React.CSSProperties = {display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px', borderBottom: '1px solid #e6edf4'};
-const keyStyle: React.CSSProperties = {height: 64, border: 0, borderRadius: 18, background: 'white', boxShadow: '0 3px 10px rgba(23,63,104,0.08)', color: navy, fontFamily: 'inherit', fontSize: 26, fontWeight: 700, cursor: 'pointer'};
+const keyStyle = (c: string): React.CSSProperties => ({height: 64, border: 0, borderRadius: 18, background: 'white', boxShadow: '0 3px 10px rgba(74,15,36,0.08)', color: c, fontFamily: 'inherit', fontSize: 26, fontWeight: 700, cursor: 'pointer'});
 
 type Profile = {role: string; full_name: string; schools: {name: string; school_type: string | null} | null};
 
@@ -47,27 +46,27 @@ export default function Admin() {
   }
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحقق من صلاحيات الدخول...</main>;
+  const t = themeFor(profile?.schools?.school_type as 'boys' | 'girls' | null);
 
   if (!unlocked) return (
     <main style={{maxWidth: 420, margin: 'auto', padding: '56px 24px 28px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', minHeight: '100vh', boxSizing: 'border-box'}}>
       <h1 style={{margin: 0, fontSize: 26}}>قسم الإدارة</h1>
       <p style={{color: '#4a6072'}}>أدخل الرقم السري للإدارة</p>
       <div role="img" aria-label={`أُدخل ${pin.length} من 4`} style={{display: 'flex', gap: 18, margin: '16px 0', direction: 'ltr'}}>
-        {[0, 1, 2, 3].map(i => <span key={i} style={{width: 20, height: 20, borderRadius: '50%', border: `2px solid ${navy}`, background: i < pin.length ? navy : 'transparent'}}/>)}
+        {[0, 1, 2, 3].map(i => <span key={i} style={{width: 20, height: 20, borderRadius: '50%', border: `2px solid ${t.primary}`, background: i < pin.length ? t.primary : 'transparent'}}/>)}
       </div>
-      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: '#e3eef8', fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
+      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: '#f8e8ed', fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
       <div style={{flex: 1}}/>
       <div style={{width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, direction: 'ltr'}}>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => <button key={d} type="button" style={keyStyle} onClick={() => press(d)}>{d}</button>)}
-        <button type="button" style={{...keyStyle, background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => router.push('/dashboard')}>رجوع</button>
-        <button type="button" style={keyStyle} onClick={() => press('0')}>0</button>
-        <button type="button" style={{...keyStyle, background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => setPin(pin.slice(0, -1))}>مسح</button>
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => <button key={d} type="button" style={keyStyle(t.primary)} onClick={() => press(d)}>{d}</button>)}
+        <button type="button" style={{...keyStyle(t.primary), background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => router.push('/dashboard')}>رجوع</button>
+        <button type="button" style={keyStyle(t.primary)} onClick={() => press('0')}>0</button>
+        <button type="button" style={{...keyStyle(t.primary), background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => setPin(pin.slice(0, -1))}>مسح</button>
       </div>
     </main>
   );
 
-  const t = themeFor(profile?.schools?.school_type as 'boys' | 'girls' | null);
   const typeLabel = profile?.schools?.school_type === 'girls' ? 'بنات' : profile?.schools?.school_type === 'boys' ? 'بنين' : '';
   return (
     <main style={{maxWidth: 520, margin: 'auto', padding: 20}}>
@@ -94,14 +93,14 @@ export default function Admin() {
       )}
 
       <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>الحماية</h2>
-      <ChangePin onChanged={() => setUsingDefault(false)} usingDefault={usingDefault}/>
+      <ChangePin onChanged={() => setUsingDefault(false)} usingDefault={usingDefault} color={t.primary}/>
 
-      <Link href="/dashboard" style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${navy}`, borderRadius: 14, color: navy, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href="/dashboard" style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${t.primary}`, borderRadius: 14, color: t.primary, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }
 
-function ChangePin({onChanged, usingDefault}: {onChanged: () => void; usingDefault: boolean}) {
+function ChangePin({onChanged, usingDefault, color}: {onChanged: () => void; usingDefault: boolean; color: string}) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState('');
@@ -119,7 +118,7 @@ function ChangePin({onChanged, usingDefault}: {onChanged: () => void; usingDefau
       {usingDefault && <small style={{color: '#8a4b00'}}>الرقم الحالي هو الافتراضي (1234). غيّره حتى لا يدخل غير المدير.</small>}
       <label>الرقم الحالي<input type="password" inputMode="numeric" maxLength={4} required value={current} onChange={e => setCurrent(e.target.value)} style={input}/></label>
       <label>الرقم الجديد (4 أرقام)<input type="password" inputMode="numeric" maxLength={4} required value={next} onChange={e => setNext(e.target.value)} style={input}/></label>
-      <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: navy, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الحفظ' : 'حفظ الرقم الجديد'}</button>
+      <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: color, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الحفظ' : 'حفظ الرقم الجديد'}</button>
       {msg && <p role="status" style={{margin: 0}}>{msg}</p>}
     </form>
   );

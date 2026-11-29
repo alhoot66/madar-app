@@ -4,8 +4,10 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {themeFor} from '../../lib/theme';
+import {applyTheme} from '../../lib/applyTheme';
 
 const modules: {name: string; href?: string}[] = [
+  {name: 'اليوم', href: '/today'},
   {name: 'الطلاب والسلوك والمواظبة', href: '/classes'},
   {name: 'تقارير الغياب', href: '/classes'},
   {name: 'الدرجات والكشوف'},
@@ -59,7 +61,11 @@ export default function Dashboard() {
           else if (joinResult !== null) { router.replace(`/join?error=${encodeURIComponent(joinResult)}`); return; }
         }
         if (error || !data) { router.replace('/register'); return; }
-        if (active) { setProfile(data as unknown as Profile); setReady(true); }
+        if (!active) return;
+        // «اليوم» هي الصفحة الرئيسية؛ اللوحة الكاملة تُفتح بـ ?menu=1.
+        if (data.active !== false && !window.location.search.includes('menu=1')) { router.replace('/today'); return; }
+        applyTheme((data as unknown as Profile).schools?.school_type as 'boys' | 'girls' | null);
+        setProfile(data as unknown as Profile); setReady(true);
       } catch { router.replace('/login'); }
     })();
     return () => { active = false; };

@@ -4,7 +4,7 @@ export const metadata = {title: 'سياسة الخصوصية — مَدَار'};
 
 // صفحة عامة (بدون تسجيل دخول) كما تشترطها متاجر التطبيقات.
 export default function Privacy() {
-  const h: React.CSSProperties = {marginBottom: 6, color: '#173f68'};
+  const h: React.CSSProperties = {marginBottom: 6, color: '#8c1d40'};
   return (
     <main style={{maxWidth: 720, margin: 'auto', padding: 24, lineHeight: 1.9}}>
       <h1>سياسة الخصوصية</h1>
@@ -14,7 +14,7 @@ export default function Privacy() {
       <ul>
         <li><b>بيانات الحساب:</b> الاسم والبريد الإلكتروني ورقم الجوال (للمدير) ودور المستخدم.</li>
         <li><b>بيانات المدرسة:</b> اسم المدرسة ونوعها (بنين/بنات).</li>
-        <li><b>بيانات الطلاب:</b> الاسم والفصل، وسجلات الغياب والسلوك والدرجات التي يدخلها المعلمون. لا نطلب رقم الهوية.</li>
+        <li><b>بيانات الطلاب:</b> الاسم والفصل، وسجلات الغياب والسلوك والدرجات التي يدخلها المعلمون. لا نطلب رقم الهوية. ويمكن للمدرسة حفظ رقم جوال ولي الأمر (اختياري) لإرسال رسائل الغياب.</li>
       </ul>
 
       <h2 style={h}>كيف نستخدمها</h2>
@@ -33,7 +33,7 @@ export default function Privacy() {
       <h2 style={h}>التواصل</h2>
       <p>للاستفسار عن الخصوصية، تواصل مع مطوّر التطبيق عبر البريد المذكور في صفحة التطبيق في المتجر.</p>
 
-      <p><Link href="/login" style={{color: '#173f68', fontWeight: 700}}>العودة</Link></p>
+      <p><Link href="/login" style={{color: '#8c1d40', fontWeight: 700}}>العودة</Link></p>
     </main>
   );
 }

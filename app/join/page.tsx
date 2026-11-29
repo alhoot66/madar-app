@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 
-const navy = '#173f68';
+const navy = '#8c1d40';
 
 export default function Join() {
   const router = useRouter();
@@ -79,7 +79,7 @@ export default function Join() {
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
         <label style={label}>رمز الدعوة<input required autoCapitalize="characters" maxLength={6} value={code} onChange={e => setCode(e.target.value.toUpperCase())} style={{...input, direction: 'ltr', textAlign: 'center', fontSize: 22, letterSpacing: 6}}/></label>
         {signedInAs !== null ? (
-          <p style={{margin: 0, padding: '10px 14px', borderRadius: 12, background: '#e3eef8', fontSize: 14}}>
+          <p style={{margin: 0, padding: '10px 14px', borderRadius: 12, background: '#f8e8ed', fontSize: 14}}>
             مسجّل الدخول بالبريد <b style={{direction: 'ltr', display: 'inline-block'}}>{signedInAs}</b>.{' '}
             <button type="button" onClick={signOut} style={{background: 'none', border: 0, padding: 0, color: navy, fontFamily: 'inherit', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer'}}>استخدم بريدًا آخر</button>
           </p>

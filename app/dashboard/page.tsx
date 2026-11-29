@@ -8,6 +8,7 @@ import {themeFor} from '../../lib/theme';
 const modules: {name: string; href?: string}[] = [
   {name: 'الطلاب والسلوك والمواظبة', href: '/classes'},
   {name: 'تقارير الغياب', href: '/classes'},
+  {name: 'جدول الحصص', href: '/schedule'},
   {name: 'الدرجات والكشوف'},
   {name: 'الاعتمادات والتوقيعات'},
 ];

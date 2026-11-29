@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
+import {parentMessage, waLink} from '../../../lib/messages';
 
 type Student = {id: string; full_name: string};
 type Status = 'present' | 'absent' | 'late' | 'excused';
@@ -18,7 +19,7 @@ export default function AttendancePage() {
 
 function Attendance() {
   const id = useSearchParams().get('id') ?? '';
-  const {ready, theme: t} = useSchool();
+  const {ready, profile, theme: t} = useSchool();
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
   const [day, setDay] = useState(todayLocal());
@@ -95,7 +96,13 @@ function Attendance() {
       <div style={{display: 'grid', gap: 8}}>
         {students.map(s => (
           <div key={s.id} style={{background: 'white', borderRadius: 14, padding: '10px 14px'}}>
-            <div style={{fontWeight: 700, marginBottom: 8}}>{s.full_name}</div>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8}}>
+              <span style={{fontWeight: 700}}>{s.full_name}</span>
+              {saved && ((marks[s.id] === 'absent') || (marks[s.id] === 'late')) && (
+                <a target="_blank" rel="noopener noreferrer" style={{color: t.primary, fontWeight: 700, fontSize: 14}}
+                  href={waLink(parentMessage(s.full_name, marks[s.id] as 'absent' | 'late', {school: profile?.schools?.name || 'المدرسة', girls: profile?.schools?.school_type === 'girls', day}))}>رسالة لولي الأمر</a>
+              )}
+            </div>
             <div role="group" aria-label={`حالة ${s.full_name}`} style={{display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 6}}>
               {ORDER.map(st => {
                 const on = (marks[s.id] ?? 'present') === st;

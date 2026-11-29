@@ -89,8 +89,8 @@ function ClassStudents() {
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
-        <h1 style={{margin: 0}}>إضافة طلاب</h1>
-        <p style={{margin: '6px 0 0'}}>إلى فصل: {className} — فيه الآن {students.length} طالب</p>
+        <h1 style={{margin: 0}}>{canManage ? 'إضافة طلاب' : 'طلاب الفصل'}</h1>
+        <p style={{margin: '6px 0 0'}}>فصل: {className} — فيه الآن {students.length} طالب</p>
       </div>
 
       <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12}}>
@@ -111,6 +111,7 @@ function ClassStudents() {
         </form>
       ))}
 
+      {canManage ? (
       <div style={{marginTop: 18, display: 'grid', gap: 10}}>
         <label htmlFor="names" style={{fontWeight: 700}}>الصق أسماء الطلاب، اسم في كل سطر</label>
         <button type="button" onClick={() => setGuide(true)} style={{justifySelf: 'start', background: 'none', border: 0, padding: '6px 0', color: t.primary, fontFamily: 'inherit', fontSize: 15, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer'}}>كيف أنسخ الأسماء من نور؟</button>
@@ -131,8 +132,12 @@ function ClassStudents() {
         {error && <p role="alert" style={{margin: 0, color: '#a12222'}}>{error}</p>}
       </div>
 
+      ) : (
+        <p style={{margin: '18px 0 0', padding: '12px 14px', borderRadius: 12, background: t.soft}}>أسماء الطلاب يضيفها مدير المدرسة أو الوكيل. إن كان ناقصًا أحد طلابك فأبلغ الإدارة.</p>
+      )}
+
       {students.length > 0 && (
-        <details style={{marginTop: 20, background: 'white', borderRadius: 16, padding: '14px 16px'}}>
+        <details open={!canManage} style={{marginTop: 20, background: 'white', borderRadius: 16, padding: '14px 16px'}}>
           <summary>طلاب الفصل ({students.length})</summary>
           <ol style={{paddingInlineStart: 22}}>{students.map(s => (
             <li key={s.id} style={{padding: '4px 0'}}>

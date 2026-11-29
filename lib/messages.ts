@@ -71,7 +71,9 @@ export function summaryCard(s: Summary, colors: {primary: string; accent: string
   const cw = (W - 44 * 2 - 18 * 3) / 4;
   cells.forEach(([label, n, col], i) => {
     const left = W - 44 - (i + 1) * cw - i * 18;
-    x.fillStyle = 'white'; x.beginPath(); x.roundRect(left, 215, cw, 190, 22); x.fill();
+    x.fillStyle = 'white'; x.beginPath();
+    if (x.roundRect) x.roundRect(left, 215, cw, 190, 22); else x.rect(left, 215, cw, 190);
+    x.fill();
     x.textAlign = 'center'; x.fillStyle = col;
     x.font = 'bold 72px sans-serif'; x.fillText(String(n), left + cw / 2, 285);
     x.font = '30px sans-serif'; x.fillText(label, left + cw / 2, 365);

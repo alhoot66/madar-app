@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="ar" dir="rtl">
-      <body style={{margin: 0, background: '#fbf5f7', fontFamily: 'system-ui,Arial', color: '#8c1d40'}}>
+      <body style={{margin: 0, background: '#fbf5f7', fontFamily: 'system-ui,Arial', color: '#4a0f24'}}>
         <script dangerouslySetInnerHTML={{__html: EARLY_THEME_SCRIPT}} />
         <PwaRegister />
         {children}

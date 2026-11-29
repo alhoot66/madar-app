@@ -38,10 +38,10 @@ export default function Today() {
       const from = new Date(y, m - 1, d).toISOString();
       const to = new Date(y, m - 1, d + 1).toISOString();
       const [c, s, a, b] = await Promise.all([
-        fetchAll<Cls>((f, e) => db.from('classes').select('id,name').order('name').range(f, e)),
-        fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').range(f, e)),
+        fetchAll<Cls>((f, e) => db.from('classes').select('id,name').order('name').order('id').range(f, e)),
+        fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').order('id').range(f, e)),
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
-        fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').range(f, e)),
+        fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(f, e)),
       ]);
       setClasses(c); setStudents(s); setAtt(a); setBeh(b); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
@@ -85,7 +85,8 @@ export default function Today() {
     try { await navigator.clipboard.writeText(text); setNote('تم نسخ الملخص'); } catch { setNote('تعذر النسخ، استخدم زر واتساب'); }
   }
   async function shareCard() {
-    const blob = await summaryCard(summary, t);
+    let blob: Blob | null = null;
+    try { blob = await summaryCard(summary, t); } catch { blob = null; }
     if (!blob) { setNote('تعذر إنشاء الصورة'); return; }
     const file = new File([blob], `madar-${day}.png`, {type: 'image/png'});
     if (navigator.canShare?.({files: [file]})) {

@@ -28,6 +28,9 @@ function ClassStudents() {
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState(false);
   const [commentFor, setCommentFor] = useState<Student | null>(null);
+  const [moving, setMoving] = useState<Student | null>(null);
+  const [otherClasses, setOtherClasses] = useState<{id: string; name: string}[]>([]);
+  const [target, setTarget] = useState('');
 
   async function load() {
     const db = supabase();
@@ -65,6 +68,27 @@ function ClassStudents() {
     setError(''); setMsg('');
     const {error} = await supabase().from('students').delete().eq('id', s.id);
     if (error) setError('تعذر حذف الطالب. قد تكون له درجات أو سجلات مرتبطة.'); else load();
+  }
+
+  async function startMove(st: Student) {
+    setMoving(st); setTarget(''); setError(''); setMsg('');
+    if (otherClasses.length === 0) {
+      const {data} = await supabase().from('classes').select('id,name').neq('id', id).order('name');
+      setOtherClasses(data ?? []);
+    }
+  }
+
+  async function confirmMove() {
+    if (!moving || !target) return;
+    setBusy(true); setError(''); setMsg('');
+    const {data, error} = await supabase().from('students').update({class_id: target}).eq('id', moving.id).select('id');
+    setBusy(false);
+    if (error || !data?.length) {
+      setError(error?.code === '23505' ? 'يوجد طالب بالاسم نفسه في الفصل الآخر. راجع الأسماء أولًا.' : 'تعذر نقل الطالب. حاول مرة أخرى.');
+      return;
+    }
+    const to = otherClasses.find(c => c.id === target)?.name ?? '';
+    setMsg(`تم نقل ${moving.full_name} إلى ${to}`); setMoving(null); load();
   }
 
   async function renameClass(e: React.FormEvent) {
@@ -145,6 +169,7 @@ function ClassStudents() {
                 {s.full_name}
                 <span style={{display: 'flex', gap: 6}}>
                   <button type="button" onClick={() => setCommentFor(s)} aria-label={`كتابة ملاحظة عن ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>ملاحظة</button>
+                  {canManage && <button type="button" onClick={() => startMove(s)} aria-label={`نقل ${s.full_name} إلى فصل آخر`} style={{...smallBtn, minHeight: 32, color: t.primary}}>نقل</button>}
                   {canManage && <button type="button" onClick={() => removeStudent(s)} aria-label={`حذف ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: '#a12222'}}>حذف</button>}
                 </span>
               </span>
@@ -154,6 +179,21 @@ function ClassStudents() {
       )}
 
       <Link href="/classes" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الفصول</Link>
+
+      {moving && (
+        <div role="dialog" aria-modal="true" aria-label="نقل طالب" style={{position: 'fixed', inset: 0, background: 'rgba(15,44,73,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center'}}>
+          <div style={{background: 'white', width: '100%', maxWidth: 520, borderRadius: '24px 24px 0 0', padding: '20px 22px 26px', display: 'grid', gap: 10}}>
+            <h2 style={{margin: 0, color: t.primary}}>نقل {moving.full_name}</h2>
+            <p style={{margin: 0}}>من فصل {className}. يبقى سجل الغياب والسلوك مع الطالب، ويراه معلمو الفصل الجديد، ولا يراه معلمو هذا الفصل بعد النقل.</p>
+            <select aria-label="الفصل الجديد" value={target} onChange={e => setTarget(e.target.value)} style={{padding: 12, borderRadius: 12, border: '1.5px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}>
+              <option value="">اختر الفصل الجديد</option>
+              {otherClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <button type="button" disabled={busy || !target} onClick={confirmMove} style={{height: 50, border: 0, borderRadius: 14, background: target ? t.primary : '#9fb0c0', color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700}}>{busy ? 'جارٍ النقل' : 'نقل الطالب'}</button>
+            <button type="button" onClick={() => setMoving(null)} style={{height: 44, borderRadius: 12, border: '1px solid #d5dee7', background: 'white', fontFamily: 'inherit', fontWeight: 700}}>إلغاء</button>
+          </div>
+        </div>
+      )}
 
       {commentFor && <StudentComment student={commentFor} theme={t} onClose={() => setCommentFor(null)}/>}
 

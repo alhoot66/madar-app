@@ -31,6 +31,7 @@ function ClassStudents() {
   const [moving, setMoving] = useState<Student | null>(null);
   const [otherClasses, setOtherClasses] = useState<{id: string; name: string}[]>([]);
   const [target, setTarget] = useState('');
+  const [moves, setMoves] = useState<{id: string; student_name: string; from_class_id: string | null; from_class_name: string; to_class_name: string; moved_at: string}[]>([]);
 
   async function load() {
     const db = supabase();
@@ -41,6 +42,8 @@ function ClassStudents() {
     if (c.error) { setError('تعذر تحميل الفصل'); return; }
     setClassName(c.data.name);
     setStudents(s.data ?? []);
+    const m = await db.from('student_transfers').select('id,student_name,from_class_id,from_class_name,to_class_name,moved_at').or(`from_class_id.eq.${id},to_class_id.eq.${id}`).order('moved_at', {ascending: false}).limit(15);
+    setMoves(m.data ?? []);
   }
   useEffect(() => { if (ready && id) load(); }, [ready, id]);
 
@@ -175,6 +178,20 @@ function ClassStudents() {
               </span>
             </li>
           ))}</ol>
+        </details>
+      )}
+
+      {moves.length > 0 && (
+        <details style={{marginTop: 14, background: 'white', borderRadius: 16, padding: '14px 16px'}}>
+          <summary>حركة الطلاب ({moves.length})</summary>
+          <ul style={{paddingInlineStart: 20, lineHeight: 1.9}}>
+            {moves.map(m => (
+              <li key={m.id}>
+                {m.from_class_id === id ? <>نُقل <b>{m.student_name}</b> إلى {m.to_class_name}</> : <>انضم <b>{m.student_name}</b> من {m.from_class_name}</>}
+                <small style={{color: '#4a6072'}}> — {new Date(m.moved_at).toLocaleDateString('ar-SA')}</small>
+              </li>
+            ))}
+          </ul>
         </details>
       )}
 

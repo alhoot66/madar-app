@@ -93,6 +93,11 @@ function ClassStudents() {
         <p style={{margin: '6px 0 0'}}>إلى فصل: {className} — فيه الآن {students.length} طالب</p>
       </div>
 
+      <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12}}>
+        <Link href={`/classes/attendance?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', background: t.primary, color: 'white', border: 0, minHeight: 46}}>تسجيل الغياب</Link>
+        <Link href={`/classes/behavior?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: t.primary, minHeight: 46}}>السلوك</Link>
+      </div>
+
       {canManage && (editingName === null ? (
         <div style={{display: 'flex', gap: 8, marginTop: 12}}>
           <button type="button" onClick={() => setEditingName(className)} style={{...smallBtn, color: t.primary}}>تعديل اسم الفصل</button>

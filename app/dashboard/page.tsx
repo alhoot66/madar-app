@@ -94,7 +94,8 @@ export default function Dashboard() {
           ? <Link key={m.name} href={m.href} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary, textDecoration: 'none'}}><h3>{m.name}</h3><small>متاح</small></Link>
           : <section key={m.name} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary, opacity: 0.7}}><h3>{m.name}</h3><small>قيد التطوير</small></section>)}
       </div>
-      <Link href="/classes" style={{display: 'block', marginTop: 24, padding: 16, textAlign: 'center', background: 'white', color: t.primary, border: `1.5px solid ${t.primary}`, borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>الفصول والطلاب</Link>
+      {(profile?.role === 'admin' || profile?.role === 'deputy') && <Link href="/overview" style={{display: 'block', marginTop: 24, padding: 16, textAlign: 'center', background: t.header, color: 'white', borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>متابعة المعلمين وحصصهم</Link>}
+      <Link href="/classes" style={{display: 'block', marginTop: 12, padding: 16, textAlign: 'center', background: 'white', color: t.primary, border: `1.5px solid ${t.primary}`, borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>الفصول والطلاب</Link>
       <Link href="/admin" style={{display: 'block', marginTop: 12, padding: 16, textAlign: 'center', background: t.primary, color: 'white', borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>قسم الإدارة</Link>
       <Link href="/account" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary}}>الحساب وحذف البيانات</Link>
       <Link href="/privacy" style={{display: 'block', marginTop: 8, textAlign: 'center', color: t.primary}}>سياسة الخصوصية</Link>

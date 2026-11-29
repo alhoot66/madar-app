@@ -7,7 +7,7 @@ import {useSchool} from '../../../lib/useSchool';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
 import {parentMessage, waLink} from '../../../lib/messages';
 
-type Student = {id: string; full_name: string};
+type Student = {id: string; full_name: string; guardian_phone: string | null};
 type Status = 'present' | 'absent' | 'late' | 'excused';
 const ORDER: Status[] = ['present', 'absent', 'late', 'excused'];
 const COLOR: Record<Status, string> = {present: '#1d6f6b', absent: '#a12222', late: '#b26a00', excused: '#4a6072'};
@@ -35,7 +35,7 @@ function Attendance() {
       const db = supabase();
       const [c, s] = await Promise.all([
         db.from('classes').select('name').eq('id', id).single(),
-        db.from('students').select('id,full_name').eq('class_id', id).order('full_name'),
+        db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
       ]);
       if (c.error || s.error) { setError('تعذر تحميل الفصل'); return; }
       setClassName(c.data.name); setStudents(s.data ?? []);
@@ -100,7 +100,7 @@ function Attendance() {
               <span style={{fontWeight: 700}}>{s.full_name}</span>
               {saved && ((marks[s.id] === 'absent') || (marks[s.id] === 'late')) && (
                 <a target="_blank" rel="noopener noreferrer" style={{color: t.primary, fontWeight: 700, fontSize: 14}}
-                  href={waLink(parentMessage(s.full_name, marks[s.id] as 'absent' | 'late', {school: profile?.schools?.name || 'المدرسة', girls: profile?.schools?.school_type === 'girls', day}))}>رسالة لولي الأمر</a>
+                  href={waLink(parentMessage(s.full_name, marks[s.id] as 'absent' | 'late', {school: profile?.schools?.name || 'المدرسة', girls: profile?.schools?.school_type === 'girls', day}), s.guardian_phone)}>رسالة لولي الأمر</a>
               )}
             </div>
             <div role="group" aria-label={`حالة ${s.full_name}`} style={{display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 6}}>

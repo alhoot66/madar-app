@@ -8,7 +8,7 @@ import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
 
 type Cls = {id: string; name: string};
-type Stu = {id: string; full_name: string; class_id: string};
+type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
 type Att = {student_id: string; status: 'present' | 'absent' | 'late' | 'excused'};
 type Beh = {category: 'positive' | 'negative'};
 
@@ -39,7 +39,7 @@ export default function Today() {
       const to = new Date(y, m - 1, d + 1).toISOString();
       const [c, s, a, b] = await Promise.all([
         fetchAll<Cls>((f, e) => db.from('classes').select('id,name').order('name').range(f, e)),
-        fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id').order('full_name').range(f, e)),
+        fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').range(f, e)),
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
         fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').range(f, e)),
       ]);
@@ -76,7 +76,7 @@ export default function Today() {
     const cname = new Map(classes.map(c => [c.id, c.name]));
     return students
       .filter(s => status.get(s.id) === 'absent' || status.get(s.id) === 'late')
-      .map(s => ({id: s.id, name: s.full_name, cls: cname.get(s.class_id) ?? '', status: status.get(s.id) as 'absent' | 'late'}));
+      .map(s => ({id: s.id, name: s.full_name, phone: s.guardian_phone, cls: cname.get(s.class_id) ?? '', status: status.get(s.id) as 'absent' | 'late'}));
   }, [students, att, classes]);
 
   const text = summaryText(summary, names);
@@ -145,12 +145,12 @@ export default function Today() {
         {needFollowUp.length > 0 && (
           <section style={{...box, marginBottom: 14}}>
             <h2 style={{margin: '0 0 4px', fontSize: 18}}>رسائل أولياء الأمور</h2>
-            <p style={{margin: '0 0 10px', fontSize: 14, color: '#4a6072'}}>يفتح واتساب برسالة جاهزة، وتختار جهة الاتصال بنفسك ثم تضغط إرسال.</p>
+            <p style={{margin: '0 0 10px', fontSize: 14, color: '#4a6072'}}>يفتح واتساب برسالة جاهزة. إن كان رقم ولي الأمر محفوظًا تُفتح محادثته مباشرة، وإلا تختار جهة الاتصال بنفسك. تُضاف الأرقام من صفحة الفصل.</p>
             <div style={{display: 'grid', gap: 8}}>
               {needFollowUp.map(s => (
                 <div key={s.id} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10}}>
                   <span><strong>{s.name}</strong> <small style={{color: '#4a6072'}}>({s.cls} — {s.status === 'absent' ? 'غائب' : 'متأخر'})</small></span>
-                  <a href={waLink(parentMessage(s.name, s.status, {school, girls, day}))} target="_blank" rel="noopener noreferrer" style={btn}>رسالة لولي الأمر</a>
+                  <a href={waLink(parentMessage(s.name, s.status, {school, girls, day}), s.phone)} target="_blank" rel="noopener noreferrer" style={btn}>رسالة لولي الأمر</a>
                 </div>
               ))}
             </div>

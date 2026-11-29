@@ -1,6 +1,7 @@
 // صياغة رسائل واتساب: رسالة ولي الأمر وملخص اليوم.
 
-export const waLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+// مع رقم ولي الأمر تفتح المحادثة مباشرة، وبدونه يختار المعلم جهة الاتصال.
+export const waLink = (text: string, phone?: string | null) => `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`;
 
 /** تاريخ عربي ميلادي مثل: الأحد ٢٩ نوفمبر ٢٠٢٦ */
 export function longDay(day: string): string {

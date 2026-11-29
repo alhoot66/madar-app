@@ -5,7 +5,12 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {themeFor} from '../../lib/theme';
 
-const modules = ['المتابعة الإدارية', 'الطلاب والسلوك والمواظبة', 'الدرجات والكشوف', 'الإدارة الصفية', 'الاعتمادات والتوقيعات', 'التقارير والطباعة'];
+const modules: {name: string; href?: string}[] = [
+  {name: 'الطلاب والسلوك والمواظبة', href: '/classes'},
+  {name: 'تقارير الغياب', href: '/classes'},
+  {name: 'الدرجات والكشوف'},
+  {name: 'الاعتمادات والتوقيعات'},
+];
 type Profile = {role: string; school_id: string; active: boolean; schools: {name: string; school_type: string | null} | null};
 
 // إذا سجّل المدير مدرسته وكان التفعيل بالبريد مطلوبًا، نكمل التسجيل عند أول دخول.
@@ -81,12 +86,16 @@ export default function Dashboard() {
         </div>
         <p style={{margin: '8px 0 0', fontSize: 18}}>{profile?.schools?.name || 'مدرستك'}</p>
       </div>
-      <p>هذه لوحة تأسيسية؛ الوظائف التفصيلية قيد التطوير ولا تحفظ سجلات بعد.</p>
+      <p>الغياب والسلوك وتقارير الغياب متاحة من «الفصول والطلاب». الأقسام الأخرى قيد التطوير.</p>
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 14}}>
-        {modules.map(m => <section key={m} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary}}><h3>{m}</h3><small>قيد التطوير</small></section>)}
+        {modules.map(m => m.href
+          ? <Link key={m.name} href={m.href} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary, textDecoration: 'none'}}><h3>{m.name}</h3><small>متاح</small></Link>
+          : <section key={m.name} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary, opacity: 0.7}}><h3>{m.name}</h3><small>قيد التطوير</small></section>)}
       </div>
       <Link href="/classes" style={{display: 'block', marginTop: 24, padding: 16, textAlign: 'center', background: 'white', color: t.primary, border: `1.5px solid ${t.primary}`, borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>الفصول والطلاب</Link>
       <Link href="/admin" style={{display: 'block', marginTop: 12, padding: 16, textAlign: 'center', background: t.primary, color: 'white', borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>قسم الإدارة</Link>
+      <Link href="/account" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary}}>الحساب وحذف البيانات</Link>
+      <Link href="/privacy" style={{display: 'block', marginTop: 8, textAlign: 'center', color: t.primary}}>سياسة الخصوصية</Link>
       <button style={{marginTop: 28}} onClick={async () => { await supabase().auth.signOut(); router.replace('/login'); }}>تسجيل الخروج</button>
     </main>
   );

@@ -22,6 +22,12 @@ Our Mission:
 
 More organized administration, more accurate monitoring, and a more integrated school.
 
+📌 Current Status (what works today)
+
+Available now: school registration, teacher invitations and assignments, classes and students, daily attendance, behavior notes, monthly attendance report (Excel / PDF), account deletion, privacy policy page.
+
+Not built yet: grade recording, digital signatures and approvals, offline sync. The feature list below describes the product vision, not the current version.
+
 🚀 Core Features
 
 🏫 1. Unified School Administration

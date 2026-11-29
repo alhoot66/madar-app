@@ -1,5 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import PwaRegister from './pwa-register';
+import {EARLY_THEME_SCRIPT} from '../lib/applyTheme';
 
 export const metadata: Metadata = {
   title: 'مَدَار | الإدارة والمتابعة المدرسية',
@@ -25,6 +26,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="ar" dir="rtl">
       <body style={{margin: 0, background: '#f2f6fb', fontFamily: 'system-ui,Arial', color: '#173f68'}}>
+        <script dangerouslySetInnerHTML={{__html: EARLY_THEME_SCRIPT}} />
         <PwaRegister />
         {children}
       </body>

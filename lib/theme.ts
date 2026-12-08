@@ -9,3 +9,11 @@ const girls: Theme = {primary: '#76457a', primaryDark: '#55305a', accent: '#e3c6
 export function themeFor(type: SchoolType): Theme {
   return type === 'girls' ? girls : boys;
 }
+
+// ألوان الواجهتين: المعلم أزرق، والمدير والوكيل أخضر.
+export const teacherTheme: Theme = boys;
+export const principalTheme: Theme = {primary: '#1f6b45', primaryDark: '#154d31', accent: '#bfe6cf', soft: '#e5f3eb'};
+
+export function themeForRole(role?: string | null): Theme {
+  return role === 'admin' || role === 'deputy' ? principalTheme : teacherTheme;
+}

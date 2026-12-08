@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {createContext, useContext, useEffect, useState} from 'react';
 import {View, Text, TextInput, Pressable, ActivityIndicator, Share, StyleSheet} from 'react-native';
 import {supabase} from './supabase';
 
@@ -10,13 +10,20 @@ import {supabase} from './supabase';
 type Row = {id: string; name: string};
 type Kind = 'report' | 'parent';
 
-export function ClassNotes({onBack}: {onBack: () => void}) {
+// لون الواجهة: أزرق للمعلم، أخضر للمدير.
+const Brand = createContext('#173f68');
+
+export function ClassNotes({onBack, color = '#173f68', title = 'فصولي'}: {onBack: () => void; color?: string; title?: string}) {
+  return <Brand.Provider value={color}><Notes onBack={onBack} title={title}/></Brand.Provider>;
+}
+
+function Notes({onBack, title}: {onBack: () => void; title: string}) {
   const [cls, setCls] = useState<Row | null>(null);
   const [student, setStudent] = useState<Row | null>(null);
 
   if (student) return <StudentNote student={student} onBack={() => setStudent(null)}/>;
   if (cls) return <List key={cls.id} title={`طلاب ${cls.name}`} load={() => loadStudents(cls.id)} empty="لا يوجد طلاب في هذا الفصل" onPick={setStudent} onBack={() => setCls(null)}/>;
-  return <List title="فصولي" load={loadClasses} empty="لا توجد فصول مسندة إليك بعد" onPick={setCls} onBack={onBack}/>;
+  return <List title={title} load={loadClasses} empty="لا توجد فصول مسندة إليك بعد" onPick={setCls} onBack={onBack}/>;
 }
 
 async function loadClasses(): Promise<Row[]> {
@@ -32,6 +39,7 @@ async function loadStudents(classId: string): Promise<Row[]> {
 }
 
 function List({title, load, empty, onPick, onBack}: {title: string; load: () => Promise<Row[]>; empty: string; onPick: (r: Row) => void; onBack: () => void}) {
+  const brand = useContext(Brand);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -44,7 +52,7 @@ function List({title, load, empty, onPick, onBack}: {title: string; load: () => 
   return (
     <View style={{gap: 10}}>
       <Back onPress={onBack}/>
-      <Text style={s.heading}>{title}</Text>
+      <Text style={[s.heading, {color: brand}]}>{title}</Text>
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text>
         : rows === null ? <ActivityIndicator/>
         : rows.length === 0 ? <Text style={s.muted}>{empty}</Text>
@@ -59,6 +67,7 @@ function List({title, load, empty, onPick, onBack}: {title: string; load: () => 
 }
 
 function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
+  const brand = useContext(Brand);
   const [kind, setKind] = useState<Kind>('report');
   const [notes, setNotes] = useState('');
   const [text, setText] = useState('');
@@ -80,7 +89,7 @@ function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
   }
 
   const tab = (k: Kind, label: string) => (
-    <Pressable accessibilityRole="button" accessibilityState={{selected: kind === k}} onPress={() => setKind(k)} style={[s.tab, kind === k && s.tabOn]}>
+    <Pressable accessibilityRole="button" accessibilityState={{selected: kind === k}} onPress={() => setKind(k)} style={[s.tab, kind === k && {backgroundColor: brand, borderColor: brand}]}>
       <Text style={[s.tabText, kind === k && {color: 'white'}]}>{label}</Text>
     </Pressable>
   );
@@ -88,7 +97,7 @@ function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
   return (
     <View style={{gap: 12}}>
       <Back onPress={onBack}/>
-      <Text style={s.heading}>ملاحظة عن {student.name}</Text>
+      <Text style={[s.heading, {color: brand}]}>ملاحظة عن {student.name}</Text>
       <View style={{flexDirection: 'row-reverse', gap: 8}}>
         {tab('report', 'تعليق للشهادة')}
         {tab('parent', 'رسالة لولي الأمر')}
@@ -97,7 +106,7 @@ function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
       <TextInput style={[s.input, {minHeight: 110}]} multiline maxLength={1200} value={notes} onChangeText={setNotes}
         placeholder="مثال: مشارك في الحصة، خطه جميل، يتأخر في تسليم الواجبات" textAlignVertical="top"/>
       <Text style={s.hint}>لا تكتب أسماء ولا أرقام هوية أو جوال. إن كتبت اسم الطالب يُحذف تلقائيًا قبل الإرسال. راجع النص قبل استخدامه.</Text>
-      <Pressable accessibilityRole="button" disabled={busy || !ready} onPress={generate} style={[s.button, !ready && {backgroundColor: '#9fb0c0'}]}>
+      <Pressable accessibilityRole="button" disabled={busy || !ready} onPress={generate} style={[s.button, {backgroundColor: brand}, !ready && {backgroundColor: '#9fb0c0'}]}>
         {busy ? <ActivityIndicator color="white"/> : <Text style={s.buttonText}>{text ? 'اكتب صياغة أخرى' : 'اكتب الملاحظة'}</Text>}
       </Pressable>
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
@@ -105,8 +114,8 @@ function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
         <>
           <Text style={s.label}>النص (يمكنك تعديله)</Text>
           <TextInput style={[s.input, {minHeight: 140}]} multiline value={text} onChangeText={setText} textAlignVertical="top"/>
-          <Pressable accessibilityRole="button" onPress={() => Share.share({message: text}).catch(() => {})} style={s.outline}>
-            <Text style={s.outlineText}>مشاركة أو نسخ النص</Text>
+          <Pressable accessibilityRole="button" onPress={() => Share.share({message: text}).catch(() => {})} style={[s.outline, {borderColor: brand}]}>
+            <Text style={[s.outlineText, {color: brand}]}>مشاركة أو نسخ النص</Text>
           </Pressable>
         </>
       )}
@@ -115,9 +124,10 @@ function StudentNote({student, onBack}: {student: Row; onBack: () => void}) {
 }
 
 function Back({onPress}: {onPress: () => void}) {
+  const brand = useContext(Brand);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12} style={{alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center'}}>
-      <Text style={{color: '#173f68', fontWeight: '700', fontSize: 16}}>رجوع ›</Text>
+      <Text style={{color: brand, fontWeight: '700', fontSize: 16}}>رجوع ›</Text>
     </Pressable>
   );
 }

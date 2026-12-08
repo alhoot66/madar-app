@@ -24,7 +24,7 @@ export default function TeacherHome() {
       roleLabel={girls ? 'المعلمة' : 'المعلم'}
       schoolName={profile?.schools?.name}
       theme={theme}
-      links={[{href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}]}
+      links={[{href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/requests', label: 'طلب اعتماد'}]}
       modules={modules}
     />
   );

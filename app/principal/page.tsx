@@ -10,7 +10,7 @@ import {APP_TITLE, IS_PRINCIPAL_APP} from '../../lib/variant';
 const modules: {label: string; href?: string}[] = [
   {label: 'المتابعة الإدارية'},
   {label: 'متابعة الطلاب والسلوك والمواظبة', href: '/principal/followup'},
-  {label: 'الاعتمادات والتوقيعات'},
+  {label: 'الاعتمادات والتوقيعات', href: '/principal/approvals'},
   {label: 'التقارير والطباعة'},
 ];
 

@@ -10,6 +10,7 @@
 -- بعد هذا الملف:
 --   - المعلم يرسل طلبًا باسمه في مدرسته، ويرى طلباته فقط، ويحذف طلبه ما دام معلقًا.
 --   - المدير والوكيل يرون كل طلبات مدرستهم، ويعتمدون أو يرفضون بملاحظة عبر decide_approval_request.
+--   - لا يستطيع أحد اعتماد طلبه هو (مثلًا الوكيل لا يعتمد استئذانه بنفسه).
 --   - كل قرار يُسجَّل أيضًا في جدول approvals (من وقّع، ومتى، وبأي حالة).
 --   - لا أحد يرى طلبات مدرسة أخرى.
 
@@ -74,8 +75,9 @@ begin
   update public.approval_requests
      set status = v_status, decided_by = auth.uid(), decided_at = now(),
          decision_note = nullif(left(btrim(coalesce(p_note, '')), 1000), '')
-   where id = p_id and school_id = v_school and status = 'pending';
-  if not found then raise exception 'الطلب غير موجود أو تم البت فيه'; end if;
+   where id = p_id and school_id = v_school and status = 'pending'
+     and requested_by is distinct from auth.uid();  -- لا يعتمد أحد طلبه بنفسه
+  if not found then raise exception 'الطلب غير موجود، أو تم البت فيه، أو أنه طلبك أنت (يعتمده غيرك)'; end if;
   insert into public.approvals (school_id, document_type, document_id, signer_id, status, signed_at)
   values (v_school, 'approval_request', p_id, auth.uid(), v_status, now());
 end $$;

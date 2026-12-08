@@ -20,6 +20,7 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [me, setMe] = useState('');
 
   async function load() {
     const db = supabase();
@@ -32,7 +33,7 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
     setNames(new Map((p.data ?? []).map(x => [x.user_id as string, x.full_name as string])));
     setLoaded(true);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); supabase().auth.getUser().then(({data}) => setMe(data.user?.id ?? '')); }, []);
 
   async function decide(id: string, approve: boolean) {
     const note = (notes[id] ?? '').trim();
@@ -73,13 +74,14 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
             <small style={{color: '#4a6072'}}>{typeLabel(r.request_type)} · {who(r.requested_by)} · {fmt(r.created_at)}</small>
           </div>
           {r.details && <p style={{whiteSpace: 'pre-wrap', margin: '10px 0'}}>{r.details}</p>}
+          {r.requested_by === me ? <p style={{color: '#7a4a00', margin: '10px 0 0'}}>هذا طلبك أنت، فيعتمده مدير أو وكيل آخر.</p> : <>
           <textarea placeholder="ملاحظة (اختيارية عند الاعتماد، ومهمة عند الرفض)" value={notes[r.id] ?? ''} maxLength={1000}
             onChange={e => setNotes(n => ({...n, [r.id]: e.target.value}))} rows={2}
             style={{...inputStyle, width: '100%', boxSizing: 'border-box', marginTop: 6}}/>
           <div style={{display: 'flex', gap: 10, marginTop: 10}}>
             <button type="button" disabled={busy === r.id} onClick={() => decide(r.id, true)} style={btnStyle(t, true)}>اعتماد</button>
             <button type="button" disabled={busy === r.id} onClick={() => decide(r.id, false)} style={{...btnStyle(t), color: '#a12222', borderColor: '#a12222'}}>رفض</button>
-          </div>
+          </div></>}
         </section>))
     ) : <section style={cardStyle}>
       <PrintHeader school={school} title="سجل الاعتمادات والتوقيعات"/>

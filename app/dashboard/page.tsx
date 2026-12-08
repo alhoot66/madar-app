@@ -42,6 +42,8 @@ export default function Dashboard() {
         const db = supabase();
         const {data: {user}} = await db.auth.getUser();
         if (!user) { router.replace('/login'); return; }
+        // حساب أنشأه المدير بكلمة مرور مؤقتة: يغيّرها صاحبه أولًا.
+        if (user.user_metadata?.must_change_password) { router.replace('/change-password'); return; }
         const load = () => db.from('profiles').select('role,school_id,active,schools(name,school_type)').eq('user_id', user.id).single();
         let {data, error} = await load();
         if ((error || !data) && await finishPendingRegistration()) ({data, error} = await load());

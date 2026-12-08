@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
+import {BulkStaff} from './BulkStaff';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
@@ -89,6 +90,7 @@ export default function Teachers() {
         <small style={{color: '#4a6072'}}>الرمز صالح لمدة 7 أيام ويُستخدم مرة واحدة.</small>
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : 'إنشاء رمز دعوة'}</button>
       </form>
+      <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
       {invites.length > 0 && <>

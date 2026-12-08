@@ -2,7 +2,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
-import {monthLocal, monthEnd, schoolDaysBetween, todayLocal} from '../../../lib/dates';
+import {monthLocal, monthEnd, schoolDaysBetween, todayLocal, dayStartIso, nextDayStartIso} from '../../../lib/dates';
 import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
@@ -63,15 +63,17 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
   useEffect(() => {
     if (kind !== 'attendance' && kind !== 'behavior') return;
     const from = `${month}-01`, to = monthEnd(month);
+    let current = true; // نتجاهل نتيجة طلب قديم إن تغيّر الشهر أو التقرير قبل وصولها
     setLoading(true);
     (async () => {
       const db = supabase();
       try {
-        if (kind === 'attendance') setAtt(await fetchAll<Att>((x, y) => db.from('attendance').select('student_id,status').gte('day', from).lte('day', to).range(x, y)));
-        else setBeh(await fetchAll<Beh>((x, y) => db.from('behavior').select('student_id,category,points').gte('created_at', `${from}T00:00:00`).lte('created_at', `${to}T23:59:59.999`).range(x, y)));
-      } catch { setError('تعذر تحميل بيانات الشهر.'); }
-      setLoading(false);
+        if (kind === 'attendance') { const r = await fetchAll<Att>((x, y) => db.from('attendance').select('student_id,status').gte('day', from).lte('day', to).range(x, y)); if (current) setAtt(r); }
+        else { const r = await fetchAll<Beh>((x, y) => db.from('behavior').select('student_id,category,points').gte('created_at', dayStartIso(from)).lt('created_at', nextDayStartIso(to)).range(x, y)); if (current) setBeh(r); }
+      } catch { if (current) setError('تعذر تحميل بيانات الشهر.'); }
+      if (current) setLoading(false);
     })();
+    return () => { current = false; };
   }, [kind, month]);
 
   const shown = classId ? classes.filter(c => c.id === classId) : classes;

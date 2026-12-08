@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
+import {fetchAll} from '../../../lib/fetch-all';
 import {REQUEST_COLUMNS, STATUS, typeLabel, type ApprovalRequest} from '../../../lib/approvals';
 import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
@@ -20,17 +21,24 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [historyCapped, setHistoryCapped] = useState(false);
   const [me, setMe] = useState('');
 
+  const HISTORY_LIMIT = 500;
   async function load() {
     const db = supabase();
-    const [r, p] = await Promise.all([
-      db.from('approval_requests').select(REQUEST_COLUMNS).order('created_at', {ascending: false}).limit(500),
-      db.from('profiles').select('user_id,full_name'),
-    ]);
-    if (r.error) { setError('تعذر تحميل الطلبات. تأكد من تنفيذ ملف 021_approval_requests.sql في Supabase.'); setLoaded(true); return; }
-    setRows((r.data ?? []) as unknown as ApprovalRequest[]);
-    setNames(new Map((p.data ?? []).map(x => [x.user_id as string, x.full_name as string])));
+    try {
+      // المعلقة كلها دائمًا (مهما كثر السجل)، والسجل أحدث 500 قرار.
+      const [pend, hist, p] = await Promise.all([
+        fetchAll<ApprovalRequest>((a, b) => db.from('approval_requests').select(REQUEST_COLUMNS).eq('status', 'pending').order('created_at', {ascending: true}).order('id').range(a, b) as never),
+        db.from('approval_requests').select(REQUEST_COLUMNS).neq('status', 'pending').order('decided_at', {ascending: false, nullsFirst: false}).order('id').limit(HISTORY_LIMIT),
+        db.from('profiles').select('user_id,full_name'),
+      ]);
+      if (hist.error) throw new Error(hist.error.message);
+      setRows([...pend, ...((hist.data ?? []) as unknown as ApprovalRequest[])]);
+      setHistoryCapped((hist.data ?? []).length >= HISTORY_LIMIT);
+      setNames(new Map((p.data ?? []).map(x => [x.user_id as string, x.full_name as string])));
+    } catch { setError('تعذر تحميل الطلبات. تأكد من تنفيذ ملف 021_approval_requests.sql في Supabase.'); }
     setLoaded(true);
   }
   useEffect(() => { load(); supabase().auth.getUser().then(({data}) => setMe(data.user?.id ?? '')); }, []);
@@ -85,6 +93,7 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
         </section>))
     ) : <section style={cardStyle}>
       <PrintHeader school={school} title="سجل الاعتمادات والتوقيعات"/>
+      {historyCapped && <small className="no-print" style={{color: '#4a6072', display: 'block', marginBottom: 8}}>يظهر أحدث {HISTORY_LIMIT} قرار.</small>}
       {history.length === 0 ? <p style={{color: '#4a6072'}}>لا يوجد سجل بعد.</p> :
         <table style={tableStyle}>
           <thead><tr><th style={cellStyle}>الطلب</th><th style={cellStyle}>مقدم الطلب</th><th style={cellStyle}>الحالة</th><th style={cellStyle}>صاحب القرار</th><th style={cellStyle}>ملاحظة</th></tr></thead>

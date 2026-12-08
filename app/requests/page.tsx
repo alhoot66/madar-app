@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {fetchAll} from '../../lib/fetch-all';
 import {useSchool} from '../../lib/useSchool';
 import {REQUEST_COLUMNS, REQUEST_TYPES, STATUS, typeLabel, type ApprovalRequest} from '../../lib/approvals';
 
@@ -19,9 +20,9 @@ export default function Requests() {
   async function load() {
     const {data: {user}} = await supabase().auth.getUser();
     if (!user) return;
-    const {data, error} = await supabase().from('approval_requests').select(REQUEST_COLUMNS).eq('requested_by', user.id).order('created_at', {ascending: false}).limit(100);
-    if (error) setError('تعذر تحميل طلباتك. قد تكون الخدمة غير مفعّلة بعد في مدرستك.');
-    else setRows((data ?? []) as unknown as ApprovalRequest[]);
+    try {
+      setRows(await fetchAll<ApprovalRequest>((a, b) => supabase().from('approval_requests').select(REQUEST_COLUMNS).eq('requested_by', user.id).order('created_at', {ascending: false}).order('id').range(a, b) as never));
+    } catch { setError('تعذر تحميل طلباتك. قد تكون الخدمة غير مفعّلة بعد في مدرستك.'); }
   }
   useEffect(() => { if (ready) load(); }, [ready]);
 

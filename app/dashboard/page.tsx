@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {homeFor} from '../../lib/roles';
+import {readProfile, isOffline} from '../../lib/offline';
 
 type Profile = {role: string; school_id: string; active: boolean; schools: {name: string; school_type: string | null} | null};
 
@@ -59,7 +60,7 @@ export default function Dashboard() {
         // كل دور يذهب إلى واجهته: المعلم إلى واجهة المعلم، والمدير والوكيل إلى واجهة الإدارة.
         if (p.active !== false) { router.replace(homeFor(p.role)); return; }
         setProfile(p); setReady(true);
-      } catch { router.replace('/login'); }
+      } catch { router.replace(readProfile() && isOffline() ? '/today' : '/login'); }
     })();
     return () => { active = false; };
   }, [router]);

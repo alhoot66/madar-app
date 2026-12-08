@@ -8,7 +8,7 @@ import {BulkStaff} from './BulkStaff';
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
 
-const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(23,63,104,0.07)'};
+const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
 
 export default function Teachers() {
   const {ready, profile, theme: t} = useAdmin();

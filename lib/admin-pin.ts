@@ -2,6 +2,8 @@
 // ملاحظة: هذا قفل للواجهة فقط حتى لا يدخل المعلمون قسم الإدارة من جهاز المدرسة.
 // الحماية الحقيقية للبيانات تبقى في سياسات RLS في Supabase حسب دور المستخدم.
 
+import {IS_PRINCIPAL_APP} from './variant';
+
 export const DEFAULT_ADMIN_PIN = '1234';
 const STORAGE_KEY = 'madar_admin_pin_hash';
 
@@ -37,5 +39,9 @@ export async function changePin(current: string, next: string): Promise<string |
 // حتى تعمل صفحات الإدارة الفرعية (بيانات المدرسة، المعلمون) دون إعادة إدخال الرقم.
 const SESSION_KEY = 'madar_admin_unlocked';
 export function markUnlocked(): void { try { sessionStorage.setItem(SESSION_KEY, '1'); } catch {} }
-export function isUnlocked(): boolean { try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; } }
+// في «مدار المدير» لا رقم سري: البرنامج يرفض حسابات المعلمين أصلًا، فلا حاجة لقفل قسم الإدارة.
+export function isUnlocked(): boolean {
+  if (IS_PRINCIPAL_APP) return true;
+  try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; }
+}
 export function lockAdmin(): void { try { sessionStorage.removeItem(SESSION_KEY); } catch {} }

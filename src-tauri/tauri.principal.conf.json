@@ -1,0 +1,11 @@
+{
+  "productName": "مدار المدير",
+  "mainBinaryName": "madar-principal",
+  "identifier": "com.alhoot66.madar.principal",
+  "app": {
+    "windows": [
+      {"label": "main", "title": "مَدَار المدير", "width": 1200, "height": 800, "minWidth": 380, "minHeight": 600, "center": true}
+    ]
+  },
+  "bundle": {"shortDescription": "برنامج المدير والوكيل لإدارة المدرسة"}
+}

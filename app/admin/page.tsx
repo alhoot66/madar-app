@@ -6,6 +6,7 @@ import {supabase} from '../../lib/supabase';
 import {DEFAULT_ADMIN_PIN, checkPin, changePin, isDefaultPin, markUnlocked, isUnlocked, lockAdmin} from '../../lib/admin-pin';
 import {principalTheme} from '../../lib/theme';
 import {isManager} from '../../lib/roles';
+import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
 const navy = principalTheme.primary;
 const card: React.CSSProperties = {background: 'white', borderRadius: 18, boxShadow: '0 4px 14px rgba(23,63,104,0.07)', overflow: 'hidden'};
@@ -77,7 +78,7 @@ export default function Admin() {
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: 20, display: 'flex', flexDirection: 'column', gap: 8}}>
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12}}>
           <h1 style={{margin: 0, fontSize: 26}}>قسم الإدارة</h1>
-          <button type="button" onClick={() => { lockAdmin(); setUnlocked(false); setPin(''); }} style={{height: 44, padding: '0 14px', border: 0, borderRadius: 12, background: 'rgba(255,255,255,0.14)', color: 'white', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>قفل</button>
+          {!IS_PRINCIPAL_APP && <button type="button" onClick={() => { lockAdmin(); setUnlocked(false); setPin(''); }} style={{height: 44, padding: '0 14px', border: 0, borderRadius: 12, background: 'rgba(255,255,255,0.14)', color: 'white', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>قفل</button>}
         </div>
         <div style={{display: 'flex', justifyContent: 'space-between', gap: 10}}>
           <span style={{fontSize: 18, fontWeight: 700}}>{profile?.schools?.name || 'مدرستك'}</span>
@@ -96,8 +97,10 @@ export default function Admin() {
         <p style={{...card, padding: 16, margin: 0, color: '#4a6072'}}>تعديل بيانات المدرسة وإدارة المعلمين متاحة لحساب المدير فقط.</p>
       )}
 
-      <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>الحماية</h2>
-      <ChangePin onChanged={() => setUsingDefault(false)} usingDefault={usingDefault}/>
+      {!IS_PRINCIPAL_APP && <>
+        <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>الحماية</h2>
+        <ChangePin onChanged={() => setUsingDefault(false)} usingDefault={usingDefault}/>
+      </>}
 
       <Link href="/dashboard" style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${navy}`, borderRadius: 14, color: navy, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>

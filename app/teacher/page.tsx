@@ -7,7 +7,14 @@ import {RoleHome} from '../_components/RoleHome';
 import {WrongApp} from '../_components/WrongApp';
 import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
-const modules = ['الحضور والغياب', 'الدرجات والكشوف', 'السلوك والمواظبة', 'الإدارة الصفية', 'التقارير والطباعة'].map(label => ({label}));
+// كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
+const modules: {label: string; href?: string}[] = [
+  {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
+  {label: 'السلوك والمواظبة', href: '/classes/pick?to=behavior'},
+  {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
+  {label: 'الدرجات والكشوف'},
+  {label: 'الإدارة الصفية'},
+];
 
 /** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */
 export default function TeacherHome() {

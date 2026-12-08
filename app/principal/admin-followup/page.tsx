@@ -2,7 +2,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
-import {todayLocal, daysAgo} from '../../../lib/dates';
+import {todayLocal, daysAgo, dayStartIso} from '../../../lib/dates';
 import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
@@ -53,8 +53,8 @@ function AdminFollowup({theme: t, school, girls}: {theme: Theme; school?: string
           fetchAll<AttToday>((x, y) => db.from('attendance').select('*').eq('day', today).range(x, y)),
           // آخر نشاط: الغياب (recorded_by بعد ملف 022) والسلوك وطلبات الاعتماد.
           fetchAll<Record<string, string>>((x, y) => db.from('attendance').select('*').gte('day', since).not('recorded_by', 'is', null).order('day', {ascending: false}).range(x, y)).catch(() => []),
-          fetchAll<{recorded_by: string; created_at: string}>((x, y) => db.from('behavior').select('recorded_by,created_at').gte('created_at', since).order('created_at', {ascending: false}).range(x, y)).catch(() => []),
-          db.from('approval_requests').select('requested_by,created_at').gte('created_at', since).order('created_at', {ascending: false}).limit(1000),
+          fetchAll<{recorded_by: string; created_at: string}>((x, y) => db.from('behavior').select('recorded_by,created_at').gte('created_at', dayStartIso(since)).order('created_at', {ascending: false}).range(x, y)).catch(() => []),
+          db.from('approval_requests').select('requested_by,created_at').gte('created_at', dayStartIso(since)).order('created_at', {ascending: false}).limit(1000),
         ]);
         if (p.error || a.error) throw new Error('load');
         setMembers((p.data ?? []) as Member[]);

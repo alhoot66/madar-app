@@ -7,7 +7,7 @@ import {RoleHome} from '../_components/RoleHome';
 import {WrongApp} from '../_components/WrongApp';
 import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
-const modules = ['الحضور والغياب', 'الدرجات والكشوف', 'السلوك والمواظبة', 'الإدارة الصفية', 'التقارير والطباعة'];
+const modules = ['الحضور والغياب', 'الدرجات والكشوف', 'السلوك والمواظبة', 'الإدارة الصفية', 'التقارير والطباعة'].map(label => ({label}));
 
 /** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */
 export default function TeacherHome() {

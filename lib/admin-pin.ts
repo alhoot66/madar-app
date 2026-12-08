@@ -39,7 +39,7 @@ export async function changePin(current: string, next: string): Promise<string |
 // حتى تعمل صفحات الإدارة الفرعية (بيانات المدرسة، المعلمون) دون إعادة إدخال الرقم.
 const SESSION_KEY = 'madar_admin_unlocked';
 export function markUnlocked(): void { try { sessionStorage.setItem(SESSION_KEY, '1'); } catch {} }
-// في «مدار المدير» لا رقم سري: البرنامج يرفض حسابات المعلمين أصلًا، فلا حاجة لقفل قسم الإدارة.
+// في «مدار للإدارة المدرسية» لا رقم سري: البرنامج يرفض حسابات المعلمين أصلًا، فلا حاجة لقفل قسم الإدارة.
 export function isUnlocked(): boolean {
   if (IS_PRINCIPAL_APP) return true;
   try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; }

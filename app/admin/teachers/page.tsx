@@ -15,6 +15,8 @@ export default function Teachers() {
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
   const [role, setRole] = useState<'teacher' | 'deputy'>('teacher');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,7 +25,7 @@ export default function Teachers() {
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
   const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : r === 'admin' ? (girls ? 'مديرة' : 'مدير') : (girls ? 'معلمة' : 'معلم');
   const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
-  const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته — احذفه وأنشئ رمزًا جديدًا' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
+  const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
 
   async function load() {
     const db = supabase();
@@ -37,12 +39,21 @@ export default function Teachers() {
   }
   useEffect(() => { if (ready) load(); }, [ready]);
 
-  async function invite(e: React.FormEvent) {
+  // إنشاء حساب واحد مباشرة بكلمة مرور مؤقتة (نفس دالة الإضافة الجماعية).
+  async function createOne(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError('');
-    const {error} = await supabase().rpc('create_teacher_invite', {p_full_name: name, p_role: role});
+    setBusy(true); setError(''); setCreated(null);
+    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), role}]}});
     setBusy(false);
-    if (error) setError(error.message || 'تعذر إنشاء الدعوة'); else { setName(''); setRole('teacher'); load(); }
+    const r = (data?.results ?? [])[0] as {status: string; temp_password?: string; message?: string} | undefined;
+    if (error || !r) {
+      let msg = 'تعذر الاتصال بدالة الإنشاء. تأكد من نشر bulk-create-staff في Supabase.';
+      try { const body = await (error as {context?: Response})?.context?.json(); if (body?.error) msg = body.error; } catch {}
+      setError(msg); return;
+    }
+    if (r.status !== 'created' || !r.temp_password) { setError(r.message || 'تعذر إنشاء الحساب'); return; }
+    setCreated({full_name: name.trim(), email: email.trim().toLowerCase(), password: r.temp_password});
+    setName(''); setEmail(''); setRole('teacher'); load();
   }
 
   async function removeInvite(id: string) {
@@ -57,13 +68,14 @@ export default function Teachers() {
     if (error) setError(error.message || 'تعذر تحديث الحساب'); else load();
   }
 
-  function shareText(inv: Invite) {
-    const link = `${window.location.origin}/join`;
-    return `السلام عليكم ${inv.full_name}\nللانضمام إلى ${profile?.schools?.name ?? 'المدرسة'} في تطبيق مدار:\n1) افتح الرابط: ${link}\n2) اكتب رمز الدعوة: ${inv.code}\n3) أنشئ حسابك ببريدك وكلمة مرور.\nالرمز صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}.`;
+  // رسالة الحساب الجديد: بلا روابط، لأن رابط برنامج سطح المكتب (tauri://) لا يفتح عند المعلم.
+  function accountText(c: {full_name: string; email: string; password: string}) {
+    return `السلام عليكم ${c.full_name}\nأُنشئ لك حساب في ${profile?.schools?.name ?? 'المدرسة'} على تطبيق مدار.\nالبريد: ${c.email}\nكلمة المرور المؤقتة: ${c.password}\nادخل بهما من شاشة الدخول في تطبيق مدار، وسيُطلب منك اختيار كلمة مرور جديدة.`;
   }
-  async function copy(inv: Invite) {
-    try { await navigator.clipboard.writeText(shareText(inv)); setCopied(inv.id); setTimeout(() => setCopied(''), 2500); }
-    catch { setError('تعذر النسخ. انسخ الرمز يدويًا.'); }
+  async function copyAccount() {
+    if (!created) return;
+    try { await navigator.clipboard.writeText(accountText(created)); setCopied('new'); setTimeout(() => setCopied(''), 2500); }
+    catch { setError('تعذر النسخ. انسخ البيانات يدويًا.'); }
   }
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
@@ -77,31 +89,37 @@ export default function Teachers() {
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
-      <form onSubmit={invite} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
+      <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>إضافة {teacherWord}</b>
-        <small style={{color: '#4a6072'}}>اكتب الاسم، فيظهر رمز دعوة. أرسله إلى {teacherWord} ليُنشئ حسابه بنفسه من صفحة الانضمام.</small>
+        <small style={{color: '#4a6072'}}>يُنشأ الحساب مباشرة بكلمة مرور مؤقتة، تظهر لك مرة واحدة لترسلها. يُطلب تغييرها عند أول دخول.</small>
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
+        <label>البريد الإلكتروني<input required type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
           <select value={role} onChange={e => setRole(e.target.value as 'teacher' | 'deputy')} style={input}>
             <option value="teacher">{girls ? 'معلمة' : 'معلم'}</option>
             <option value="deputy">{girls ? 'وكيلة' : 'وكيل'}</option>
           </select>
         </label>
-        <small style={{color: '#4a6072'}}>الرمز صالح لمدة 7 أيام ويُستخدم مرة واحدة.</small>
-        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : 'إنشاء رمز دعوة'}</button>
+        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : 'إنشاء الحساب'}</button>
       </form>
+      {created && <div style={{...card, marginTop: 12, padding: 16, display: 'grid', gap: 8}}>
+        <b>أُنشئ حساب {created.full_name}</b>
+        <span>البريد: <span dir="ltr">{created.email}</span></span>
+        <span>كلمة المرور المؤقتة: <b dir="ltr" style={{fontFamily: 'monospace', fontSize: 18}}>{created.password}</b></span>
+        <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
+        <button type="button" onClick={copyAccount} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
+      </div>}
       <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
       {invites.length > 0 && <>
-        <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>دعوات لم تُستخدم بعد</h2>
+        <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>رموز دعوة قديمة (لم تعد مستخدمة — يمكنك حذفها)</h2>
         <div style={{display: 'grid', gap: 10}}>
           {invites.map(inv => (
             <div key={inv.id} style={{...card, padding: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10}}>
               <span style={{flex: 1, minWidth: 140}}><b>{inv.full_name}</b> <small style={{color: '#4a6072'}}>({roleWord(inv.role)})</small><br/>
                 <span style={{direction: 'ltr', display: 'inline-block', fontSize: 22, letterSpacing: 4, fontWeight: 700, color: expired(inv) ? '#9fb0c0' : t.primary, textDecoration: expired(inv) ? 'line-through' : 'none'}}>{inv.code}</span><br/>
                 <small style={{color: expired(inv) ? '#a12222' : '#4a6072'}}>{expiryText(inv)}</small></span>
-              {!expired(inv) && <button type="button" onClick={() => copy(inv)} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === inv.id ? 'تم النسخ' : 'نسخ رسالة الدعوة'}</button>}
               <button type="button" onClick={() => removeInvite(inv.id)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: '#a12222'}}>حذف</button>
             </div>
           ))}

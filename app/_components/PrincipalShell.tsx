@@ -11,6 +11,7 @@ export const PRINT_CSS = `
 @media print {
   .no-print { display: none !important; }
   body { background: white !important; }
+  body, h1, h2, h3, table, th, td, b, span, small { color: black !important; }
   main { max-width: none !important; padding: 0 !important; }
   .print-only { display: block !important; }
   section, .card { box-shadow: none !important; break-inside: avoid; }

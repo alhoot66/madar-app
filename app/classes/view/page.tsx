@@ -110,6 +110,7 @@ function ClassStudents() {
       <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12}}>
         <Link href={`/classes/attendance?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', background: t.primary, color: 'white', border: 0, minHeight: 46}}>تسجيل الغياب</Link>
         <Link href={`/classes/behavior?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: t.primary, minHeight: 46}}>السلوك</Link>
+        <Link href={`/classes/report?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: t.primary, minHeight: 46, gridColumn: '1 / -1'}}>تقرير الغياب الشهري والطباعة</Link>
       </div>
 
       {canManage && (editingName === null ? (

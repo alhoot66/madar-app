@@ -2,8 +2,7 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {supabase} from './supabase';
-import {themeFor, type Theme} from './theme';
-import {applyTheme} from './applyTheme';
+import {themeForRole, type Theme} from './theme';
 import {cacheProfile, readProfile, isOffline} from './offline';
 
 export type SchoolProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
@@ -19,7 +18,7 @@ export function useSchool(): {ready: boolean; profile: SchoolProfile | null; the
     const useCached = () => {
       const c = readProfile();
       if (!c || !isOffline()) return false;
-      if (active) { setProfile(c.p); applyTheme(c.p.schools?.school_type as 'boys' | 'girls' | null); setReady(true); }
+      if (active) { setProfile(c.p); setReady(true); }
       return true;
     };
     (async () => {
@@ -27,17 +26,18 @@ export function useSchool(): {ready: boolean; profile: SchoolProfile | null; the
         const db = supabase();
         const {data: {user}} = await db.auth.getUser();
         if (!user) { router.replace('/login'); return; }
+        if (user.user_metadata?.must_change_password) { router.replace('/change-password'); return; }
         const {data, error} = await db.from('profiles').select('role,school_id,active,schools(name,school_type)').eq('user_id', user.id).single();
         if (error && useCached()) return;
         if (error || !data || data.active === false) { router.replace('/dashboard'); return; }
         if (active) {
           const p = data as unknown as SchoolProfile;
           cacheProfile(user.id, p);
-          setProfile(p); applyTheme(p.schools?.school_type as 'boys' | 'girls' | null); setReady(true);
+          setProfile(p); setReady(true);
         }
       } catch { if (!useCached()) router.replace('/login'); }
     })();
     return () => { active = false; };
   }, [router]);
-  return {ready, profile, theme: themeFor(profile?.schools?.school_type as 'boys' | 'girls' | null)};
+  return {ready, profile, theme: themeForRole(profile?.role)};
 }

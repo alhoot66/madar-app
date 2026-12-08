@@ -1,0 +1,38 @@
+'use client';
+import {useEffect} from 'react';
+import {useRouter} from 'next/navigation';
+import {useSchool} from '../../lib/useSchool';
+import {isManager} from '../../lib/roles';
+import {RoleHome} from '../_components/RoleHome';
+import {WrongApp} from '../_components/WrongApp';
+import {IS_PRINCIPAL_APP} from '../../lib/variant';
+
+// كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
+const modules: {label: string; href?: string}[] = [
+  {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
+  {label: 'السلوك والمواظبة', href: '/classes/pick?to=behavior'},
+  {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
+  {label: 'الدرجات والكشوف'},
+  {label: 'الإدارة الصفية'},
+];
+
+/** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */
+export default function TeacherHome() {
+  const router = useRouter();
+  const {ready, profile, theme} = useSchool();
+  const manager = isManager(profile?.role);
+  useEffect(() => { if (ready && manager) router.replace('/principal'); }, [ready, manager, router]);
+  if (!ready || manager) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
+  if (IS_PRINCIPAL_APP) return <WrongApp/>;
+  const girls = profile?.schools?.school_type === 'girls';
+  return (
+    <RoleHome
+      title={girls ? 'مَدَار المعلمة' : 'مَدَار المعلم'}
+      roleLabel={girls ? 'المعلمة' : 'المعلم'}
+      schoolName={profile?.schools?.name}
+      theme={theme}
+      links={[{href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/requests', label: 'طلب اعتماد'}]}
+      modules={modules}
+    />
+  );
+}

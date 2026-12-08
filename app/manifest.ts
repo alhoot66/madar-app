@@ -1,4 +1,6 @@
 import type { MetadataRoute } from 'next';
+import {principalTheme} from '../lib/theme';
+import {IS_PRINCIPAL_APP} from '../lib/variant';
 export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -9,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#fbf5f7',
-    theme_color: '#8c1d40',
+    background_color: '#f2f6fb',
+    theme_color: IS_PRINCIPAL_APP ? principalTheme.primary : '#173f68',
     lang: 'ar',
     dir: 'rtl',
     icons: [

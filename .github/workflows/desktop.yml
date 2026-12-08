@@ -1,4 +1,4 @@
-# يبني برنامج مدار لسطح المكتب: ماك (.dmg) وويندوز (.exe)
+# يبني برنامجَي «مدار» و«مدار للإدارة المدرسية» لسطح المكتب: ماك (.dmg) وويندوز (.exe)
 # التشغيل: من تبويب Actions اختر "برنامج سطح المكتب" ثم Run workflow،
 # أو ارفع وسم إصدار مثل v0.1.0 فينشئ مسودة Release فيها الملفات.
 name: برنامج سطح المكتب
@@ -16,17 +16,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # «مدار» العام (لكل الأدوار) و«مدار للإدارة المدرسية» (للمدير والوكيل فقط)، لكل منهما ماك وويندوز.
         include:
           - platform: macos-latest
             name: mac
             args: --target universal-apple-darwin
+            variant: ''
           - platform: windows-latest
             name: windows
             args: ''
+            variant: ''
+          - platform: macos-latest
+            name: principal-mac
+            args: --target universal-apple-darwin --config src-tauri/tauri.principal.conf.json
+            variant: principal
+          - platform: windows-latest
+            name: principal-windows
+            args: --config src-tauri/tauri.principal.conf.json
+            variant: principal
     runs-on: ${{ matrix.platform }}
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_APP_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +63,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.name == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:

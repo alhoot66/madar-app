@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
-import {themeFor} from '../../../lib/theme';
+import {principalTheme} from '../../../lib/theme';
 
 type SchoolType = 'boys' | 'girls';
 
@@ -18,7 +18,7 @@ export default function SchoolSettings() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const t = themeFor(type);
+  const t = principalTheme;
 
   useEffect(() => {
     if (!ready || !profile) return;
@@ -55,7 +55,7 @@ export default function SchoolSettings() {
           <legend style={label}>نوع المدرسة</legend>
           <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 8}}>
             {(['boys', 'girls'] as const).map(v => {
-              const on = type === v; const c = themeFor(v);
+              const on = type === v; const c = t;
               return (
                 <label key={v} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 12, border: `2px solid ${on ? c.primary : '#d5dee7'}`, background: on ? c.soft : 'white', color: c.primary, fontWeight: 700, cursor: 'pointer'}}>
                   <input type="radio" name="type" value={v} checked={on} onChange={() => setType(v)}/>

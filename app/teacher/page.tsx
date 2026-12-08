@@ -4,6 +4,8 @@ import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
+import {WrongApp} from '../_components/WrongApp';
+import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
 const modules = ['الحضور والغياب', 'الدرجات والكشوف', 'السلوك والمواظبة', 'الإدارة الصفية', 'التقارير والطباعة'];
 
@@ -14,6 +16,7 @@ export default function TeacherHome() {
   const manager = isManager(profile?.role);
   useEffect(() => { if (ready && manager) router.replace('/principal'); }, [ready, manager, router]);
   if (!ready || manager) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
+  if (IS_PRINCIPAL_APP) return <WrongApp/>;
   const girls = profile?.schools?.school_type === 'girls';
   return (
     <RoleHome

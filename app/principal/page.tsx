@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
+import {APP_TITLE, IS_PRINCIPAL_APP} from '../../lib/variant';
 
 const modules = ['المتابعة الإدارية', 'متابعة الطلاب والسلوك والمواظبة', 'الاعتمادات والتوقيعات', 'التقارير والطباعة'];
 
@@ -19,7 +20,7 @@ export default function PrincipalHome() {
   const roleLabel = deputy ? (girls ? 'الوكيلة' : 'الوكيل') : (girls ? 'المديرة' : 'المدير');
   return (
     <RoleHome
-      title={girls ? 'مَدَار المديرة' : 'مَدَار المدير'}
+      title={IS_PRINCIPAL_APP ? APP_TITLE : girls ? 'مَدَار المديرة' : 'مَدَار المدير'}
       roleLabel={roleLabel}
       schoolName={profile?.schools?.name}
       theme={theme}

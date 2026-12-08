@@ -3,8 +3,10 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {principalTheme} from '../../lib/theme';
+import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
-const navy = '#173f68';
+const navy = IS_PRINCIPAL_APP ? principalTheme.primary : '#173f68';
 
 export default function Join() {
   const router = useRouter();

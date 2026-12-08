@@ -1,5 +1,7 @@
 import type {Metadata, Viewport} from 'next';
 import PwaRegister from './pwa-register';
+import {principalTheme} from '../lib/theme';
+import {IS_PRINCIPAL_APP} from '../lib/variant';
 
 export const metadata: Metadata = {
   title: 'مَدَار | الإدارة والمتابعة المدرسية',
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#173f68',
+  themeColor: IS_PRINCIPAL_APP ? principalTheme.primary : '#173f68',
   width: 'device-width',
   initialScale: 1,
 };
@@ -24,7 +26,7 @@ export const viewport: Viewport = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="ar" dir="rtl">
-      <body style={{margin: 0, background: '#f2f6fb', fontFamily: 'system-ui,Arial', color: '#173f68'}}>
+      <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : '#f2f6fb', fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : '#173f68'}}>
         <PwaRegister />
         {children}
       </body>

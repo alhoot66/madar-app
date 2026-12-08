@@ -6,7 +6,13 @@ import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
 import {APP_TITLE, IS_PRINCIPAL_APP} from '../../lib/variant';
 
-const modules = ['المتابعة الإدارية', 'متابعة الطلاب والسلوك والمواظبة', 'الاعتمادات والتوقيعات', 'التقارير والطباعة'];
+// كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
+const modules: {label: string; href?: string}[] = [
+  {label: 'المتابعة الإدارية'},
+  {label: 'متابعة الطلاب والسلوك والمواظبة', href: '/principal/followup'},
+  {label: 'الاعتمادات والتوقيعات'},
+  {label: 'التقارير والطباعة'},
+];
 
 /** واجهة المدير والوكيل: إدارة المدرسة والمعلمين والفصول. */
 export default function PrincipalHome() {

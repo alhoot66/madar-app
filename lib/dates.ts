@@ -30,3 +30,15 @@ export function schoolDaysBetween(from: string, to: string): number {
   return n;
 }
 export const formatDay = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('ar-SA', {weekday: 'long', day: 'numeric', month: 'long'});
+
+/** بداية اليوم المحلي (منتصف الليل بتوقيت الجهاز) كوقت UTC صريح، لمقارنة أعمدة timestamptz. */
+export const dayStartIso = (day: string) => new Date(`${day}T00:00:00`).toISOString();
+/** بداية اليوم التالي محليًا (حدّ أعلى غير شامل). */
+export function nextDayStartIso(day: string): string {
+  const d = new Date(`${day}T00:00:00`); d.setDate(d.getDate() + 1); return d.toISOString();
+}
+/** تاريخ yyyy-mm-dd لطابع زمني حسب توقيت الجهاز (لا UTC). */
+export function localDay(ts: string): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

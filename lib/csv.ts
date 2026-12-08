@@ -1,7 +1,9 @@
 // تصدير CSV يفتح بالعربية في Excel (BOM في البداية).
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
   const cell = (v: string | number | null | undefined) => {
-    const s = v == null ? '' : String(v);
+    let s = v == null ? '' : String(v);
+    // نص يبدأ بـ = أو + أو - أو @ يفتحه Excel معادلةً: نسبقه بعلامة ' ليبقى نصًا (الأرقام لا تتأثر).
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return rows.map(r => r.map(cell).join(',')).join('\r\n');

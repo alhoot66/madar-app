@@ -58,7 +58,8 @@ function Report() {
   }, [ready, id, month]);
 
   function exportCsv() {
-    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    // نسبق النص الذي يبدأ بـ = + - @ بعلامة ' حتى لا يفتحه Excel معادلةً.
+    const esc = (v: string | number) => { let s = String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
     // علامة BOM لتظهر العربية صحيحة عند فتح الملف في Excel.
     const csv = '﻿' + [['الطالب', 'غياب', 'تأخر', 'بعذر'], ...lines.map(l => [l.name, l.absent, l.late, l.excused])].map(r => r.map(esc).join(',')).join('\r\n');
     const a = document.createElement('a');

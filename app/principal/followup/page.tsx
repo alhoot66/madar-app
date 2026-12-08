@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
 import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT} from '../../../lib/alerts';
-import {todayLocal, daysAgo, weekStart, monthStart, formatDay, STATUS_LABEL} from '../../../lib/dates';
+import {todayLocal, daysAgo, weekStart, monthStart, formatDay, STATUS_LABEL, dayStartIso, nextDayStartIso, localDay} from '../../../lib/dates';
 import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
@@ -54,18 +54,21 @@ function Followup({theme: t, school}: {theme: Theme; school?: string | null}) {
   // الغياب والسلوك في الفترة المختارة.
   useEffect(() => {
     if (!from || !to || from > to) return;
+    // نتجاهل نتيجة طلب قديم إن غيّر المستخدم الفترة قبل وصولها.
+    let current = true;
     setLoading(true);
     (async () => {
       const db = supabase();
       try {
         const [a, b] = await Promise.all([
           fetchAll<Att>((x, y) => db.from('attendance').select('*').gte('day', from).lte('day', to).neq('status', 'present').order('day', {ascending: false}).range(x, y)),
-          fetchAll<Beh>((x, y) => db.from('behavior').select('id,student_id,category,points,notes,recorded_by,created_at').gte('created_at', `${from}T00:00:00`).lte('created_at', `${to}T23:59:59.999`).order('created_at', {ascending: false}).range(x, y)),
+          fetchAll<Beh>((x, y) => db.from('behavior').select('id,student_id,category,points,notes,recorded_by,created_at').gte('created_at', dayStartIso(from)).lt('created_at', nextDayStartIso(to)).order('created_at', {ascending: false}).range(x, y)),
         ]);
-        setAtt(a); setBeh(b);
-      } catch { setError('تعذر تحميل الغياب والسلوك.'); }
-      setLoading(false);
+        if (current) { setAtt(a); setBeh(b); }
+      } catch { if (current) setError('تعذر تحميل الغياب والسلوك.'); }
+      if (current) setLoading(false);
     })();
+    return () => { current = false; };
   }, [from, to]);
 
   const studentById = useMemo(() => new Map(students.map(s => [s.id, s])), [students]);
@@ -100,7 +103,7 @@ function Followup({theme: t, school}: {theme: Theme; school?: string | null}) {
     downloadCsv(`madar-followup-${from}_${to}.csv`, [
       ['النوع', 'التاريخ', 'الطالب', 'الفصل', 'الحالة/التصنيف', 'النقاط', 'ملاحظة', 'المسجِّل'],
       ...attRows.map(r => ['مواظبة', r.day, sName(r.student_id), cName(r.student_id), STATUS_LABEL[r.status] ?? r.status, '', r.reason ?? '', '']),
-      ...behRows.map(r => ['سلوك', r.created_at.slice(0, 10), sName(r.student_id), cName(r.student_id), r.category === 'positive' ? 'إيجابي' : 'سلبي', r.points, r.notes ?? '', names.get(r.recorded_by) ?? '']),
+      ...behRows.map(r => ['سلوك', localDay(r.created_at), sName(r.student_id), cName(r.student_id), r.category === 'positive' ? 'إيجابي' : 'سلبي', r.points, r.notes ?? '', names.get(r.recorded_by) ?? '']),
       ...flags.map(f => ['غياب متكرر', today, sName(f.studentId), cName(f.studentId), `متتالي ${f.streak} / الشهر ${f.month}`, '', '', '']),
     ]);
   }

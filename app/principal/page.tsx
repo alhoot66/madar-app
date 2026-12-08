@@ -11,7 +11,7 @@ const modules: {label: string; href?: string}[] = [
   {label: 'المتابعة الإدارية'},
   {label: 'متابعة الطلاب والسلوك والمواظبة', href: '/principal/followup'},
   {label: 'الاعتمادات والتوقيعات', href: '/principal/approvals'},
-  {label: 'التقارير والطباعة'},
+  {label: 'التقارير والطباعة', href: '/principal/reports'},
 ];
 
 /** واجهة المدير والوكيل: إدارة المدرسة والمعلمين والفصول. */

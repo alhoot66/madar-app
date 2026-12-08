@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
-import {themeFor} from '../../lib/theme';
+import {principalTheme} from '../../lib/theme';
 
 type SchoolType = 'boys' | 'girls';
 
@@ -18,7 +18,7 @@ export default function Register() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
-  const t = themeFor(type);
+  const t = principalTheme;
 
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const label: React.CSSProperties = {fontWeight: 700, fontSize: 15};
@@ -58,7 +58,7 @@ export default function Register() {
           <legend style={label}>نوع المدرسة</legend>
           <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 8}}>
             {(['boys', 'girls'] as const).map(v => {
-              const on = type === v; const c = themeFor(v);
+              const on = type === v; const c = t;
               return (
                 <label key={v} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 12, border: `2px solid ${on ? c.primary : '#d5dee7'}`, background: on ? c.soft : 'white', color: c.primary, fontWeight: 700, cursor: 'pointer'}}>
                   <input type="radio" name="type" value={v} checked={on} onChange={() => setType(v)}/>

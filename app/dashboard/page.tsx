@@ -1,11 +1,9 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
-import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
-import {themeFor} from '../../lib/theme';
+import {homeFor} from '../../lib/roles';
 
-const modules = ['المتابعة الإدارية', 'الطلاب والسلوك والمواظبة', 'الدرجات والكشوف', 'الإدارة الصفية', 'الاعتمادات والتوقيعات', 'التقارير والطباعة'];
 type Profile = {role: string; school_id: string; active: boolean; schools: {name: string; school_type: string | null} | null};
 
 // إذا سجّل المدير مدرسته وكان التفعيل بالبريد مطلوبًا، نكمل التسجيل عند أول دخول.
@@ -54,7 +52,11 @@ export default function Dashboard() {
           else if (joinResult !== null) { router.replace(`/join?error=${encodeURIComponent(joinResult)}`); return; }
         }
         if (error || !data) { router.replace('/register'); return; }
-        if (active) { setProfile(data as unknown as Profile); setReady(true); }
+        if (!active) return;
+        const p = data as unknown as Profile;
+        // كل دور يذهب إلى واجهته: المعلم إلى واجهة المعلم، والمدير والوكيل إلى واجهة الإدارة.
+        if (p.active !== false) { router.replace(homeFor(p.role)); return; }
+        setProfile(p); setReady(true);
       } catch { router.replace('/login'); }
     })();
     return () => { active = false; };
@@ -68,26 +70,5 @@ export default function Dashboard() {
       <button onClick={async () => { await supabase().auth.signOut(); router.replace('/login'); }}>تسجيل الخروج</button>
     </main>
   );
-  const t = themeFor(profile?.schools?.school_type as 'boys' | 'girls' | null);
-  const girls = profile?.schools?.school_type === 'girls';
-  const roleLabel = profile?.role === 'admin' ? (girls ? 'المديرة' : 'المدير') : profile?.role === 'deputy' ? (girls ? 'الوكيلة' : 'الوكيل') : (girls ? 'المعلمة' : 'المعلم');
-
-  return (
-    <main style={{maxWidth: 950, margin: 'auto', padding: 30}}>
-      <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '22px 24px'}}>
-        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12}}>
-          <h1 style={{margin: 0}}>لوحة مَدَار</h1>
-          <span style={{padding: '6px 14px', borderRadius: 999, background: t.accent, color: t.primaryDark, fontWeight: 700}}>{roleLabel}</span>
-        </div>
-        <p style={{margin: '8px 0 0', fontSize: 18}}>{profile?.schools?.name || 'مدرستك'}</p>
-      </div>
-      <p>هذه لوحة تأسيسية؛ الوظائف التفصيلية قيد التطوير ولا تحفظ سجلات بعد.</p>
-      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 14}}>
-        {modules.map(m => <section key={m} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary}}><h3>{m}</h3><small>قيد التطوير</small></section>)}
-      </div>
-      <Link href="/classes" style={{display: 'block', marginTop: 24, padding: 16, textAlign: 'center', background: 'white', color: t.primary, border: `1.5px solid ${t.primary}`, borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>الفصول والطلاب</Link>
-      <Link href="/admin" style={{display: 'block', marginTop: 12, padding: 16, textAlign: 'center', background: t.primary, color: 'white', borderRadius: 14, textDecoration: 'none', fontWeight: 700}}>قسم الإدارة</Link>
-      <button style={{marginTop: 28}} onClick={async () => { await supabase().auth.signOut(); router.replace('/login'); }}>تسجيل الخروج</button>
-    </main>
-  );
+  return <main style={{padding: 28}}>جارٍ فتح واجهتك...</main>;
 }

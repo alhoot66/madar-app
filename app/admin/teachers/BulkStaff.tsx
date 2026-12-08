@@ -78,7 +78,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
             <thead><tr><th style={cell}>الاسم</th><th style={cell}>البريد</th><th style={cell}>الحالة</th><th style={cell}>كلمة المرور المؤقتة</th></tr></thead>
             <tbody>{results.map((r, i) => (
               <tr key={i}><td style={cell}>{r.full_name}</td><td style={{...cell, direction: 'ltr'}}>{r.email}</td>
-                <td style={{...cell, color: r.status === 'created' ? '#1f6b45' : '#a12222'}}>{STATUS_LABEL[r.status] ?? r.status}{r.message && r.status !== 'created' ? ` — ${r.message}` : ''}</td>
+                <td style={{...cell, color: r.status === 'created' ? '#1f6b45' : r.status === 'exists' ? '#b26a00' : '#a12222'}}>{STATUS_LABEL[r.status] ?? r.status}{r.status === 'error' && r.message ? ` — ${r.message}` : ''}</td>
                 <td style={{...cell, direction: 'ltr', fontFamily: 'monospace', fontSize: 16}}>{r.temp_password ?? ''}</td></tr>
             ))}</tbody>
           </table>

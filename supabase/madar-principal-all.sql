@@ -1,0 +1,217 @@
+-- ===== migrations/020_principal_followup.sql =====
+-- «متابعة الطلاب والسلوك والمواظبة» في لوحة المدير.
+-- نفّذ هذا الملف في Supabase ← SQL Editor. آمن للتكرار: يمكن تنفيذه أكثر من مرة.
+--
+-- بعد هذا الملف:
+--   - المدير والوكيل يقرؤون غياب وسلوك كل طلاب مدرستهم فقط.
+--   - المعلم يقرأ طلاب فصوله المسندة إليه فقط (كما في 007).
+--   - الوكيل يقرأ أسماء حسابات مدرسته (لعرض اسم من سجّل الملاحظة).
+-- لا يغيّر صلاحيات الكتابة.
+
+-- 1) هل يستطيع المستخدم الحالي الوصول إلى هذا الطالب؟ (نفس تعريف 007)
+create or replace function public.can_access_student(p_student_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.students s
+     where s.id = p_student_id
+       and s.school_id = public.my_school_id()
+       and public.can_access_class(s.class_id)
+  )
+$$;
+revoke all on function public.can_access_student(uuid) from public;
+grant execute on function public.can_access_student(uuid) to authenticated;
+
+-- 2) قراءة الغياب والسلوك (تُعاد كما هي إن كانت موجودة)
+alter table public.attendance enable row level security;
+alter table public.behavior enable row level security;
+create index if not exists attendance_school_day_idx on public.attendance (school_id, day);
+create index if not exists behavior_school_created_idx on public.behavior (school_id, created_at desc);
+
+drop policy if exists attendance_read on public.attendance;
+create policy attendance_read on public.attendance for select to authenticated
+  using (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+
+drop policy if exists behavior_read on public.behavior;
+create policy behavior_read on public.behavior for select to authenticated
+  using (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+
+-- 3) المدير والوكيل يقرؤون حسابات مدرستهم (قراءة فقط)
+drop policy if exists profiles_manager_read on public.profiles;
+create policy profiles_manager_read on public.profiles for select to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- ===== migrations/021_approval_requests.sql =====
+-- «الاعتمادات والتوقيعات»: طلبات الاعتماد من المعلمين، ويعتمدها المدير أو الوكيل.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 020. آمن للتكرار.
+--
+-- الجدول approval_requests موجود في قاعدتك ولم يكن تعريفه في المستودع،
+-- لذلك لا نعيد إنشاءه: نضيف فقط الأعمدة الناقصة (add column if not exists).
+-- إن ظهر خطأ عند إرسال طلب، أرسل ناتج هذا الاستعلام:
+--   select column_name, data_type, is_nullable, column_default
+--     from information_schema.columns where table_schema='public' and table_name='approval_requests';
+--
+-- بعد هذا الملف:
+--   - المعلم يرسل طلبًا باسمه في مدرسته، ويرى طلباته فقط، ويحذف طلبه ما دام معلقًا.
+--   - المدير والوكيل يرون كل طلبات مدرستهم، ويعتمدون أو يرفضون بملاحظة عبر decide_approval_request.
+--   - لا يستطيع أحد اعتماد طلبه هو (مثلًا الوكيل لا يعتمد استئذانه بنفسه).
+--   - كل قرار يُسجَّل أيضًا في جدول approvals (من وقّع، ومتى، وبأي حالة).
+--   - لا أحد يرى طلبات مدرسة أخرى.
+
+create table if not exists public.approval_requests (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id)
+);
+alter table public.approval_requests add column if not exists requested_by uuid;
+alter table public.approval_requests add column if not exists request_type text;
+alter table public.approval_requests add column if not exists title text;
+alter table public.approval_requests add column if not exists details text;
+alter table public.approval_requests add column if not exists status text default 'pending';
+alter table public.approval_requests add column if not exists decided_by uuid;
+alter table public.approval_requests add column if not exists decided_at timestamptz;
+alter table public.approval_requests add column if not exists decision_note text;
+alter table public.approval_requests add column if not exists created_at timestamptz default now();
+alter table public.approval_requests alter column requested_by set default auth.uid();
+alter table public.approval_requests alter column status set default 'pending';
+
+alter table public.approval_requests drop constraint if exists approval_requests_status_chk;
+alter table public.approval_requests add constraint approval_requests_status_chk
+  check (status in ('pending', 'approved', 'rejected')) not valid;
+alter table public.approval_requests drop constraint if exists approval_requests_text_len_chk;
+alter table public.approval_requests add constraint approval_requests_text_len_chk
+  check (char_length(coalesce(title, '')) <= 200 and char_length(coalesce(details, '')) <= 2000 and char_length(coalesce(decision_note, '')) <= 1000) not valid;
+create index if not exists approval_requests_school_status_idx on public.approval_requests (school_id, status, created_at desc);
+
+alter table public.approval_requests enable row level security;
+
+drop policy if exists approval_requests_read on public.approval_requests;
+create policy approval_requests_read on public.approval_requests for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or requested_by = (select auth.uid())));
+
+drop policy if exists approval_requests_insert on public.approval_requests;
+create policy approval_requests_insert on public.approval_requests for insert to authenticated
+  with check (school_id = (select public.my_school_id())
+              and requested_by = (select auth.uid())
+              and status = 'pending' and decided_by is null and decided_at is null);
+
+drop policy if exists approval_requests_delete_own_pending on public.approval_requests;
+create policy approval_requests_delete_own_pending on public.approval_requests for delete to authenticated
+  using (school_id = (select public.my_school_id()) and requested_by = (select auth.uid()) and status = 'pending');
+-- لا سياسة update: القرار يمر فقط عبر الدالة أدناه.
+
+-- سجل التوقيعات: المدير والوكيل يقرؤونه لمدرستهم.
+alter table public.approvals enable row level security;
+drop policy if exists approvals_manager_read on public.approvals;
+create policy approvals_manager_read on public.approvals for select to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- القرار: اعتماد أو رفض طلب معلق، مع ملاحظة.
+create or replace function public.decide_approval_request(p_id uuid, p_approve boolean, p_note text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+  v_status text := case when p_approve then 'approved' else 'rejected' end;
+begin
+  if v_school is null or not public.is_school_manager() then
+    raise exception 'هذه العملية للمدير أو الوكيل فقط';
+  end if;
+  update public.approval_requests
+     set status = v_status, decided_by = auth.uid(), decided_at = now(),
+         decision_note = nullif(left(btrim(coalesce(p_note, '')), 1000), '')
+   where id = p_id and school_id = v_school and status = 'pending'
+     and requested_by is distinct from auth.uid();  -- لا يعتمد أحد طلبه بنفسه
+  if not found then raise exception 'الطلب غير موجود، أو تم البت فيه، أو أنه طلبك أنت (يعتمده غيرك)'; end if;
+  insert into public.approvals (school_id, document_type, document_id, signer_id, status, signed_at)
+  values (v_school, 'approval_request', p_id, auth.uid(), v_status, now());
+end $$;
+revoke all on function public.decide_approval_request(uuid, boolean, text) from public;
+grant execute on function public.decide_approval_request(uuid, boolean, text) to authenticated;
+
+-- ===== migrations/022_admin_followup.sql =====
+-- «المتابعة الإدارية»: من رصد الحضور اليوم، وآخر نشاط لكل معلم.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 020 و021. آمن للتكرار.
+--
+-- بعد هذا الملف:
+--   - كل صف غياب يحفظ من سجّله (recorded_by) ومتى (recorded_at) تلقائيًا على الخادم،
+--     حتى لو لم يرسلهما التطبيق، ولا يمكن تزويرهما من الجهاز.
+--   - الصفوف القديمة تبقى recorded_at فارغة (لا نعرف وقتها).
+-- لا يغيّر من يقرأ أو يكتب: القراءة ما زالت حسب سياسات 020.
+
+alter table public.attendance add column if not exists recorded_by uuid;
+alter table public.attendance add column if not exists recorded_at timestamptz;
+alter table public.attendance alter column recorded_at set default now();
+create index if not exists attendance_school_recorder_idx on public.attendance (school_id, recorded_by, day desc);
+create index if not exists behavior_school_recorder_idx on public.behavior (school_id, recorded_by, created_at desc);
+
+create or replace function public.attendance_stamp() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null then new.recorded_by := auth.uid(); end if;
+  new.recorded_at := now();
+  return new;
+end $$;
+revoke all on function public.attendance_stamp() from public;
+
+drop trigger if exists attendance_stamp on public.attendance;
+create trigger attendance_stamp before insert or update on public.attendance
+  for each row execute function public.attendance_stamp();
+
+-- ===== migrations/023_teacher_attendance_behavior.sql =====
+-- واجهة المعلم: رصد الحضور والسلوك، وسبب الغياب، ورقم ولي الأمر.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 020 و021 و022. آمن للتكرار.
+-- يجمع ما كان في ملفات 007 و009 و010 من الفروع غير المدموجة، فلا حاجة لتنفيذها.
+--
+-- بعد هذا الملف:
+--   - المعلم يرصد حضور وسلوك طلاب فصوله المسندة إليه فقط، والإدارة لكل طلاب المدرسة.
+--   - ملاحظة السلوك يحذفها من كتبها أو الإدارة.
+--   - رقم جوال ولي الأمر يكتبه من يصل إلى الطالب، عبر set_guardian_phone فقط.
+--   - لا أحد يكتب في مدرسة أخرى.
+
+-- 1) الحضور: الكتابة والتعديل (القراءة في 020)
+drop policy if exists attendance_insert on public.attendance;
+create policy attendance_insert on public.attendance for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+drop policy if exists attendance_update on public.attendance;
+create policy attendance_update on public.attendance for update to authenticated
+  using (school_id = (select public.my_school_id()) and public.can_access_student(student_id))
+  with check (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+
+-- سبب الغياب أو التأخر (اختياري)
+alter table public.attendance add column if not exists reason text;
+alter table public.attendance drop constraint if exists attendance_reason_len_chk;
+alter table public.attendance add constraint attendance_reason_len_chk
+  check (reason is null or char_length(reason) <= 200) not valid;
+
+-- 2) السلوك: الكتابة باسم المستخدم نفسه، والحذف لصاحبه أو الإدارة
+drop policy if exists behavior_insert on public.behavior;
+create policy behavior_insert on public.behavior for insert to authenticated
+  with check (school_id = (select public.my_school_id())
+              and recorded_by = (select auth.uid())
+              and public.can_access_student(student_id));
+drop policy if exists behavior_delete on public.behavior;
+create policy behavior_delete on public.behavior for delete to authenticated
+  using (school_id = (select public.my_school_id())
+         and (recorded_by = (select auth.uid()) or (select public.is_school_manager())));
+
+-- 3) رقم جوال ولي الأمر (أرقام فقط بصيغة دولية مثل 966501234567)
+alter table public.students add column if not exists guardian_phone text;
+alter table public.students drop constraint if exists students_guardian_phone_chk;
+alter table public.students add constraint students_guardian_phone_chk
+  check (guardian_phone is null or guardian_phone ~ '^[0-9]{9,15}$') not valid;
+
+create or replace function public.set_guardian_phone(p_student_id uuid, p_phone text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_phone text := nullif(btrim(coalesce(p_phone, '')), '');
+begin
+  if not public.can_access_student(p_student_id) then
+    raise exception 'لا تملك صلاحية على هذا الطالب';
+  end if;
+  if v_phone is not null and v_phone !~ '^[0-9]{9,15}$' then
+    raise exception 'رقم الجوال غير صالح';
+  end if;
+  update public.students set guardian_phone = v_phone
+   where id = p_student_id and school_id = public.my_school_id();
+end $$;
+revoke all on function public.set_guardian_phone(uuid, text) from public;
+grant execute on function public.set_guardian_phone(uuid, text) to authenticated;
+

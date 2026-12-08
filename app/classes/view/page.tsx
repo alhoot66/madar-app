@@ -6,8 +6,9 @@ import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {parseNames, splitNew} from '../../../lib/names';
 import {StudentComment} from './StudentComment';
+import {normalizePhone, showPhone} from '../../../lib/phone';
 
-type Student = {id: string; full_name: string};
+type Student = {id: string; full_name: string; guardian_phone: string | null};
 
 // صفحة الفصل: /classes/view?id=... (مسار ثابت حتى تعمل نسخة سطح المكتب بدون خادم)
 export default function ClassStudentsPage() {
@@ -28,12 +29,13 @@ function ClassStudents() {
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState(false);
   const [commentFor, setCommentFor] = useState<Student | null>(null);
+  const [phoneFor, setPhoneFor] = useState<{id: string; value: string} | null>(null);
 
   async function load() {
     const db = supabase();
     const [c, s] = await Promise.all([
       db.from('classes').select('name').eq('id', id).single(),
-      db.from('students').select('id,full_name').eq('class_id', id).order('full_name'),
+      db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
     ]);
     if (c.error) { setError('تعذر تحميل الفصل'); return; }
     setClassName(c.data.name);
@@ -67,6 +69,18 @@ function ClassStudents() {
     if (error) setError('تعذر حذف الطالب. قد تكون له درجات أو سجلات مرتبطة.'); else load();
   }
 
+  async function savePhone(e: React.FormEvent) {
+    e.preventDefault();
+    if (!phoneFor) return;
+    const raw = phoneFor.value.trim();
+    const phone = raw ? normalizePhone(raw) : null;
+    if (raw && !phone) { setError('رقم الجوال غير صالح. مثال: 0501234567'); return; }
+    setError(''); setMsg('');
+    const {error} = await supabase().rpc('set_guardian_phone', {p_student_id: phoneFor.id, p_phone: phone});
+    if (error) { setError('تعذر حفظ رقم ولي الأمر'); return; }
+    setPhoneFor(null); setMsg(phone ? 'تم حفظ رقم ولي الأمر' : 'تم مسح رقم ولي الأمر'); load();
+  }
+
   async function renameClass(e: React.FormEvent) {
     e.preventDefault();
     const n = (editingName ?? '').trim();
@@ -91,6 +105,12 @@ function ClassStudents() {
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>إضافة طلاب</h1>
         <p style={{margin: '6px 0 0'}}>إلى فصل: {className} — فيه الآن {students.length} طالب</p>
+      </div>
+
+      <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12}}>
+        <Link href={`/classes/attendance?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', background: t.primary, color: 'white', border: 0, minHeight: 46}}>تسجيل الغياب</Link>
+        <Link href={`/classes/behavior?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: t.primary, minHeight: 46}}>السلوك</Link>
+        <Link href={`/classes/report?id=${id}`} style={{...smallBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: t.primary, minHeight: 46, gridColumn: '1 / -1'}}>تقرير الغياب الشهري والطباعة</Link>
       </div>
 
       {canManage && (editingName === null ? (
@@ -134,10 +154,18 @@ function ClassStudents() {
               <span style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
                 {s.full_name}
                 <span style={{display: 'flex', gap: 6}}>
+                  <button type="button" onClick={() => setPhoneFor({id: s.id, value: s.guardian_phone ? showPhone(s.guardian_phone) : ''})} aria-label={`رقم ولي أمر ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>{s.guardian_phone ? showPhone(s.guardian_phone) : 'رقم ولي الأمر'}</button>
                   <button type="button" onClick={() => setCommentFor(s)} aria-label={`كتابة ملاحظة عن ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>ملاحظة</button>
                   {canManage && <button type="button" onClick={() => removeStudent(s)} aria-label={`حذف ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: '#a12222'}}>حذف</button>}
                 </span>
               </span>
+              {phoneFor?.id === s.id && (
+                <form onSubmit={savePhone} style={{display: 'flex', gap: 6, marginTop: 6}}>
+                  <input autoFocus inputMode="tel" dir="ltr" placeholder="05xxxxxxxx (اتركه فارغًا للمسح)" value={phoneFor.value} onChange={e => setPhoneFor({id: s.id, value: e.target.value})} style={{flex: 1, padding: 8, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
+                  <button style={{...smallBtn, background: t.primary, color: 'white', border: 0}}>حفظ</button>
+                  <button type="button" onClick={() => setPhoneFor(null)} style={smallBtn}>إلغاء</button>
+                </form>
+              )}
             </li>
           ))}</ol>
         </details>

@@ -7,18 +7,21 @@ import {todayLocal} from '../../lib/dates';
 import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
 import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT, type AbsentRow} from '../../lib/alerts';
-import {PERIODS, currentPeriod, schoolWeekday} from '../../lib/schedule';
+import {currentPeriod, schoolWeekday} from '../../lib/schedule';
+import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import {flush, pendingCount} from '../../lib/offline';
 
-type Cls = {id: string; name: string};
+type Cls = {id: string; name: string; stage?: string | null};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
 type Att = {student_id: string; status: 'present' | 'absent' | 'late' | 'excused'};
 type Beh = {category: 'positive' | 'negative'};
 type Slot = {period: number; class_id: string};
+type CoverSlot = {period: number; class_name: string; subject_name: string | null; absent_name: string | null};
 
 // شاشة «اليوم»: كل ما يهم المعلم أو الإدارة صباحًا في مكان واحد.
 export default function Today() {
   const {ready, profile, theme: t} = useSchool();
+  const bell = useBell(); // أوقات الحصص لكل مرحلة من «الجرس المدرسي»
   const [day] = useState(todayLocal());
   const [classes, setClasses] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Stu[]>([]);
@@ -26,6 +29,7 @@ export default function Today() {
   const [beh, setBeh] = useState<Beh[]>([]);
   const [absentHist, setAbsentHist] = useState<AbsentRow[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [covers, setCovers] = useState<CoverSlot[]>([]);
   const [pending, setPending] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -52,13 +56,16 @@ export default function Today() {
       if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
       setPending(pendingCount());
       const [c, s, a, b, h, tt] = await Promise.all([
-        fetchAll<Cls>((f, e) => db.from('classes').select('id,name').order('name').order('id').range(f, e)),
+        fetchAll<Cls>((f, e) => db.from('classes').select('id,name,stage').order('name').order('id').range(f, e)),
         fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').order('id').range(f, e)),
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
         fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(f, e)),
         fetchAll<AbsentRow>((f, e) => db.from('attendance').select('student_id,day').eq('status', 'absent').gte('day', sinceDay).order('day').order('id').range(f, e)),
         wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]), // الجدول اختياري: لا يعطّل الشاشة إن لم تُنفَّذ migration 011
       ]);
+      // حصص الانتظار اختيارية: لا تعطّل الشاشة إن لم تُنفَّذ migration 025
+      const cv = await db.rpc('my_cover_lessons', {p_day: day});
+      setCovers(cv.error ? [] : (cv.data ?? []) as CoverSlot[]);
       setClasses(c); setStudents(s); setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
   }, [day]);
@@ -105,8 +112,13 @@ export default function Today() {
     });
   }, [absentHist, att, students, classes, day]);
 
-  const periodNow = currentPeriod(new Date());
-  const mySlots = slots.map(sl => ({...sl, cls: classes.find(c => c.id === sl.class_id)?.name ?? '', time: PERIODS.find(p => p.n === sl.period)?.start ?? ''}));
+  const stages = activeStages(bell.settings);
+  const periodsFor = (classStage?: string | null) => stagePeriods(stages[stageIndex(stages, classStage)]);
+  const periodNow = currentPeriod(new Date(), periodsFor(classes.find(c => slots.some(sl => sl.class_id === c.id))?.stage));
+  const mySlots = slots.map(sl => {
+    const c = classes.find(x => x.id === sl.class_id);
+    return {...sl, cls: c?.name ?? '', time: periodsFor(c?.stage).find(p => p.n === sl.period)?.start ?? ''};
+  });
 
   const text = summaryText(summary, names);
 
@@ -164,6 +176,19 @@ export default function Today() {
                 <div key={a.studentId} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10}}>
                   <span><strong>{a.name}</strong> <small style={{color: '#4a6072'}}>({a.cls} — {a.streak >= STREAK_LIMIT ? `${a.streak} أيام متتالية` : `${a.month} أيام هذا الشهر`})</small></span>
                   <a href={waLink(parentMessage(a.name, 'absent', {school, girls, day}), a.phone)} target="_blank" rel="noopener noreferrer" style={btn}>رسالة لولي الأمر</a>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {covers.length > 0 && (
+          <section style={{...box, marginBottom: 14, border: '2px solid #c98a1b'}}>
+            <h2 style={{margin: '0 0 10px', fontSize: 18}}>حصص الانتظار اليوم</h2>
+            <div style={{display: 'grid', gap: 8}}>
+              {covers.map(cv => (
+                <div key={cv.period} style={{padding: '8px 10px', borderRadius: 12, background: cv.period === periodNow ? t.soft : 'transparent'}}>
+                  <strong>الحصة {cv.period}</strong> <small style={{color: '#4a6072'}}>{periodsFor(null).find(p => p.n === cv.period)?.start ?? ''} — {cv.class_name}{cv.subject_name ? ` — ${cv.subject_name}` : ''}{cv.absent_name ? ` (بدل ${cv.absent_name})` : ''}{cv.period === periodNow ? ' (الآن)' : ''}</small>
                 </div>
               ))}
             </div>

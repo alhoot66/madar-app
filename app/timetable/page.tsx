@@ -3,7 +3,8 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
-import {PERIODS, WEEKDAYS} from '../../lib/schedule';
+import {WEEKDAYS} from '../../lib/schedule';
+import {activeStages, stagePeriods, useBell} from '../../lib/bell';
 
 type Cls = {id: string; name: string};
 type Slot = {weekday: number; period: number; class_id: string};
@@ -12,6 +13,11 @@ const key = (d: number, p: number) => `${d}-${p}`;
 // جدول حصص المعلم: اختر الفصل لكل حصة، ويُحفظ فور الاختيار.
 export default function Timetable() {
   const {ready, profile, theme: t} = useSchool();
+  const {settings} = useBell();
+  const stages = activeStages(settings);
+  const PERIODS = stagePeriods(stages[0]);
+  // الوقت لكل مرحلة (يختلف مكان الفسحة بين المراحل)
+  const timesOf = (n: number) => [...new Set(stages.map(st => stagePeriods(st).find(p => p.n === n)?.start).filter(Boolean))].join(' / ');
   const [classes, setClasses] = useState<Cls[]>([]);
   const [grid, setGrid] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
@@ -70,7 +76,7 @@ export default function Timetable() {
           <tbody>
             {PERIODS.map(p => (
               <tr key={p.n}>
-                <th style={{...th, position: 'static'}} scope="row">{p.n}<br/><small style={{fontWeight: 400}}>{p.start}</small></th>
+                <th style={{...th, position: 'static'}} scope="row">{p.n}<br/><small style={{fontWeight: 400}}>{timesOf(p.n)}</small></th>
                 {WEEKDAYS.map((d, di) => (
                   <td key={d}>
                     <select aria-label={`${d} الحصة ${p.n}`} value={grid[key(di, p.n)] ?? ''} onChange={e => pick(di, p.n, e.target.value)}
@@ -85,7 +91,7 @@ export default function Timetable() {
           </tbody>
         </table>
       </div>
-      <p style={{fontSize: 14, color: '#4a6072'}}>أوقات الحصص الافتراضية يمكن تعديلها في ملف <code>lib/schedule.ts</code>.</p>
+      <p style={{fontSize: 14, color: '#4a6072'}}>أوقات الحصص تضبطها الإدارة من «الجرس المدرسي».</p>
       <Link href="/today" style={{display: 'block', marginTop: 16, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى اليوم</Link>
     </main>
   );

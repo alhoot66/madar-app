@@ -33,6 +33,7 @@ export default function PrincipalHome() {
       links={[
         {href: '/admin', label: 'قسم الإدارة: المدرسة والمعلمون وتوزيع الفصول', primary: true},
         {href: '/classes', label: 'الفصول والطلاب'},
+        {href: '/principal/bell', label: 'الجرس المدرسي: أوقات الحصص والفسح، وتنبيه عند كل حصة'},
       ]}
       modules={modules}
     />

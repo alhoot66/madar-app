@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import {principalTheme} from '../lib/theme';
-import {IS_PRINCIPAL_APP} from '../lib/variant';
+import {ICON_DIR, IS_PRINCIPAL_APP} from '../lib/variant';
 export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -16,9 +16,9 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: 'ar',
     dir: 'rtl',
     icons: [
-      {src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any'},
-      {src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any'},
-      {src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any'},
+      {src: `${ICON_DIR}/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any'},
+      {src: `${ICON_DIR}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any'},
+      {src: `${ICON_DIR}/icon.svg`, sizes: 'any', type: 'image/svg+xml', purpose: 'any'},
     ],
   };
 }

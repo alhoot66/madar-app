@@ -1,7 +1,7 @@
 import type {Metadata, Viewport} from 'next';
 import PwaRegister from './pwa-register';
 import {principalTheme} from '../lib/theme';
-import {IS_PRINCIPAL_APP} from '../lib/variant';
+import {ICON_DIR, IS_PRINCIPAL_APP} from '../lib/variant';
 
 export const metadata: Metadata = {
   title: 'مَدَار | الإدارة والمتابعة المدرسية',
@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   appleWebApp: {capable: true, title: 'مَدَار', statusBarStyle: 'default'},
   icons: {
     icon: [
-      {url: '/icon.svg', type: 'image/svg+xml'},
-      {url: '/icon-192.png', sizes: '192x192', type: 'image/png'},
-      {url: '/icon-512.png', sizes: '512x512', type: 'image/png'},
+      {url: `${ICON_DIR}/icon.svg`, type: 'image/svg+xml'},
+      {url: `${ICON_DIR}/icon-192.png`, sizes: '192x192', type: 'image/png'},
+      {url: `${ICON_DIR}/icon-512.png`, sizes: '512x512', type: 'image/png'},
     ],
-    apple: [{url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png'}],
+    apple: [{url: `${ICON_DIR}/apple-touch-icon.png`, sizes: '180x180', type: 'image/png'}],
   },
 };
 

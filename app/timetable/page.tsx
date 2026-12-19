@@ -14,6 +14,7 @@ export default function Timetable() {
   const {ready, profile, theme: t} = useSchool();
   const [classes, setClasses] = useState<Cls[]>([]);
   const [grid, setGrid] = useState<Record<string, string>>({});
+  const [blocked, setBlocked] = useState<Set<string>>(new Set()); // حصص حجزتها الإدارة
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -22,10 +23,12 @@ export default function Timetable() {
     (async () => {
       const db = supabase();
       const {data: {user}} = await db.auth.getUser();
-      const [c, s] = await Promise.all([
+      const [c, s, b] = await Promise.all([
         db.from('classes').select('id,name').order('name'),
         db.from('timetable').select('weekday,period,class_id').eq('teacher_id', user?.id ?? ''),
+        db.from('teacher_blocked_periods').select('weekday,period').eq('teacher_id', user?.id ?? ''),
       ]);
+      if (!b.error) setBlocked(new Set((b.data ?? []).map(r => key(r.weekday, r.period)))); // اختياري قبل migration 024
       if (c.error) { setError('تعذر تحميل الفصول'); return; }
       if (s.error) { setError('تعذر تحميل الجدول. تأكد من تنفيذ ملف 011_timetable.sql في Supabase.'); return; }
       setClasses(c.data ?? []);
@@ -73,11 +76,13 @@ export default function Timetable() {
                 <th style={{...th, position: 'static'}} scope="row">{p.n}<br/><small style={{fontWeight: 400}}>{p.start}</small></th>
                 {WEEKDAYS.map((d, di) => (
                   <td key={d}>
-                    <select aria-label={`${d} الحصة ${p.n}`} value={grid[key(di, p.n)] ?? ''} onChange={e => pick(di, p.n, e.target.value)}
+                    {blocked.has(key(di, p.n)) && !grid[key(di, p.n)] ? (
+                      <div style={{minHeight: 40, borderRadius: 10, background: '#e9e9e9', color: '#555', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700}}>🔒 محجوز</div>
+                    ) : <select aria-label={`${d} الحصة ${p.n}`} value={grid[key(di, p.n)] ?? ''} onChange={e => pick(di, p.n, e.target.value)}
                       style={{width: '100%', minHeight: 40, borderRadius: 10, border: '1px solid #b9cbd8', background: grid[key(di, p.n)] ? t.soft : 'white', fontFamily: 'inherit', fontSize: 14}}>
                       <option value="">—</option>
                       {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
+                    </select>}
                   </td>
                 ))}
               </tr>

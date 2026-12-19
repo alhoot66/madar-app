@@ -35,6 +35,8 @@ export default function PrincipalHome() {
       links={[
         {href: '/admin', label: 'قسم الإدارة: المدرسة والمعلمون وتوزيع الفصول', primary: true},
         {href: '/classes', label: 'الفصول والطلاب'},
+        {href: '/admin/timetable', label: girls ? 'جدول المعلمات: إنشاء جدول الحصص تلقائيًا' : 'جدول المعلمين: إنشاء جدول الحصص تلقائيًا'},
+        {href: '/principal/cover', label: 'حصص الانتظار: غياب المعلمين وتوزيع حصصهم'},
       ]}
       modules={modules}
     />

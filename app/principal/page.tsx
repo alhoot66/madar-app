@@ -38,7 +38,7 @@ export default function PrincipalHome() {
         {href: '/classes', label: 'الفصول والطلاب'},
         {href: '/admin/timetable', label: girls ? 'جدول المعلمات: إنشاء جدول الحصص تلقائيًا' : 'جدول المعلمين: إنشاء جدول الحصص تلقائيًا'},
         {href: '/principal/cover', label: 'حصص الانتظار: غياب المعلمين وتوزيع حصصهم'},
-        {href: '/principal/bell', label: 'الجرس المدرسي: أوقات الحصص والفسح، وتنبيه عند كل حصة'},
+        {href: '/principal/bell', label: 'الجرس المدرسي: ضبط أوقات الحصص والفسح، ورنين الجرس'},
       ]}
       modules={modules}
     >

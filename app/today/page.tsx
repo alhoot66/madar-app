@@ -15,6 +15,7 @@ type Stu = {id: string; full_name: string; class_id: string; guardian_phone: str
 type Att = {student_id: string; status: 'present' | 'absent' | 'late' | 'excused'};
 type Beh = {category: 'positive' | 'negative'};
 type Slot = {period: number; class_id: string};
+type CoverSlot = {period: number; class_name: string; subject_name: string | null; absent_name: string | null};
 
 // شاشة «اليوم»: كل ما يهم المعلم أو الإدارة صباحًا في مكان واحد.
 export default function Today() {
@@ -26,6 +27,7 @@ export default function Today() {
   const [beh, setBeh] = useState<Beh[]>([]);
   const [absentHist, setAbsentHist] = useState<AbsentRow[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [covers, setCovers] = useState<CoverSlot[]>([]);
   const [pending, setPending] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -59,6 +61,9 @@ export default function Today() {
         fetchAll<AbsentRow>((f, e) => db.from('attendance').select('student_id,day').eq('status', 'absent').gte('day', sinceDay).order('day').order('id').range(f, e)),
         wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]), // الجدول اختياري: لا يعطّل الشاشة إن لم تُنفَّذ migration 011
       ]);
+      // حصص الانتظار اختيارية: لا تعطّل الشاشة إن لم تُنفَّذ migration 025
+      const cv = await db.rpc('my_cover_lessons', {p_day: day});
+      setCovers(cv.error ? [] : (cv.data ?? []) as CoverSlot[]);
       setClasses(c); setStudents(s); setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
   }, [day]);
@@ -164,6 +169,19 @@ export default function Today() {
                 <div key={a.studentId} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10}}>
                   <span><strong>{a.name}</strong> <small style={{color: '#4a6072'}}>({a.cls} — {a.streak >= STREAK_LIMIT ? `${a.streak} أيام متتالية` : `${a.month} أيام هذا الشهر`})</small></span>
                   <a href={waLink(parentMessage(a.name, 'absent', {school, girls, day}), a.phone)} target="_blank" rel="noopener noreferrer" style={btn}>رسالة لولي الأمر</a>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {covers.length > 0 && (
+          <section style={{...box, marginBottom: 14, border: '2px solid #c98a1b'}}>
+            <h2 style={{margin: '0 0 10px', fontSize: 18}}>حصص الانتظار اليوم</h2>
+            <div style={{display: 'grid', gap: 8}}>
+              {covers.map(cv => (
+                <div key={cv.period} style={{padding: '8px 10px', borderRadius: 12, background: cv.period === periodNow ? t.soft : 'transparent'}}>
+                  <strong>الحصة {cv.period}</strong> <small style={{color: '#4a6072'}}>{PERIODS.find(p => p.n === cv.period)?.start ?? ''} — {cv.class_name}{cv.subject_name ? ` — ${cv.subject_name}` : ''}{cv.absent_name ? ` (بدل ${cv.absent_name})` : ''}{cv.period === periodNow ? ' (الآن)' : ''}</small>
                 </div>
               ))}
             </div>

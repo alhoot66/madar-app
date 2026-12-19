@@ -4,8 +4,25 @@
   "identifier": "com.alhoot66.madar.principal",
   "app": {
     "windows": [
-      {"label": "main", "title": "مَدَار للإدارة المدرسية", "width": 1200, "height": 800, "minWidth": 380, "minHeight": 600, "center": true}
+      {
+        "label": "main",
+        "title": "مَدَار للإدارة المدرسية",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 600,
+        "center": true
+      }
     ]
   },
-  "bundle": {"shortDescription": "برنامج المدير والوكيل لإدارة المدرسة"}
+  "bundle": {
+    "shortDescription": "برنامج المدير والوكيل لإدارة المدرسة",
+    "icon": [
+      "icons/principal/32x32.png",
+      "icons/principal/128x128.png",
+      "icons/principal/128x128@2x.png",
+      "icons/principal/icon.icns",
+      "icons/principal/icon.ico"
+    ]
+  }
 }

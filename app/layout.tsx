@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from 'next';
 import PwaRegister from './pwa-register';
-import {principalTheme} from '../lib/theme';
+import {principalTheme, teacherTheme} from '../lib/theme';
 import {IS_PRINCIPAL_APP} from '../lib/variant';
 
 export const metadata: Metadata = {
@@ -9,7 +9,6 @@ export const metadata: Metadata = {
   appleWebApp: {capable: true, title: 'مَدَار', statusBarStyle: 'default'},
   icons: {
     icon: [
-      {url: '/icon.svg', type: 'image/svg+xml'},
       {url: '/icon-192.png', sizes: '192x192', type: 'image/png'},
       {url: '/icon-512.png', sizes: '512x512', type: 'image/png'},
     ],
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: IS_PRINCIPAL_APP ? principalTheme.primary : '#173f68',
+  themeColor: IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary,
   width: 'device-width',
   initialScale: 1,
 };
@@ -26,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="ar" dir="rtl">
-      <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : '#f2f6fb', fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : '#173f68'}}>
+      <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : teacherTheme.soft, fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary}}>
         <PwaRegister />
         {children}
       </body>

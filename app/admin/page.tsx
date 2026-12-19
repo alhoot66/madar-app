@@ -59,7 +59,7 @@ export default function Admin() {
       <div role="img" aria-label={`أُدخل ${pin.length} من 4`} style={{display: 'flex', gap: 18, margin: '16px 0', direction: 'ltr'}}>
         {[0, 1, 2, 3].map(i => <span key={i} style={{width: 20, height: 20, borderRadius: '50%', border: `2px solid ${navy}`, background: i < pin.length ? navy : 'transparent'}}/>)}
       </div>
-      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: '#e3eef8', fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
+      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: principalTheme.soft, fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
       <div style={{flex: 1}}/>
       <div style={{width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, direction: 'ltr'}}>

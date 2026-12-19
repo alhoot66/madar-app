@@ -1,10 +1,16 @@
-# يبني برنامجَي «مدار» و«مدار للإدارة المدرسية» لسطح المكتب: ماك (.dmg) وويندوز (.exe)
+# يبني برنامجَي سطح المكتب «مدار للمعلمين» و«مدار للإدارة المدرسية»، لكل منهما اسمه وأيقونته،
+# ويفتح كل برنامج مباشرة على واجهة دوره. ويندوز (.exe) دائمًا، وماك (.dmg) عند الطلب.
 # التشغيل: من تبويب Actions اختر "برنامج سطح المكتب" ثم Run workflow،
-# أو ارفع وسم إصدار مثل v0.1.0 فينشئ مسودة Release فيها الملفات.
+# أو ارفع وسم إصدار مثل v0.1.0 فينشئ مسودة Release فيها الملفات (ويندوز وماك).
 name: برنامج سطح المكتب
 
 on:
   workflow_dispatch:
+    inputs:
+      include_mac:
+        description: 'ابنِ نسخ ماك أيضًا (افتراضيًا ويندوز فقط)'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -12,28 +18,28 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        shell: bash
+        run: |
+          win='{"platform":"windows-latest","name":"teachers-windows","args":"--config src-tauri/tauri.teacher.conf.json","variant":"teacher"},{"platform":"windows-latest","name":"school-admin-windows","args":"--config src-tauri/tauri.principal.conf.json","variant":"principal"}'
+          mac='{"platform":"macos-latest","name":"teachers-mac","args":"--target universal-apple-darwin --config src-tauri/tauri.teacher.conf.json","variant":"teacher"},{"platform":"macos-latest","name":"school-admin-mac","args":"--target universal-apple-darwin --config src-tauri/tauri.principal.conf.json","variant":"principal"}'
+          # ويندوز دائمًا؛ ماك عند وسم الإصدار v* أو عند تفعيل include_mac يدويًا
+          if [[ "$GITHUB_REF" == refs/tags/* || "${{ inputs.include_mac }}" == "true" ]]; then
+            echo "matrix={\"include\":[$win,$mac]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[$win]}" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        # «مدار» العام (لكل الأدوار) و«مدار للإدارة المدرسية» (للمدير والوكيل فقط)، لكل منهما ماك وويندوز.
-        include:
-          - platform: macos-latest
-            name: mac
-            args: --target universal-apple-darwin
-            variant: ''
-          - platform: windows-latest
-            name: windows
-            args: ''
-            variant: ''
-          - platform: macos-latest
-            name: principal-mac
-            args: --target universal-apple-darwin --config src-tauri/tauri.principal.conf.json
-            variant: principal
-          - platform: windows-latest
-            name: principal-windows
-            args: --config src-tauri/tauri.principal.conf.json
-            variant: principal
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.platform }}
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
+import {LiveAbsences} from '../_components/LiveAbsences';
 import {APP_TITLE, IS_PRINCIPAL_APP} from '../../lib/variant';
 
 // كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
@@ -35,6 +36,8 @@ export default function PrincipalHome() {
         {href: '/classes', label: 'الفصول والطلاب'},
       ]}
       modules={modules}
-    />
+    >
+      {profile && <LiveAbsences theme={theme} schoolId={profile.school_id}/>}
+    </RoleHome>
   );
 }

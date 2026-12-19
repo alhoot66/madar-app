@@ -11,10 +11,11 @@ type Props = {
   theme: Theme;
   links: {href: string; label: string; primary?: boolean}[];
   modules: {label: string; href?: string}[];
+  children?: React.ReactNode;
 };
 
 /** الهيكل المشترك لواجهتي المعلم والمدير. */
-export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules}: Props) {
+export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, children}: Props) {
   const router = useRouter();
   return (
     <main style={{maxWidth: 950, margin: 'auto', padding: 30}}>
@@ -25,6 +26,7 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
         </div>
         <p style={{margin: '8px 0 0', fontSize: 18}}>{schoolName || 'مدرستك'}</p>
       </div>
+      {children}
       {links.map(l => (
         <Link key={l.href} href={l.href} style={{display: 'block', marginTop: 16, padding: 16, textAlign: 'center', borderRadius: 14, textDecoration: 'none', fontWeight: 700, ...(l.primary ? {background: t.primary, color: 'white'} : {background: 'white', color: t.primary, border: `1.5px solid ${t.primary}`})}}>{l.label}</Link>
       ))}

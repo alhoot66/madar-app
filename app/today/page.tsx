@@ -7,10 +7,11 @@ import {todayLocal} from '../../lib/dates';
 import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
 import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT, type AbsentRow} from '../../lib/alerts';
-import {PERIODS, currentPeriod, schoolWeekday} from '../../lib/schedule';
+import {currentPeriod, schoolWeekday} from '../../lib/schedule';
+import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import {flush, pendingCount} from '../../lib/offline';
 
-type Cls = {id: string; name: string};
+type Cls = {id: string; name: string; stage?: string | null};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
 type Att = {student_id: string; status: 'present' | 'absent' | 'late' | 'excused'};
 type Beh = {category: 'positive' | 'negative'};
@@ -20,6 +21,7 @@ type CoverSlot = {period: number; class_name: string; subject_name: string | nul
 // شاشة «اليوم»: كل ما يهم المعلم أو الإدارة صباحًا في مكان واحد.
 export default function Today() {
   const {ready, profile, theme: t} = useSchool();
+  const bell = useBell(); // أوقات الحصص لكل مرحلة من «الجرس المدرسي»
   const [day] = useState(todayLocal());
   const [classes, setClasses] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Stu[]>([]);
@@ -54,7 +56,7 @@ export default function Today() {
       if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
       setPending(pendingCount());
       const [c, s, a, b, h, tt] = await Promise.all([
-        fetchAll<Cls>((f, e) => db.from('classes').select('id,name').order('name').order('id').range(f, e)),
+        fetchAll<Cls>((f, e) => db.from('classes').select('id,name,stage').order('name').order('id').range(f, e)),
         fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').order('id').range(f, e)),
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
         fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(f, e)),
@@ -110,8 +112,13 @@ export default function Today() {
     });
   }, [absentHist, att, students, classes, day]);
 
-  const periodNow = currentPeriod(new Date());
-  const mySlots = slots.map(sl => ({...sl, cls: classes.find(c => c.id === sl.class_id)?.name ?? '', time: PERIODS.find(p => p.n === sl.period)?.start ?? ''}));
+  const stages = activeStages(bell.settings);
+  const periodsFor = (classStage?: string | null) => stagePeriods(stages[stageIndex(stages, classStage)]);
+  const periodNow = currentPeriod(new Date(), periodsFor(classes.find(c => slots.some(sl => sl.class_id === c.id))?.stage));
+  const mySlots = slots.map(sl => {
+    const c = classes.find(x => x.id === sl.class_id);
+    return {...sl, cls: c?.name ?? '', time: periodsFor(c?.stage).find(p => p.n === sl.period)?.start ?? ''};
+  });
 
   const text = summaryText(summary, names);
 
@@ -181,7 +188,7 @@ export default function Today() {
             <div style={{display: 'grid', gap: 8}}>
               {covers.map(cv => (
                 <div key={cv.period} style={{padding: '8px 10px', borderRadius: 12, background: cv.period === periodNow ? t.soft : 'transparent'}}>
-                  <strong>الحصة {cv.period}</strong> <small style={{color: '#4a6072'}}>{PERIODS.find(p => p.n === cv.period)?.start ?? ''} — {cv.class_name}{cv.subject_name ? ` — ${cv.subject_name}` : ''}{cv.absent_name ? ` (بدل ${cv.absent_name})` : ''}{cv.period === periodNow ? ' (الآن)' : ''}</small>
+                  <strong>الحصة {cv.period}</strong> <small style={{color: '#4a6072'}}>{periodsFor(null).find(p => p.n === cv.period)?.start ?? ''} — {cv.class_name}{cv.subject_name ? ` — ${cv.subject_name}` : ''}{cv.absent_name ? ` (بدل ${cv.absent_name})` : ''}{cv.period === periodNow ? ' (الآن)' : ''}</small>
                 </div>
               ))}
             </div>

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import {APP_VERSION} from '../../lib/variant';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import type {Theme} from '../../lib/theme';
@@ -36,6 +37,7 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
           : <section key={m.label} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary}}><h3 style={{marginTop: 0}}>{m.label}</h3><small>قيد التطوير</small></section>)}
       </div>}
       <button style={{marginTop: 28}} onClick={async () => { await supabase().auth.signOut(); router.replace('/login'); }}>تسجيل الخروج</button>
+      {APP_VERSION && <p style={{marginTop: 18, fontSize: 12, opacity: .6}}>الإصدار {APP_VERSION}</p>}
     </main>
   );
 }

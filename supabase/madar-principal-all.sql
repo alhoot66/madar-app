@@ -226,6 +226,7 @@ grant execute on function public.set_guardian_phone(uuid, text) to authenticated
 --   - المدير والوكيل يكتبون جدول المدرسة كاملًا ويعتمدونه دفعة واحدة،
 --     فيظهر لكل معلم في «جدول حصصي» وشاشة «اليوم».
 --   - المعلم ما زال يعدّل جدوله هو كما في 011.
+--   - المدير يحجز حصصًا لمعلم (لا يُوضع فيها شيء)، مثل: الثلاثاء الأولى والثانية فقط.
 
 -- 1) عدد الحصص الأسبوعية لكل إسناد
 alter table public.teacher_assignments
@@ -289,6 +290,28 @@ begin
 end $$;
 revoke all on function public.save_school_timetable(jsonb) from public;
 grant execute on function public.save_school_timetable(jsonb) to authenticated;
+
+-- 5) حصص محجوزة للمعلم: لا يضع فيها الإنشاء التلقائي ولا النقل اليدوي حصصًا.
+--    مثال: الأستاذ خالد يدرّس يوم الثلاثاء الحصتين الأولى والثانية فقط، فتُحجز بقية حصصه ذلك اليوم.
+create table if not exists public.teacher_blocked_periods (
+  school_id uuid not null references public.schools(id) on delete cascade,
+  teacher_id uuid not null,
+  weekday smallint not null check (weekday between 0 and 4),
+  period smallint not null check (period between 1 and 9),
+  primary key (teacher_id, weekday, period),
+  foreign key (teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade
+);
+alter table public.teacher_blocked_periods enable row level security;
+drop policy if exists teacher_blocked_read on public.teacher_blocked_periods;
+create policy teacher_blocked_read on public.teacher_blocked_periods for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or teacher_id = (select auth.uid())));
+drop policy if exists teacher_blocked_manager_insert on public.teacher_blocked_periods;
+create policy teacher_blocked_manager_insert on public.teacher_blocked_periods for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+drop policy if exists teacher_blocked_manager_delete on public.teacher_blocked_periods;
+create policy teacher_blocked_manager_delete on public.teacher_blocked_periods for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
 
 -- ===== migrations/025_cover_lessons.sql =====
 -- حصص الانتظار: غياب المعلمين اليومي، وإسناد حصص الغائب إلى معلم متفرغ.

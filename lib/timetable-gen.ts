@@ -27,7 +27,8 @@ export function capacityProblems(assignments: GenAssignment[], days: number, per
   };
 }
 
-export function generateTimetable(assignments: GenAssignment[], days: number, periods: number, opts: {tries?: number; timeMs?: number} = {}): GenResult {
+/** blocked: خانات محجوزة للمعلم لا تُوضع فيها حصص، بصيغة `teacher_id|weekday|period` (period من 1). */
+export function generateTimetable(assignments: GenAssignment[], days: number, periods: number, opts: {tries?: number; timeMs?: number; blocked?: Set<string>} = {}): GenResult {
   const tries = opts.tries ?? 300;
   const deadline = Date.now() + (opts.timeMs ?? 2500);
   const S = days * periods;
@@ -52,7 +53,9 @@ export function generateTimetable(assignments: GenAssignment[], days: number, pe
 
   for (let attempt = 0; attempt < tries; attempt++) {
     if (attempt > 0 && Date.now() > deadline) break;
-    const tBusy = new Int32Array(T * S).fill(-1); // رقم الدرس في هذه الخانة
+    const tBusy = new Int32Array(T * S).fill(-1); // رقم الدرس في هذه الخانة، و-2 للمحجوز
+    if (opts.blocked) for (const [tid, ti] of teacherIdx) for (let s = 0; s < S; s++)
+      if (opts.blocked.has(`${tid}|${Math.floor(s / periods)}|${(s % periods) + 1}`)) tBusy[ti * S + s] = -2;
     const cBusy = new Int32Array(C * S).fill(-1);
     const kDay = new Int32Array(K * days);
     const tDay = new Int32Array(T * days);
@@ -87,7 +90,7 @@ export function generateTimetable(assignments: GenAssignment[], days: number, pe
       const l = lessons[li];
       let bestS = -1, bestCost = Infinity;
       for (let s = 0; s < S; s++) {
-        if (tBusy[l.t * S + s] >= 0 || cBusy[l.c * S + s] >= 0) continue;
+        if (tBusy[l.t * S + s] !== -1 || cBusy[l.c * S + s] >= 0) continue;
         const x = cost(l, s);
         if (x < bestCost) { bestCost = x; bestS = s; }
       }
@@ -101,18 +104,18 @@ export function generateTimetable(assignments: GenAssignment[], days: number, pe
         if (other < 0) continue;
         const o = lessons[other];
         for (let s2 = 0; s2 < S; s2++) {
-          if (s2 === s || tBusy[o.t * S + s2] >= 0 || cBusy[o.c * S + s2] >= 0) continue;
+          if (s2 === s || tBusy[o.t * S + s2] !== -1 || cBusy[o.c * S + s2] >= 0) continue;
           take(other); put(other, s2); put(li, s); fixed = true; break;
         }
       }
       // إصلاح آخر: المعلم متفرغ لكن الفصل مشغول، فننقل درس الفصل.
       for (let s = 0; s < S && !fixed; s++) {
-        if (tBusy[l.t * S + s] >= 0) continue;
+        if (tBusy[l.t * S + s] !== -1) continue;
         const other = cBusy[l.c * S + s];
         if (other < 0) continue;
         const o = lessons[other];
         for (let s2 = 0; s2 < S; s2++) {
-          if (s2 === s || tBusy[o.t * S + s2] >= 0 || cBusy[o.c * S + s2] >= 0) continue;
+          if (s2 === s || tBusy[o.t * S + s2] !== -1 || cBusy[o.c * S + s2] >= 0) continue;
           take(other); put(other, s2); put(li, s); fixed = true; break;
         }
       }

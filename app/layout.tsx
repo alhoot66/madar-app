@@ -1,7 +1,8 @@
 import type {Metadata, Viewport} from 'next';
 import PwaRegister from './pwa-register';
 import {principalTheme, teacherTheme} from '../lib/theme';
-import {IS_PRINCIPAL_APP} from '../lib/variant';
+import {IS_PRINCIPAL_APP, IS_ROLE_APP} from '../lib/variant';
+import {Splash} from './_components/Splash';
 
 export const metadata: Metadata = {
   title: 'مَدَار | الإدارة والمتابعة المدرسية',
@@ -27,6 +28,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
     <html lang="ar" dir="rtl">
       <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : teacherTheme.soft, fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary}}>
         <PwaRegister />
+        {IS_ROLE_APP && <Splash />}
         {children}
       </body>
     </html>

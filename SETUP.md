@@ -32,15 +32,22 @@
 
 ## برنامج سطح المكتب (ماك وويندوز)
 
-البرنامج يغلّف واجهة الويب نفسها في نافذة مستقلة عبر Tauri، ويتصل بنفس قاعدة Supabase.
+البرنامج يغلّف واجهة الويب نفسها في نافذة مستقلة عبر Tauri، ويتصل بنفس قاعدة Supabase. يُبنى منه برنامجان منفصلان، لكل منهما اسمه وأيقونته، ويُثبَّتان جنبًا إلى جنب:
+
+| البرنامج | لمن | الإعداد | الأيقونات |
+|---|---|---|---|
+| «مدار للمعلمين» | المعلم فقط | `src-tauri/tauri.teacher.conf.json` | `src-tauri/icons/teacher/` |
+| «مدار للإدارة المدرسية» | المدير والوكيل فقط | `src-tauri/tauri.principal.conf.json` | `src-tauri/icons/principal/` |
+
+كل برنامج يفتح مباشرة على صفحة الدخول ثم واجهة دوره (بلا صفحة ترحيب). إذا دخل حساب من الدور الآخر تظهر له رسالة توجّهه إلى البرنامج الصحيح. النسخة تُحدَّد وقت البناء بالمتغير `NEXT_PUBLIC_APP_VARIANT` (`teacher` أو `principal`).
 
 **البناء الآلي من GitHub (ما يحتاج جهاز ماك):**
 1. في المستودع: Settings ← Secrets and variables ← Actions، أضف `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 2. من تبويب Actions اختر «برنامج سطح المكتب» ثم Run workflow.
-3. بعد ما يخلص، نزّل `madar-mac` و`madar-windows` من أسفل صفحة التشغيل.
+3. بعد ما يخلص، نزّل `madar-teachers-windows` و`madar-school-admin-windows` من أسفل صفحة التشغيل. لنسخ الماك فعّل خيار «ابنِ نسخ ماك أيضًا» عند Run workflow.
 4. لإصدار رسمي: ارفع وسمًا مثل `v0.1.0` فتنشأ مسودة Release فيها الملفات.
 
-**البناء على جهازك:** ثبّت Rust من rustup.rs، ثم `npm ci` و`npm run desktop:build`. وللتجربة أثناء التطوير: `npm run desktop:dev`.
+**البناء على جهازك:** ثبّت Rust من rustup.rs، ثم `npm ci`، واضبط `NEXT_PUBLIC_APP_VARIANT` على `teacher` أو `principal`، ثم `npx tauri build --config src-tauri/tauri.teacher.conf.json` (أو `tauri.principal.conf.json`). وللتجربة أثناء التطوير: `npm run desktop:dev`.
 
 **ملاحظات:**
 - النسخ غير موقّعة. في الماك يفتحها المستخدم أول مرة بالضغط بالزر الأيمن ← فتح. وفي ويندوز يظهر تنبيه SmartScreen فيختار «تشغيل على أي حال». التوقيع يحتاج حساب Apple Developer (99 دولار سنويًا) وشهادة توقيع لويندوز.

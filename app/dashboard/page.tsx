@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {homeFor} from '../../lib/roles';
 import {readProfile, isOffline} from '../../lib/offline';
+import {IS_TEACHER_APP} from '../../lib/variant';
 
 type Profile = {role: string; school_id: string; active: boolean; schools: {name: string; school_type: string | null} | null};
 
@@ -54,7 +55,8 @@ export default function Dashboard() {
           // فشل الانضمام بالرمز: نعيد المعلم إلى صفحة الانضمام مع السبب، لا إلى تسجيل مدرسة جديدة.
           else if (joinResult !== null) { router.replace(`/join?error=${encodeURIComponent(joinResult)}`); return; }
         }
-        if (error || !data) { router.replace('/register'); return; }
+        // حساب بلا مدرسة: في «مدار للمعلمين» ينضم برمز الدعوة، وفي غيره يسجّل مدرسة جديدة.
+        if (error || !data) { router.replace(IS_TEACHER_APP ? '/join' : '/register'); return; }
         if (!active) return;
         const p = data as unknown as Profile;
         // كل دور يذهب إلى واجهته: المعلم إلى واجهة المعلم، والمدير والوكيل إلى واجهة الإدارة.

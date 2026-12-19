@@ -5,7 +5,7 @@ import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
 import {WrongApp} from '../_components/WrongApp';
-import {IS_PRINCIPAL_APP} from '../../lib/variant';
+import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
 const modules: {label: string; href?: string}[] = [
@@ -27,7 +27,7 @@ export default function TeacherHome() {
   const girls = profile?.schools?.school_type === 'girls';
   return (
     <RoleHome
-      title={girls ? 'مَدَار المعلمة' : 'مَدَار المعلم'}
+      title={IS_TEACHER_APP ? APP_TITLE : girls ? 'مَدَار المعلمة' : 'مَدَار المعلم'}
       roleLabel={girls ? 'المعلمة' : 'المعلم'}
       schoolName={profile?.schools?.name}
       theme={theme}

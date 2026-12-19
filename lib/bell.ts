@@ -94,6 +94,17 @@ export function stageEvents(stage?: BellStage): BellEvent[] {
 export const stagePeriods = (stage?: BellStage): Period[] =>
   stageEvents(stage).filter(e => e.kind === 'period').map(e => ({n: e.n, start: e.start, end: e.end}));
 
+export const ORDINALS = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
+export const periodName = (n: number) => ORDINALS[n - 1] ?? `${n}`;
+
+/** وقت الحصة (بداية – نهاية) في المراحل المعطاة؛ إن اختلف بين المراحل يُذكر لكل مرحلة وقتها. */
+export function periodTime(stages: BellStage[], n: number): string {
+  const list = stages.map(st => ({name: st.name, p: stagePeriods(st).find(x => x.n === n)})).filter(x => x.p);
+  const uniq = [...new Set(list.map(x => `${x.p!.start} – ${x.p!.end}`))];
+  if (uniq.length <= 1) return uniq[0] ?? '';
+  return list.map(x => `${x.name}: ${x.p!.start} – ${x.p!.end}`).join(' | ');
+}
+
 /** الحدث الجاري (حصة أو فسحة) في دقيقة من اليوم، أو null. */
 export function eventAt(events: BellEvent[], minutes: number): BellEvent | null {
   return events.find(e => minutes >= toMin(e.start) && minutes < toMin(e.end)) ?? null;

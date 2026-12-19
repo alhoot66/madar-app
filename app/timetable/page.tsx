@@ -4,9 +4,9 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
 import {WEEKDAYS} from '../../lib/schedule';
-import {activeStages, stagePeriods, useBell} from '../../lib/bell';
+import {activeStages, periodName, periodTime, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 
-type Cls = {id: string; name: string};
+type Cls = {id: string; name: string; stage?: string | null};
 type Slot = {weekday: number; period: number; class_id: string};
 const key = (d: number, p: number) => `${d}-${p}`;
 
@@ -15,9 +15,6 @@ export default function Timetable() {
   const {ready, profile, theme: t} = useSchool();
   const {settings} = useBell();
   const stages = activeStages(settings);
-  const PERIODS = stagePeriods(stages[0]);
-  // الوقت لكل مرحلة (يختلف مكان الفسحة بين المراحل)
-  const timesOf = (n: number) => [...new Set(stages.map(st => stagePeriods(st).find(p => p.n === n)?.start).filter(Boolean))].join(' / ');
   const [classes, setClasses] = useState<Cls[]>([]);
   const [grid, setGrid] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
@@ -29,7 +26,7 @@ export default function Timetable() {
       const db = supabase();
       const {data: {user}} = await db.auth.getUser();
       const [c, s] = await Promise.all([
-        db.from('classes').select('id,name').order('name'),
+        db.from('classes').select('id,name,stage').order('name'),
         db.from('timetable').select('weekday,period,class_id').eq('teacher_id', user?.id ?? ''),
       ]);
       if (c.error) { setError('تعذر تحميل الفصول'); return; }
@@ -58,6 +55,12 @@ export default function Timetable() {
     setMsg('تم الحفظ');
   }
 
+  // مراحل فصول المعلم فقط، فتظهر أوقات حصصه هو (يختلف مكان الفسحة بين المراحل)
+  const myStages = (() => {
+    const used = new Set(Object.values(grid).map(cid => stageIndex(stages, classes.find(c => c.id === cid)?.stage)));
+    return used.size ? stages.filter((_, i) => used.has(i)) : stages;
+  })();
+  const PERIODS = stagePeriods(myStages[0] ?? stages[0]);
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const th: React.CSSProperties = {padding: '8px 6px', background: t.soft, fontSize: 14, position: 'sticky', top: 0};
   return (
@@ -76,7 +79,7 @@ export default function Timetable() {
           <tbody>
             {PERIODS.map(p => (
               <tr key={p.n}>
-                <th style={{...th, position: 'static'}} scope="row">{p.n}<br/><small style={{fontWeight: 400}}>{timesOf(p.n)}</small></th>
+                <th style={{...th, position: 'static'}} scope="row">{periodName(p.n)}<br/><small style={{fontWeight: 400, direction: 'ltr', display: 'inline-block'}}>{periodTime(myStages, p.n)}</small></th>
                 {WEEKDAYS.map((d, di) => (
                   <td key={d}>
                     <select aria-label={`${d} الحصة ${p.n}`} value={grid[key(di, p.n)] ?? ''} onChange={e => pick(di, p.n, e.target.value)}

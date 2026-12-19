@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
+import {LiveAbsences} from '../_components/LiveAbsences';
 import {WrongApp} from '../_components/WrongApp';
 import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
@@ -40,6 +41,8 @@ export default function PrincipalHome() {
         {href: '/principal/bell', label: 'الجرس المدرسي: أوقات الحصص والفسح، وتنبيه عند كل حصة'},
       ]}
       modules={modules}
-    />
+    >
+      {profile && <LiveAbsences theme={theme} schoolId={profile.school_id}/>}
+    </RoleHome>
   );
 }

@@ -16,3 +16,6 @@ export const LOGO_SRC = IS_PRINCIPAL_APP ? '/brand/logo-school-admin.png' : IS_T
 
 /** سطر حقوق التصميم. */
 export const DESIGN_CREDIT = ['تصميم الأستاذ سعيد سعدي القرني', 'بإشراف الأستاذ محمد المقريزي'] as const;
+
+/** رقم إصدار برنامج سطح المكتب (فارغ في نسخة الويب). */
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '';

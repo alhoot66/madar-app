@@ -4,7 +4,7 @@ import {supabase} from '../../../lib/supabase';
 import {schoolWeekday} from '../../../lib/schedule';
 import type {Theme} from '../../../lib/theme';
 import {
-  SEASON_LABEL, activeStages, eventAt, fromMin, generateRows, stageEvents, toMin, useBell,
+  SEASON_LABEL, STAGE_PRESETS, activeStages, eventAt, fromMin, generateRows, shiftRows, stageEvents, stageTemplate, toMin, useBell,
   type BellRow, type BellSettings, type BellStage, type Season,
 } from '../../../lib/bell';
 import {PrincipalShell, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
@@ -174,7 +174,7 @@ function problems(rows: BellRow[]): string[] {
 function BellSettingsEditor({theme: t, schoolId, settings, onSaved}: {theme: Theme; schoolId: string; settings: BellSettings; onSaved: (s: BellSettings) => void}) {
   const [draft, setDraft] = useState<BellSettings>(settings);
   const [season, setSeason] = useState<Season>(settings.active);
-  const [gen, setGen] = useState({start: '07:00', minutes: 45, periods: 7, after: 2, breakMinutes: 15});
+  const [gen, setGen] = useState({start: '07:00', minutes: 45, periods: 7, after: '3', breakMinutes: 15});
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -190,7 +190,23 @@ function BellSettingsEditor({theme: t, schoolId, settings, onSaved}: {theme: The
     const s = last ? toMin(last.end) : toMin('07:00');
     return {...st, rows: [...st.rows, {kind, start: fromMin(s), end: fromMin(s + (kind === 'period' ? 45 : 15))}]};
   }));
-  const removeRow = (si: number, ri: number) => setStages(ss => ss.map((st, i) => i !== si ? st : {...st, rows: st.rows.filter((_, j) => j !== ri)}));
+  // حذف صف يقدّم ما بعده بمدته، وإضافة فسحة بعد حصة تؤخر ما بعدها
+  const removeRow = (si: number, ri: number) => setStages(ss => ss.map((st, i) => {
+    if (i !== si) return st;
+    const r = st.rows[ri], d = toMin(r.end) - toMin(r.start);
+    return {...st, rows: shiftRows(st.rows.filter((_, j) => j !== ri), ri, -d)};
+  }));
+  const addBreakAfter = (si: number, ri: number) => setStages(ss => ss.map((st, i) => {
+    if (i !== si) return st;
+    const at = toMin(st.rows[ri].end);
+    const rows = shiftRows(st.rows, ri + 1, 15);
+    rows.splice(ri + 1, 0, {kind: 'break', start: fromMin(at), end: fromMin(at + 15)});
+    return {...st, rows};
+  }));
+  const toggleStage = (name: string) => setStages(ss => ss.some(x => x.name === name)
+    ? (ss.length > 1 ? ss.filter(x => x.name !== name) : ss)
+    : [...ss, stageTemplate(name)].sort((a, b) => STAGE_PRESETS.indexOf(a.name) - STAGE_PRESETS.indexOf(b.name)));
+  const breakList = (txt: string) => [...new Set(txt.split(/[,،\s]+/).map(Number).filter(n => n >= 1 && n < gen.periods))];
 
   async function save() {
     const bad = stages.flatMap(st => problems(st.rows).map(p => `${st.name} — ${p}`));
@@ -222,16 +238,28 @@ function BellSettingsEditor({theme: t, schoolId, settings, onSaved}: {theme: The
       </section>
 
       <section style={cardStyle}>
+        <b>مراحل المدرسة</b>
+        <p style={{margin: '4px 0 10px', color: '#4a6072', fontSize: 14}}>اختر المراحل الموجودة في مدرستك، ولكل مرحلة جدول جرس وفسح خاصة بها.</p>
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: 8}}>
+          {STAGE_PRESETS.map(n => {
+            const has = stages.some(x => x.name === n);
+            return <button key={n} type="button" onClick={() => toggleStage(n)} style={btnStyle(t, has)}>{has ? '✓ ' : '+ '}{n}</button>;
+          })}
+          {stages.length < 4 && <button type="button" onClick={() => setStages(ss => [...ss, stageTemplate('مرحلة أخرى')])} style={btnStyle(t)}>+ مرحلة أخرى</button>}
+        </div>
+      </section>
+
+      <section style={cardStyle}>
         <b>ملء سريع</b>
         <p style={{margin: '4px 0 10px', color: '#4a6072', fontSize: 14}}>يكتب أوقات مرحلة كاملة دفعة واحدة، ثم عدّل أي وقت بيدك.</p>
         <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end'}}>
           <label>البداية<br/><input type="time" value={gen.start} onChange={e => setGen(g => ({...g, start: e.target.value}))} style={inputStyle}/></label>
           <label>مدة الحصة<br/><input type="number" min={10} max={90} value={gen.minutes} onChange={e => setGen(g => ({...g, minutes: Number(e.target.value)}))} style={{...inputStyle, width: 70}}/></label>
           <label>عدد الحصص<br/><input type="number" min={1} max={9} value={gen.periods} onChange={e => setGen(g => ({...g, periods: Number(e.target.value)}))} style={{...inputStyle, width: 60}}/></label>
-          <label>الفسحة بعد الحصة<br/><input type="number" min={0} max={8} value={gen.after} onChange={e => setGen(g => ({...g, after: Number(e.target.value)}))} style={{...inputStyle, width: 60}}/></label>
+          <label>الفسح بعد الحصص<br/><input inputMode="numeric" placeholder="مثل: 2 أو 2،4" value={gen.after} onChange={e => setGen(g => ({...g, after: e.target.value}))} style={{...inputStyle, width: 110}}/></label>
           <label>مدة الفسحة<br/><input type="number" min={0} max={90} value={gen.breakMinutes} onChange={e => setGen(g => ({...g, breakMinutes: Number(e.target.value)}))} style={{...inputStyle, width: 60}}/></label>
           {stages.map((st, si) => (
-            <button key={si} type="button" onClick={() => setStages(ss => ss.map((x, i) => i !== si ? x : {...x, rows: generateRows(gen.start, gen.minutes, gen.periods, gen.after && gen.breakMinutes ? [{after: gen.after, minutes: gen.breakMinutes}] : [])}))} style={btnStyle(t)}>
+            <button key={si} type="button" onClick={() => setStages(ss => ss.map((x, i) => i !== si ? x : {...x, rows: generateRows(gen.start, gen.minutes, gen.periods, gen.breakMinutes ? breakList(gen.after).map(after => ({after, minutes: gen.breakMinutes})) : [])}))} style={btnStyle(t)}>
               املأ {st.name}
             </button>
           ))}
@@ -254,7 +282,11 @@ function BellSettingsEditor({theme: t, schoolId, settings, onSaved}: {theme: The
                       <td style={cellStyle}>{evs[ri]?.label}</td>
                       <td style={cellStyle}><input type="time" aria-label={`بداية ${evs[ri]?.label}`} value={r.start} onChange={e => setRow(si, ri, {start: e.target.value})} style={{...inputStyle, padding: 6}}/></td>
                       <td style={cellStyle}><input type="time" aria-label={`نهاية ${evs[ri]?.label}`} value={r.end} onChange={e => setRow(si, ri, {end: e.target.value})} style={{...inputStyle, padding: 6}}/></td>
-                      <td style={cellStyle}><button type="button" aria-label="حذف" onClick={() => removeRow(si, ri)} style={{border: 0, background: 'none', color: '#a12222', fontSize: 18, cursor: 'pointer'}}>×</button></td>
+                      <td style={{...cellStyle, whiteSpace: 'nowrap'}}>
+                        {r.kind === 'period' && st.rows[ri + 1]?.kind !== 'break' && ri < st.rows.length - 1 &&
+                          <button type="button" onClick={() => addBreakAfter(si, ri)} title="يضيف فسحة ١٥ دقيقة بعد هذه الحصة ويؤخر ما بعدها" style={{border: 0, background: 'none', color: '#8a5a00', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>+ فسحة بعدها</button>}
+                        <button type="button" aria-label="حذف" title="حذف، وتقديم ما بعده" onClick={() => removeRow(si, ri)} style={{border: 0, background: 'none', color: '#a12222', fontSize: 18, cursor: 'pointer'}}>×</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -268,7 +300,6 @@ function BellSettingsEditor({theme: t, schoolId, settings, onSaved}: {theme: The
           );
         })}
       </div>
-      {stages.length < 4 && <button type="button" onClick={() => setStages(ss => [...ss, {name: 'مرحلة جديدة', rows: generateRows('07:00', 45, 7, [])}])} style={{...btnStyle(t), marginTop: 12}}>+ مرحلة</button>}
 
       <section style={{...cardStyle, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap'}}>
         <button type="button" disabled={busy} onClick={save} style={{...btnStyle(t, true), minHeight: 48}}>{busy ? 'جارٍ الحفظ...' : 'حفظ الأوقات'}</button>

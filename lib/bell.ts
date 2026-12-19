@@ -30,11 +30,24 @@ export function generateRows(start: string, minutes: number, periods: number, br
   return rows;
 }
 
-// الافتراضي: ٧ حصص × ٤٥ دقيقة من ٧:٠٠. الابتدائي فسحته ١٥ دقيقة بعد الحصة الثانية، والمتوسط بعد الثالثة.
-const defaultStages = (): BellStage[] => [
-  {name: 'ابتدائي', rows: generateRows('07:00', 45, 7, [{after: 2, minutes: 15}])},
-  {name: 'متوسط', rows: generateRows('07:00', 45, 7, [{after: 3, minutes: 15}])},
-];
+// المراحل الشائعة. كل مدرسة تختار مراحلها، ولكل مرحلة جدول جرس وفسح خاصة بها.
+export const STAGE_PRESETS = ['ابتدائي', 'متوسط', 'ثانوي'];
+
+/** قالب مرحلة: ٧ حصص × ٤٥ دقيقة من ٧:٠٠ وفسحة ١٥ دقيقة (بعد الثانية للابتدائي، وبعد الثالثة لغيره). يعدّله المدير. */
+export const stageTemplate = (name: string): BellStage =>
+  ({name, rows: generateRows('07:00', 45, 7, [{after: name.includes('ابتدائ') ? 2 : 3, minutes: 15}])});
+
+/** المراحل من مراحل فصول المدرسة (مثل «الأول المتوسط»)، وإلا مرحلة واحدة لكل المدرسة. */
+export function stagesFromClasses(classStages: (string | null | undefined)[]): BellStage[] {
+  const found = STAGE_PRESETS.filter(p => classStages.some(c => (c ?? '').includes(p.slice(0, 5))));
+  return found.length ? found.map(stageTemplate) : [stageTemplate('كل المدرسة')];
+}
+
+/** يزيح أوقات الصفوف من رقم معيّن فصاعدًا بعدد من الدقائق (عند إضافة أو حذف فسحة أو حصة). */
+export const shiftRows = (rows: BellRow[], from: number, delta: number): BellRow[] =>
+  rows.map((r, i) => i < from ? r : {...r, start: fromMin(toMin(r.start) + delta), end: fromMin(toMin(r.end) + delta)});
+
+const defaultStages = (): BellStage[] => [stageTemplate('ابتدائي'), stageTemplate('متوسط')];
 export const DEFAULT_BELL: BellSettings = {active: 'winter', winter: defaultStages(), summer: defaultStages()};
 
 function normStages(x: unknown): BellStage[] | null {
@@ -95,6 +108,14 @@ export function useBell() {
     (async () => {
       const {data, error} = await supabase().from('school_bell').select('settings').maybeSingle();
       if (!error && data) { setSettings(normalizeBell(data.settings)); setSaved(true); }
+      else {
+        // لم يُحفظ إعداد بعد: نبدأ بمراحل فصول المدرسة نفسها
+        const c = await supabase().from('classes').select('stage');
+        if (!c.error && c.data?.length) {
+          const st = stagesFromClasses(c.data.map(x => x.stage));
+          setSettings({active: 'winter', winter: st, summer: structuredClone(st)});
+        }
+      }
       setLoaded(true);
     })();
   }, []);

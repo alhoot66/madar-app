@@ -293,8 +293,8 @@ export default function SchoolTimetable() {
                       const a = classId ? byId.get(draft[cell(classId, di, p.n)]) : undefined;
                       const isBlocked = blocked.has(`${view.id}|${di}|${p.n}`);
                       return <td key={d} style={{padding: 8, borderRadius: 10, background: a ? t.soft : isBlocked ? '#e9e9e9' : '#f6f8fa', textAlign: 'center', fontSize: 14}}>
-                        {a ? <><b>{className.get(a.class_id)}</b><br/><small>{subjectName.get(a.subject_id)}</small>{isBlocked && <small style={{display: 'block', color: '#a12222'}}>محجوزة!</small>}</>
-                          : isBlocked ? <><b style={{color: '#666'}}>🔒 محجوزة</b><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: t.primary, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>إلغاء الحجز</button></>
+                        {a ? <><b>{className.get(a.class_id)}</b><br/><small>{subjectName.get(a.subject_id)}</small>{isBlocked && <small style={{display: 'block', color: '#a12222'}}>محجوز!</small>}</>
+                          : isBlocked ? <><b style={{color: '#666'}}>🔒 محجوز</b><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: t.primary, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>إلغاء الحجز</button></>
                           : <><span>—</span><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: '#666', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>حجز</button></>}
                       </td>;
                     }

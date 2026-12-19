@@ -4,10 +4,11 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {PERIODS, WEEKDAYS} from '../../../lib/schedule';
+import {activeStages, periodName, periodTime, stageIndex, useBell} from '../../../lib/bell';
 import {capacityProblems, generateTimetable} from '../../../lib/timetable-gen';
 
 type Member = {user_id: string; full_name: string};
-type Row = {id: string; name: string};
+type Row = {id: string; name: string; stage?: string | null};
 type Assignment = {id: string; teacher_id: string; class_id: string; subject_id: string; weekly_periods: number};
 type Slot = {teacher_id: string; class_id: string; subject_id: string | null; weekday: number; period: number};
 
@@ -31,12 +32,13 @@ export default function SchoolTimetable() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const days = WEEKDAYS.length, periods = PERIODS.length;
+  const bell = useBell(); // أوقات الحصص لكل مرحلة من «الجرس المدرسي»
 
   async function load() {
     const db = supabase();
     const [m, c, s, a, tt, bl] = await Promise.all([
       db.from('profiles').select('user_id,full_name,role').order('full_name'),
-      db.from('classes').select('id,name').order('name'),
+      db.from('classes').select('id,name,stage').order('name'),
       db.from('subjects').select('id,name').order('name'),
       db.from('teacher_assignments').select('id,teacher_id,class_id,subject_id,weekly_periods'),
       db.from('timetable').select('teacher_id,class_id,subject_id,weekday,period'),
@@ -207,6 +209,11 @@ export default function SchoolTimetable() {
   const btn: React.CSSProperties = {minHeight: 44, padding: '0 18px', borderRadius: 12, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer', border: 0};
   const th: React.CSSProperties = {padding: '8px 6px', background: t.soft, fontSize: 14};
   const viewLabel = view.kind === 'class' ? className.get(view.id) : teacherName.get(view.id);
+  // مراحل الجدول المعروض: مرحلة الفصل، أو مراحل فصول المعلم
+  const allStages = activeStages(bell.settings);
+  const stageOf = (classId: string) => stageIndex(allStages, classes.find(c => c.id === classId)?.stage);
+  const viewStageIdx = new Set(view.kind === 'class' ? [stageOf(view.id)] : assignments.filter(a => a.teacher_id === view.id).map(a => stageOf(a.class_id)));
+  const viewStages = viewStageIdx.size ? allStages.filter((_, i) => viewStageIdx.has(i)) : allStages;
 
   return (
     <main style={{maxWidth: 980, margin: 'auto', padding: 20}}>
@@ -284,7 +291,7 @@ export default function SchoolTimetable() {
             <tbody>
               {PERIODS.map(p => (
                 <tr key={p.n}>
-                  <th scope="row" style={th}>{p.n}<br/><small style={{fontWeight: 400}}>{p.start}</small></th>
+                  <th scope="row" style={th}>{periodName(p.n)}<br/><small style={{fontWeight: 400, direction: 'ltr', display: 'inline-block'}}>{periodTime(viewStages, p.n)}</small></th>
                   {WEEKDAYS.map((d, di) => {
                     if (view.kind === 'teacher') {
                       const all = teacherAtAll.get(`${view.id}|${di}|${p.n}`) ?? [];

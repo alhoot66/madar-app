@@ -3,12 +3,13 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
 import {todayLocal, formatDay, monthEnd} from '../../../lib/dates';
-import {PERIODS, WEEKDAYS, schoolWeekday} from '../../../lib/schedule';
+import {WEEKDAYS, schoolWeekday} from '../../../lib/schedule';
+import {activeStages, stageIndex, stagePeriods, useBell} from '../../../lib/bell';
 import type {Theme} from '../../../lib/theme';
 import {PrincipalShell, PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
-type Row = {id: string; name: string};
+type Row = {id: string; name: string; stage?: string | null};
 type Slot = {teacher_id: string; class_id: string; subject_id: string | null; period: number};
 type Absence = {id: string; teacher_id: string; reason: string | null};
 type Cover = {id: string; period: number; class_id: string; absent_teacher_id: string; cover_teacher_id: string; subject_id: string | null};
@@ -20,6 +21,7 @@ export default function Page() {
 
 function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme; girls: boolean; schoolId: string; school?: string | null}) {
   const [day, setDay] = useState(todayLocal());
+  const bell = useBell();
   const [teachers, setTeachers] = useState<Member[]>([]);
   const [classes, setClasses] = useState<Row[]>([]);
   const [subjects, setSubjects] = useState<Row[]>([]);
@@ -43,7 +45,7 @@ function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme; girls:
       const monthFrom = `${day.slice(0, 7)}-01`;
       const [mem, c, s, tt, ab, cv, mc] = await Promise.all([
         fetchAll<Member>((f, e) => db.from('profiles').select('user_id,full_name,role,active').order('full_name').range(f, e)),
-        fetchAll<Row>((f, e) => db.from('classes').select('id,name').order('name').range(f, e)),
+        fetchAll<Row>((f, e) => db.from('classes').select('id,name,stage').order('name').range(f, e)),
         fetchAll<Row>((f, e) => db.from('subjects').select('id,name').order('name').range(f, e)),
         wd === null ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('teacher_id,class_id,subject_id,period').eq('weekday', wd).order('period').range(f, e)),
         fetchAll<Absence>((f, e) => db.from('teacher_absences').select('id,teacher_id,reason').eq('day', day).order('id').range(f, e)),
@@ -138,7 +140,11 @@ function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme; girls:
     load();
   }
 
-  const time = (p: number) => PERIODS.find(x => x.n === p)?.start ?? '';
+  // وقت الحصة حسب مرحلة الفصل في «الجرس المدرسي»
+  const time = (p: number, classId: string) => {
+    const st = activeStages(bell.settings);
+    return stagePeriods(st[stageIndex(st, classes.find(c => c.id === classId)?.stage)]).find(x => x.n === p)?.start ?? '';
+  };
   const openCount = needed.filter(n => !n.cover).length;
 
   return (
@@ -196,7 +202,7 @@ function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme; girls:
                     const free = n.cover ? [] : freeAt(n.period);
                     return (
                       <tr key={k}>
-                        <td style={cellStyle}><b>{n.period}</b> <small>{time(n.period)}</small></td>
+                        <td style={cellStyle}><b>{n.period}</b> <small>{time(n.period, n.class_id)}</small></td>
                         <td style={cellStyle}>{className.get(n.class_id)}</td>
                         <td style={cellStyle}>{n.subject_id ? subjectName.get(n.subject_id) : ''}</td>
                         <td style={cellStyle}>{teacherName.get(n.teacher_id)}</td>

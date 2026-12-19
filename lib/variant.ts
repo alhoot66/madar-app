@@ -1,13 +1,18 @@
 // نسخة البرنامج تُحدَّد وقت البناء عبر NEXT_PUBLIC_APP_VARIANT:
-// - بلا قيمة: «مدار» العام، يفتح لكل دور واجهته.
-// - principal: «مدار للإدارة المدرسية»، للمدير والوكيل فقط؛ المعلم يرى رسالة توجّهه إلى برنامجه.
+// - بلا قيمة: «مدار» العام (الويب)، يفتح لكل دور واجهته.
+// - teacher: «مدار للمعلمين»، للمعلم فقط؛ المدير والوكيل يرى رسالة توجّهه إلى برنامج الإدارة.
+// - principal: «مدار للإدارة المدرسية»، للمدير والوكيل فقط؛ المعلم يرى رسالة توجّهه إلى برنامج المعلمين.
 export const IS_PRINCIPAL_APP = process.env.NEXT_PUBLIC_APP_VARIANT === 'principal';
+export const IS_TEACHER_APP = process.env.NEXT_PUBLIC_APP_VARIANT === 'teacher';
+
+/** برنامج مخصص لدور واحد (المعلمين أو الإدارة): يفتح مباشرة على الدخول ثم واجهة الدور. */
+export const IS_ROLE_APP = IS_PRINCIPAL_APP || IS_TEACHER_APP;
 
 /** اسم البرنامج كما يظهر للمستخدم. */
-export const APP_TITLE = IS_PRINCIPAL_APP ? 'مَدَار للإدارة المدرسية' : 'مَدَار';
+export const APP_TITLE = IS_PRINCIPAL_APP ? 'مَدَار للإدارة المدرسية' : IS_TEACHER_APP ? 'مَدَار للمعلمين' : 'مَدَار';
 
 /** الشعار الكامل (الرمز مع اسم البرنامج) لكل نسخة. */
-export const LOGO_SRC = IS_PRINCIPAL_APP ? '/brand/logo-school-admin.png' : '/brand/logo.png';
+export const LOGO_SRC = IS_PRINCIPAL_APP ? '/brand/logo-school-admin.png' : IS_TEACHER_APP ? '/brand/logo-teachers.png' : '/brand/logo.png';
 
 /** سطر حقوق التصميم. */
 export const DESIGN_CREDIT = ['تصميم الأستاذ سعيد سعدي القرني', 'بإشراف الأستاذ محمد المقريزي'] as const;

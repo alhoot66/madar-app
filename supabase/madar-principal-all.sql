@@ -216,6 +216,193 @@ revoke all on function public.set_guardian_phone(uuid, text) from public;
 grant execute on function public.set_guardian_phone(uuid, text) to authenticated;
 
 
+-- ===== migrations/024_school_timetable.sql =====
+-- إنشاء جدول حصص المدرسة تلقائيًا من قسم الإدارة.
+-- نفّذ هذا الملف بعد 011_timetable.sql و 023. آمن للتكرار: يمكن تنفيذه أكثر من مرة.
+--
+-- بعد هذا الملف:
+--   - لكل إسناد (معلم + فصل + مادة) عدد حصص أسبوعي يحدده المدير.
+--   - كل حصة في الجدول تحفظ المادة أيضًا، لا الفصل فقط.
+--   - المدير والوكيل يكتبون جدول المدرسة كاملًا ويعتمدونه دفعة واحدة،
+--     فيظهر لكل معلم في «جدول حصصي» وشاشة «اليوم».
+--   - المعلم ما زال يعدّل جدوله هو كما في 011.
+--   - المدير يحجز حصصًا لمعلم (لا يُوضع فيها شيء)، مثل: الثلاثاء الأولى والثانية فقط.
+
+-- 1) عدد الحصص الأسبوعية لكل إسناد
+alter table public.teacher_assignments
+  add column if not exists weekly_periods smallint not null default 0;
+alter table public.teacher_assignments drop constraint if exists teacher_assignments_weekly_periods_check;
+alter table public.teacher_assignments add constraint teacher_assignments_weekly_periods_check
+  check (weekly_periods between 0 and 20);
+
+drop policy if exists assignments_manager_update on public.teacher_assignments;
+create policy assignments_manager_update on public.teacher_assignments for update to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()))
+  with check (school_id = (select public.my_school_id()));
+
+-- 2) المادة في الجدول (تُمسح من الحصة إن حُذفت المادة)
+alter table public.timetable
+  add column if not exists subject_id uuid references public.subjects(id) on delete set null;
+create index if not exists timetable_school_class_idx on public.timetable (school_id, class_id, weekday, period);
+
+-- 3) المدير والوكيل يكتبون جداول مدرستهم
+drop policy if exists timetable_manager_insert on public.timetable;
+create policy timetable_manager_insert on public.timetable for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+drop policy if exists timetable_manager_update on public.timetable;
+create policy timetable_manager_update on public.timetable for update to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()))
+  with check (school_id = (select public.my_school_id()));
+drop policy if exists timetable_manager_delete on public.timetable;
+create policy timetable_manager_delete on public.timetable for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- 4) اعتماد جدول المدرسة كاملًا في خطوة واحدة: يمسح القديم ويكتب الجديد، أو لا يغيّر شيئًا.
+--    p_rows: [{"teacher_id": "...", "class_id": "...", "subject_id": "...", "weekday": 0, "period": 1}, ...]
+create or replace function public.save_school_timetable(p_rows jsonb) returns integer
+language plpgsql security invoker set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+  v_count integer;
+begin
+  if not public.is_school_manager() then
+    raise exception 'اعتماد جدول المدرسة للمدير والوكيل فقط';
+  end if;
+  if jsonb_typeof(p_rows) <> 'array' then
+    raise exception 'صيغة الجدول غير صحيحة';
+  end if;
+
+  if exists (select 1 from jsonb_to_recordset(p_rows) as r(class_id uuid, weekday smallint, period smallint)
+              group by class_id, weekday, period having count(*) > 1) then
+    raise exception 'في الجدول فصل عنده حصتان في الوقت نفسه';
+  end if;
+  if exists (select 1 from jsonb_to_recordset(p_rows) as r(teacher_id uuid, weekday smallint, period smallint)
+              group by teacher_id, weekday, period having count(*) > 1) then
+    raise exception 'في الجدول معلم عنده حصتان في الوقت نفسه';
+  end if;
+
+  delete from public.timetable where school_id = v_school;
+  insert into public.timetable (school_id, teacher_id, class_id, subject_id, weekday, period)
+    select v_school, r.teacher_id, r.class_id, r.subject_id, r.weekday, r.period
+      from jsonb_to_recordset(p_rows) as r(teacher_id uuid, class_id uuid, subject_id uuid, weekday smallint, period smallint);
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+revoke all on function public.save_school_timetable(jsonb) from public;
+grant execute on function public.save_school_timetable(jsonb) to authenticated;
+
+-- 5) حصص محجوزة للمعلم: لا يضع فيها الإنشاء التلقائي ولا النقل اليدوي حصصًا.
+--    مثال: الأستاذ خالد يدرّس يوم الثلاثاء الحصتين الأولى والثانية فقط، فتُحجز بقية حصصه ذلك اليوم.
+create table if not exists public.teacher_blocked_periods (
+  school_id uuid not null references public.schools(id) on delete cascade,
+  teacher_id uuid not null,
+  weekday smallint not null check (weekday between 0 and 4),
+  period smallint not null check (period between 1 and 9),
+  primary key (teacher_id, weekday, period),
+  foreign key (teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade
+);
+alter table public.teacher_blocked_periods enable row level security;
+drop policy if exists teacher_blocked_read on public.teacher_blocked_periods;
+create policy teacher_blocked_read on public.teacher_blocked_periods for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or teacher_id = (select auth.uid())));
+drop policy if exists teacher_blocked_manager_insert on public.teacher_blocked_periods;
+create policy teacher_blocked_manager_insert on public.teacher_blocked_periods for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+drop policy if exists teacher_blocked_manager_delete on public.teacher_blocked_periods;
+create policy teacher_blocked_manager_delete on public.teacher_blocked_periods for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- ===== migrations/025_cover_lessons.sql =====
+-- حصص الانتظار: غياب المعلمين اليومي، وإسناد حصص الغائب إلى معلم متفرغ.
+-- نفّذ هذا الملف بعد 024_school_timetable.sql. آمن للتكرار: يمكن تنفيذه أكثر من مرة.
+--
+-- بعد هذا الملف:
+--   - المدير والوكيل يسجلون غياب المعلمين لكل يوم، ويسندون حصص الغائب (الانتظار).
+--   - المعلم يرى حصص الانتظار المسندة إليه فقط، في شاشة «اليوم».
+--   - لا يُسند معلم إلى حصتي انتظار في الوقت نفسه، ولا تُسند حصة الفصل مرتين.
+
+-- 1) غياب المعلمين
+create table if not exists public.teacher_absences (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  teacher_id uuid not null,
+  day date not null,
+  reason text check (reason is null or char_length(reason) <= 200),
+  recorded_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  unique (teacher_id, day),
+  foreign key (teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade
+);
+create index if not exists teacher_absences_school_day_idx on public.teacher_absences (school_id, day);
+alter table public.teacher_absences enable row level security;
+
+drop policy if exists teacher_absences_read on public.teacher_absences;
+create policy teacher_absences_read on public.teacher_absences for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or teacher_id = (select auth.uid())));
+drop policy if exists teacher_absences_manager_insert on public.teacher_absences;
+create policy teacher_absences_manager_insert on public.teacher_absences for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+drop policy if exists teacher_absences_manager_update on public.teacher_absences;
+create policy teacher_absences_manager_update on public.teacher_absences for update to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()))
+  with check (school_id = (select public.my_school_id()));
+drop policy if exists teacher_absences_manager_delete on public.teacher_absences;
+create policy teacher_absences_manager_delete on public.teacher_absences for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- 2) حصص الانتظار
+create table if not exists public.cover_lessons (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  day date not null,
+  period smallint not null check (period between 1 and 9),
+  class_id uuid not null,
+  absent_teacher_id uuid not null,
+  cover_teacher_id uuid not null,
+  subject_id uuid references public.subjects(id) on delete set null,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  unique (class_id, day, period),
+  unique (cover_teacher_id, day, period),
+  foreign key (class_id, school_id) references public.classes(id, school_id) on delete cascade,
+  foreign key (absent_teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade,
+  foreign key (cover_teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade
+);
+create index if not exists cover_lessons_school_day_idx on public.cover_lessons (school_id, day);
+create index if not exists cover_lessons_cover_idx on public.cover_lessons (cover_teacher_id, day);
+alter table public.cover_lessons enable row level security;
+
+drop policy if exists cover_lessons_read on public.cover_lessons;
+create policy cover_lessons_read on public.cover_lessons for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or cover_teacher_id = (select auth.uid())));
+drop policy if exists cover_lessons_manager_insert on public.cover_lessons;
+create policy cover_lessons_manager_insert on public.cover_lessons for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+drop policy if exists cover_lessons_manager_delete on public.cover_lessons;
+create policy cover_lessons_manager_delete on public.cover_lessons for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- 3) حصص الانتظار للمعلم في يوم، مع اسم الفصل والمادة والمعلم الغائب
+--    (المعلم لا يقرأ الفصول غير المسندة إليه، فنعطيه الأسماء فقط من هنا).
+create or replace function public.my_cover_lessons(p_day date)
+returns table (period smallint, class_name text, subject_name text, absent_name text)
+language sql stable security definer set search_path = '' as $$
+  select cl.period, c.name::text, s.name::text, p.full_name::text
+    from public.cover_lessons cl
+    join public.classes c on c.id = cl.class_id
+    left join public.subjects s on s.id = cl.subject_id
+    left join public.profiles p on p.user_id = cl.absent_teacher_id
+   where cl.cover_teacher_id = (select auth.uid())
+     and cl.school_id = public.my_school_id()
+     and cl.day = p_day
+   order by cl.period
+$$;
+revoke all on function public.my_cover_lessons(date) from public;
+grant execute on function public.my_cover_lessons(date) to authenticated;
+
 -- ===== migrations/026_school_bell.sql =====
 -- «الجرس المدرسي»: أوقات الحصص والفسح لكل مدرسة.
 -- نفّذ هذا الملف في Supabase ← SQL Editor. آمن للتكرار: يمكن تنفيذه أكثر من مرة.

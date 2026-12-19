@@ -59,7 +59,7 @@ export default function Admin() {
       <div role="img" aria-label={`أُدخل ${pin.length} من 4`} style={{display: 'flex', gap: 18, margin: '16px 0', direction: 'ltr'}}>
         {[0, 1, 2, 3].map(i => <span key={i} style={{width: 20, height: 20, borderRadius: '50%', border: `2px solid ${navy}`, background: i < pin.length ? navy : 'transparent'}}/>)}
       </div>
-      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: '#e3eef8', fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
+      {usingDefault && <p style={{padding: '10px 16px', borderRadius: 12, background: principalTheme.soft, fontSize: 14}}>الرقم الافتراضي: <b style={{direction: 'ltr', display: 'inline-block', letterSpacing: 3}}>{DEFAULT_ADMIN_PIN}</b> — يغيّره المدير من قسم الإدارة</p>}
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
       <div style={{flex: 1}}/>
       <div style={{width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, direction: 'ltr'}}>
@@ -91,7 +91,8 @@ export default function Admin() {
         <div style={card}>
           <Link href="/admin/school" style={{...row, textDecoration: 'none', color: t.primary}}><b>بيانات المدرسة</b><small style={{color: '#4a6072'}}>الاسم، المدير، الجوال، البريد، نوع المدرسة</small></Link>
           <Link href="/admin/teachers" style={{...row, textDecoration: 'none', color: t.primary}}><b>المعلمون</b><small style={{color: '#4a6072'}}>إضافة المعلمين بالدعوة، وإيقاف الحسابات</small></Link>
-          <Link href="/admin/assignments" style={{...row, borderBottom: 0, textDecoration: 'none', color: t.primary}}><b>توزيع الفصول والمواد</b><small style={{color: '#4a6072'}}>المواد، وإسناد كل معلم إلى فصوله ومواده</small></Link>
+          <Link href="/admin/assignments" style={{...row, textDecoration: 'none', color: t.primary}}><b>توزيع الفصول والمواد</b><small style={{color: '#4a6072'}}>المواد، وإسناد كل معلم إلى فصوله ومواده</small></Link>
+          <Link href="/admin/timetable" style={{...row, borderBottom: 0, textDecoration: 'none', color: t.primary}}><b>جدول الحصص المدرسي</b><small style={{color: '#4a6072'}}>عدد حصص كل مادة، وإنشاء جدول المعلمين والفصول تلقائيًا بلا تعارض</small></Link>
         </div>
       ) : (
         <p style={{...card, padding: 16, margin: 0, color: '#4a6072'}}>تعديل بيانات المدرسة وإدارة المعلمين متاحة لحساب المدير فقط.</p>

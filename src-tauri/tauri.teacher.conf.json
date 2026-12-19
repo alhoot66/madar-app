@@ -1,0 +1,28 @@
+{
+  "productName": "مدار للمعلمين",
+  "mainBinaryName": "madar-teacher",
+  "identifier": "com.alhoot66.madar.teacher",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "مَدَار للمعلمين",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 600,
+        "center": true
+      }
+    ]
+  },
+  "bundle": {
+    "shortDescription": "برنامج المعلم: الفصول والطلاب والحضور والسلوك",
+    "icon": [
+      "icons/teacher/32x32.png",
+      "icons/teacher/128x128.png",
+      "icons/teacher/128x128@2x.png",
+      "icons/teacher/icon.icns",
+      "icons/teacher/icon.ico"
+    ]
+  }
+}

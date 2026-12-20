@@ -68,6 +68,12 @@ export default function Teachers() {
     if (error) setError(error.message || 'تعذر تحديث الحساب'); else load();
   }
 
+  async function removeMember(m: Member) {
+    if (!confirm(`حذف ${m.full_name} نهائيًا من المدرسة؟ يُحذف حسابه وإسناده وجدوله، ولا يمكن التراجع.`)) return;
+    const {error} = await supabase().rpc('remove_member', {p_user_id: m.user_id});
+    if (error) setError(/function|schema/i.test(error.message) ? 'شغّل ملف madar-principal-all.sql في Supabase أولًا' : error.message || 'تعذر الحذف'); else load();
+  }
+
   // رسالة الحساب الجديد: بلا روابط، لأن رابط برنامج سطح المكتب (tauri://) لا يفتح عند المعلم.
   function accountText(c: {full_name: string; email: string; password: string}) {
     return `السلام عليكم ${c.full_name}\nأُنشئ لك حساب في ${profile?.schools?.name ?? 'المدرسة'} على تطبيق مدار.\nالبريد: ${c.email}\nكلمة المرور المؤقتة: ${c.password}\nادخل بهما من شاشة الدخول في تطبيق مدار، وسيُطلب منك اختيار كلمة مرور جديدة.`;
@@ -134,6 +140,7 @@ export default function Teachers() {
             <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleWord(m.role)})</small><br/>
               <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small></span>
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
+            <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>
           </div>
         ))}
       </div>

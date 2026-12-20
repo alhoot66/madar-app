@@ -64,6 +64,8 @@ export default function Classes() {
         ))}
       </div>
 
+      {canManage && <Link href="/principal/import-students" style={{display: 'block', marginTop: 22, padding: 16, textAlign: 'center', borderRadius: 16, background: t.primary, color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: 17}}>📥 استيراد الطلاب من ملف Excel (كل الفصول مرة واحدة)</Link>}
+
       {canManage && <form onSubmit={add} style={{marginTop: 22, padding: 16, background: 'white', borderRadius: 16, display: 'grid', gap: 12}}>
         <b>إضافة فصل</b>
         <label>اسم الفصل<input required placeholder="مثال: أول متوسط / 1" value={name} onChange={e => setName(e.target.value)} style={input}/></label>

@@ -15,7 +15,7 @@ export const APP_TITLE = IS_PRINCIPAL_APP ? 'مَدَار للإدارة الم�
 export const LOGO_SRC = IS_PRINCIPAL_APP ? '/brand/logo-school-admin.png' : IS_TEACHER_APP ? '/brand/logo-teachers.png' : '/brand/logo.png';
 
 /** سطر حقوق التصميم. */
-export const DESIGN_CREDIT = ['تصميم الأستاذ سعيد سعدي القرني', 'بإشراف الأستاذ محمد المقريزي'] as const;
+export const DESIGN_CREDIT = ['تصميم الأستاذ سعيد سعدي القرني', 'بإشراف الأستاذ محمد ال قريزيح'] as const;
 
 /** رقم إصدار برنامج سطح المكتب (فارغ في نسخة الويب). */
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '';

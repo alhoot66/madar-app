@@ -448,3 +448,148 @@ begin
     alter publication supabase_realtime add table public.attendance;
   end if;
 end $$;
+
+-- ===== migrations/028_teacher_followup.sql =====
+-- «المتابعة الإدارية للمعلمين»: حضور المعلمين وتأخرهم وخروجهم المبكر والمناوبة والملاحظات.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 025_cover_lessons.sql. آمن للتكرار.
+--
+-- بعد هذا الملف:
+--   - المدير والوكيل يسجلون لكل معلم: عدم الحضور، التأخر عن الدوام أو الحصة، الخروج المبكر،
+--     عدم حضور المناوبة أو التأخر عنها، عدم المشاركة، ملاحظة إيجابية، أو أخرى.
+--   - المعلم يقرأ ما سُجّل عليه فقط، ولا يعدّل شيئًا.
+--   - تسجيل المعلم غائبًا من «لوحة اليوم» يضيفه أيضًا إلى غياب المعلمين (025)، فتظهر حصصه في «حصص الانتظار».
+
+create table if not exists public.teacher_notes (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  teacher_id uuid not null,
+  day date not null,
+  at_time text check (at_time is null or at_time ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  kind text not null check (kind in ('absent','late_start','late_class','early_leave','duty_absent','duty_late','no_participation','positive','other')),
+  details text check (details is null or char_length(details) <= 500),
+  recorded_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  foreign key (teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade
+);
+create index if not exists teacher_notes_school_day_idx on public.teacher_notes (school_id, day);
+create index if not exists teacher_notes_teacher_idx on public.teacher_notes (teacher_id, day);
+alter table public.teacher_notes enable row level security;
+
+drop policy if exists teacher_notes_read on public.teacher_notes;
+create policy teacher_notes_read on public.teacher_notes for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or teacher_id = (select auth.uid())));
+drop policy if exists teacher_notes_manager_insert on public.teacher_notes;
+create policy teacher_notes_manager_insert on public.teacher_notes for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+drop policy if exists teacher_notes_manager_update on public.teacher_notes;
+create policy teacher_notes_manager_update on public.teacher_notes for update to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()))
+  with check (school_id = (select public.my_school_id()));
+drop policy if exists teacher_notes_manager_delete on public.teacher_notes;
+create policy teacher_notes_manager_delete on public.teacher_notes for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- ===== migrations/029_student_violations.sql =====
+-- «السلوك والمواظبة»: مخالفات الطلاب حسب لائحة السلوك (الدرجات 1–5)، كما في نسخة مدار السابقة.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 020_principal_followup.sql. آمن للتكرار.
+--
+-- بعد هذا الملف:
+--   - المدير والوكيل يسجلون مخالفات أي طالب في مدرستهم، ويعدّلون حالة إشعار ولي الأمر، ويحذفون.
+--   - المعلم يسجّل مخالفة لطلاب فصوله المسندة إليه فقط، ويقرأ مخالفاتهم.
+--   - يُحفظ مع كل مخالفة: رقم التكرار والحسم والإجراء الواجب وقت التسجيل.
+
+create table if not exists public.student_violations (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  degree smallint not null check (degree between 1 and 5),
+  violation text not null check (char_length(violation) <= 300),
+  day date not null,
+  occurrence smallint not null default 1 check (occurrence >= 1),
+  deduction smallint not null default 0 check (deduction >= 0),
+  procedure text check (procedure is null or char_length(procedure) <= 1000),
+  notes text check (notes is null or char_length(notes) <= 500),
+  notified boolean not null default false,
+  recorded_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists student_violations_school_day_idx on public.student_violations (school_id, day desc);
+create index if not exists student_violations_student_idx on public.student_violations (student_id);
+alter table public.student_violations enable row level security;
+
+drop policy if exists student_violations_read on public.student_violations;
+create policy student_violations_read on public.student_violations for select to authenticated
+  using (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+drop policy if exists student_violations_insert on public.student_violations;
+create policy student_violations_insert on public.student_violations for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+drop policy if exists student_violations_manager_update on public.student_violations;
+create policy student_violations_manager_update on public.student_violations for update to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()))
+  with check (school_id = (select public.my_school_id()));
+drop policy if exists student_violations_manager_delete on public.student_violations;
+create policy student_violations_manager_delete on public.student_violations for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+-- ===== 030_school_header.sql =====
+-- 030: ترويسة الصفحة الرئيسية: «إدارة التعليم بـ...»، وتبديل نوع المدرسة (بنين/بنات) بضغطة من الرئيسية.
+alter table public.schools add column if not exists edu_office text check (char_length(edu_office) <= 120);
+
+create or replace function public.set_school_header(p_edu_office text, p_school_type text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  if p_school_type is not null and p_school_type not in ('boys', 'girls') then raise exception 'نوع المدرسة غير صحيح'; end if;
+  update public.schools
+     set edu_office = coalesce(nullif(trim(p_edu_office), ''), edu_office),
+         school_type = coalesce(p_school_type, school_type)
+   where id = public.my_school_id();
+end $$;
+revoke all on function public.set_school_header(text, text) from public;
+grant execute on function public.set_school_header(text, text) to authenticated;
+
+-- ===== 031_period_attendance.sql =====
+-- 031: غياب الطلاب بالحصة (الحصة الأولى، الثانية، ...) بدل اليوم فقط.
+-- جدول attendance اليومي يبقى كما هو للتقارير: يُحدَّث من أول حصة مرصودة في اليوم.
+create table if not exists public.period_attendance (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  day date not null,
+  period smallint not null check (period between 1 and 10),
+  status text not null check (status in ('present', 'absent', 'late', 'excused')),
+  recorded_by uuid default auth.uid(),
+  recorded_at timestamptz not null default now(),
+  unique (student_id, day, period)
+);
+create index if not exists period_attendance_school_day_idx on public.period_attendance (school_id, day);
+alter table public.period_attendance enable row level security;
+
+drop policy if exists period_attendance_read on public.period_attendance;
+drop policy if exists period_attendance_insert on public.period_attendance;
+drop policy if exists period_attendance_update on public.period_attendance;
+drop policy if exists period_attendance_delete on public.period_attendance;
+create policy period_attendance_read on public.period_attendance for select to authenticated
+  using (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+create policy period_attendance_insert on public.period_attendance for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+create policy period_attendance_update on public.period_attendance for update to authenticated
+  using (school_id = (select public.my_school_id()) and public.can_access_student(student_id))
+  with check (school_id = (select public.my_school_id()) and public.can_access_student(student_id));
+create policy period_attendance_delete on public.period_attendance for delete to authenticated
+  using (school_id = (select public.my_school_id()) and public.is_school_manager());
+
+-- ===== 032_teachers_see_all_classes.sql =====
+-- 032: قرار المستخدم (2026-12-20): كل معلم يرى كل فصول مدرسته وطلابها فور إضافتهم، بلا خطوة إسناد.
+-- «توزيع الفصول والمواد» يبقى للجدول فقط. ولا يرى أحد بيانات مدرسة أخرى.
+create or replace function public.can_access_class(p_class_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.classes c
+     where c.id = p_class_id
+       and c.school_id = public.my_school_id()
+  )
+$$;
+revoke all on function public.can_access_class(uuid) from public;
+grant execute on function public.can_access_class(uuid) to authenticated;

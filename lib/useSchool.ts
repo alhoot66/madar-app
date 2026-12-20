@@ -2,7 +2,7 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {supabase} from './supabase';
-import {themeForRole, type Theme} from './theme';
+import {themeFor, type Theme} from './theme';
 import {cacheProfile, readProfile, isOffline} from './offline';
 
 export type SchoolProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
@@ -39,5 +39,5 @@ export function useSchool(): {ready: boolean; profile: SchoolProfile | null; the
     })();
     return () => { active = false; };
   }, [router]);
-  return {ready, profile, theme: themeForRole(profile?.role)};
+  return {ready, profile, theme: themeFor(profile?.schools?.school_type === 'girls' ? 'girls' : 'boys')};
 }

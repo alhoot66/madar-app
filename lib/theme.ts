@@ -3,10 +3,10 @@ export type SchoolType = 'boys' | 'girls' | 'mixed' | null | undefined;
 
 export type Theme = {primary: string; primaryDark: string; accent: string; soft: string};
 
-// الهوية الخضراء والذهبية (شعار البوصلة والمدار).
-const madar: Theme = {primary: '#1b4843', primaryDark: '#0c2421', accent: '#e3cb8c', soft: '#edf2ee'};
-const boys: Theme = madar;
-const girls: Theme = {primary: '#76457a', primaryDark: '#55305a', accent: '#e3c6e6', soft: '#f3e8f4'};
+// قرار المستخدم (2026-12-20): البنين أخضر وأزرق فاتح مثل شعار الوزارة، والبنات موف وأبيض.
+const boys: Theme = {primary: '#0f6b4f', primaryDark: '#09432f', accent: '#7cc9e8', soft: '#eef7f6'};
+const madar: Theme = boys;
+const girls: Theme = {primary: '#8a4f99', primaryDark: '#5e3268', accent: '#dcc3e4', soft: '#ffffff'};
 
 export function themeFor(type: SchoolType): Theme {
   return type === 'girls' ? girls : boys;

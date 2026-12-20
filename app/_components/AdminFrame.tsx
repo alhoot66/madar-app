@@ -39,7 +39,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
     {href: '/principal/followup', label: 'السلوك والمواظبة'},
     {href: '/principal/approvals', label: 'الاعتماد الإلكتروني'},
     {href: '/classes', label: g ? 'الفصول والطالبات' : 'الفصول والطلاب', match: ['/classes', '/principal/import-students']},
-    {href: role.admin ? '/admin/timetable' : '/principal/cover', label: g ? 'جدول المعلمات والانتظار' : 'جدول المعلمين والانتظار', match: ['/admin/timetable', '/principal/cover', '/admin/assignments', '/admin/teachers']},
+    {href: role.admin ? '/admin/timetable' : '/principal/cover', label: g ? 'جدول المعلمات والانتظار' : 'جدول المعلمين والانتظار', match: ['/admin/timetable', '/principal/cover', '/admin/assignments', '/admin/teachers', '/principal/import-teachers']},
     {href: '/principal/reports', label: 'التقارير'},
     {href: '/principal/bell', label: 'الجرس المدرسي'},
     {href: '/admin', label: 'بيانات المدرسة', match: ['/admin/school', '/admin/backup'], adminOnly: true},

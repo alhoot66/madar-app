@@ -31,7 +31,8 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
       {links.map(l => (
         <Link key={l.href} href={l.href} style={{display: 'block', marginTop: 16, padding: 16, textAlign: 'center', borderRadius: 14, textDecoration: 'none', fontWeight: 700, ...(l.primary ? {background: t.primary, color: 'white'} : {background: 'white', color: t.primary, border: `1.5px solid ${t.primary}`})}}>{l.label}</Link>
       ))}
-      {modules.length > 0 && <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 14, marginTop: 26}}>
+      {modules.length > 0 && <h2 style={{fontSize: 17, margin: '28px 4px 0', color: t.primary}}>أقسام المتابعة</h2>}
+      {modules.length > 0 && <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 14, marginTop: 12}}>
         {modules.map(m => m.href
           ? <Link key={m.label} href={m.href} style={{display: 'block', padding: 22, background: 'white', borderRadius: 14, color: t.primary, textDecoration: 'none', border: `1.5px solid ${t.accent}`}}><h3 style={{marginTop: 0}}>{m.label}</h3><small style={{fontWeight: 700}}>فتح ←</small></Link>
           : <section key={m.label} style={{padding: 22, background: 'white', borderRadius: 14, color: t.primary}}><h3 style={{marginTop: 0}}>{m.label}</h3><small>قيد التطوير</small></section>)}

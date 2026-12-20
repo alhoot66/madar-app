@@ -36,8 +36,10 @@ export default function PrincipalHome() {
       links={[
         {href: '/admin', label: 'قسم الإدارة: المدرسة والمعلمون وتوزيع الفصول', primary: true},
         {href: '/classes', label: 'الفصول والطلاب'},
-        {href: '/admin/timetable', label: girls ? 'جدول المعلمات: إنشاء جدول الحصص تلقائيًا' : 'جدول المعلمين: إنشاء جدول الحصص تلقائيًا'},
-        {href: '/principal/cover', label: 'حصص الانتظار: غياب المعلمين وتوزيع حصصهم'},
+        // المدير: الجدول وحصص الانتظار في صفحة واحدة. الوكيل: حصص الانتظار فقط (الجدول للمدير).
+        deputy
+          ? {href: '/principal/cover', label: 'حصص الانتظار: غياب المعلمين وتوزيع حصصهم'}
+          : {href: '/admin/timetable', label: girls ? 'جدول المعلمات وحصص الانتظار' : 'جدول المعلمين وحصص الانتظار'},
         {href: '/principal/bell', label: 'الجرس المدرسي: ضبط أوقات الحصص والفسح، ورنين الجرس'},
       ]}
       modules={modules}

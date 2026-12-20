@@ -6,6 +6,7 @@ import {useAdmin} from '../../../lib/useAdmin';
 import {PERIODS, WEEKDAYS} from '../../../lib/schedule';
 import {activeStages, periodName, periodTime, stageIndex, useBell} from '../../../lib/bell';
 import {capacityProblems, generateTimetable} from '../../../lib/timetable-gen';
+import {CoverLessons} from '../../_components/CoverLessons';
 
 type Member = {user_id: string; full_name: string};
 type Row = {id: string; name: string; stage?: string | null};
@@ -15,8 +16,37 @@ type Slot = {teacher_id: string; class_id: string; subject_id: string | null; we
 const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
 const cell = (classId: string, d: number, p: number) => `${classId}|${d}|${p}`;
 
+// جدول الحصص المدرسي بتبويبين: «جدول الحصص» و«حصص الانتظار» (غياب المعلمين وتوزيع حصصهم).
+export default function TimetablePage() {
+  const {ready, theme: t, profile} = useAdmin();
+  const [tab, setTab] = useState<'timetable' | 'cover'>('timetable');
+  useEffect(() => { try { if (new URLSearchParams(window.location.search).get('tab') === 'cover') setTab('cover'); } catch {} }, []);
+  if (!ready || !profile) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
+  const pick = (v: 'timetable' | 'cover') => {
+    setTab(v);
+    try { window.history.replaceState(null, '', v === 'cover' ? '?tab=cover' : window.location.pathname); } catch {}
+  };
+  const tabBtn = (v: 'timetable' | 'cover', label: string) => (
+    <button type="button" onClick={() => pick(v)} style={{flex: 1, minHeight: 48, borderRadius: 14, border: `1.5px solid ${t.primary}`, background: tab === v ? t.primary : 'white', color: tab === v ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: 'pointer'}}>{label}</button>
+  );
+  return (
+    <>
+      <div className="no-print" style={{maxWidth: 980, margin: 'auto', padding: '20px 20px 0', display: 'flex', gap: 10}}>
+        {tabBtn('timetable', 'جدول الحصص')}
+        {tabBtn('cover', 'حصص الانتظار')}
+      </div>
+      {tab === 'timetable' ? <TimetableEditor/> : (
+        <main style={{maxWidth: 980, margin: 'auto', padding: 20}}>
+          <CoverLessons theme={t} girls={profile.schools?.school_type === 'girls'} schoolId={profile.school_id} school={profile.schools?.name}/>
+          <Link href="/admin" className="no-print" style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى قسم الإدارة</Link>
+        </main>
+      )}
+    </>
+  );
+}
+
 // جدول حصص المدرسة: المدير يحدد عدد الحصص لكل إسناد، ثم يُنشأ الجدول تلقائيًا، ويعدّله، ويعتمده.
-export default function SchoolTimetable() {
+function TimetableEditor() {
   const {ready, theme: t, profile} = useAdmin();
   const girls = profile?.schools?.school_type === 'girls';
   const [teachers, setTeachers] = useState<Member[]>([]);

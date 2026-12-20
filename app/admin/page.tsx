@@ -92,7 +92,7 @@ export default function Admin() {
           <Link href="/admin/school" style={{...row, textDecoration: 'none', color: t.primary}}><b>بيانات المدرسة</b><small style={{color: '#4a6072'}}>الاسم، المدير، الجوال، البريد، نوع المدرسة</small></Link>
           <Link href="/admin/teachers" style={{...row, textDecoration: 'none', color: t.primary}}><b>المعلمون</b><small style={{color: '#4a6072'}}>إضافة المعلمين بالدعوة، وإيقاف الحسابات</small></Link>
           <Link href="/admin/assignments" style={{...row, textDecoration: 'none', color: t.primary}}><b>توزيع الفصول والمواد</b><small style={{color: '#4a6072'}}>المواد، وإسناد كل معلم إلى فصوله ومواده</small></Link>
-          <Link href="/admin/timetable" style={{...row, textDecoration: 'none', color: t.primary}}><b>جدول الحصص المدرسي</b><small style={{color: '#4a6072'}}>عدد حصص كل مادة، وإنشاء جدول المعلمين والفصول تلقائيًا بلا تعارض</small></Link>
+          <Link href="/admin/timetable" style={{...row, textDecoration: 'none', color: t.primary}}><b>جدول الحصص وحصص الانتظار</b><small style={{color: '#4a6072'}}>عدد حصص كل مادة، وإنشاء جدول المعلمين والفصول تلقائيًا بلا تعارض</small></Link>
           <Link href="/admin/backup" style={{...row, borderBottom: 0, textDecoration: 'none', color: t.primary}}><b>النسخة الاحتياطية</b><small style={{color: '#4a6072'}}>تحميل كل بيانات المدرسة في ملف واحد على الجهاز</small></Link>
         </div>
       ) : (

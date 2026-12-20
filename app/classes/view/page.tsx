@@ -91,10 +91,13 @@ function ClassStudents() {
   }
 
   async function removeClass() {
-    if (students.length > 0) { setError('احذف طلاب الفصل أولًا، ثم احذف الفصل.'); return; }
-    if (!confirm(`حذف فصل ${className}؟`)) return;
-    const {error} = await supabase().from('classes').delete().eq('id', id);
-    if (error) setError('تعذر حذف الفصل'); else router.replace('/classes');
+    const n = students.length;
+    if (!confirm(n ? `حذف فصل ${className} مع طلابه (${n}) وكل سجلاتهم؟ لا يمكن التراجع.` : `حذف فصل ${className}؟`)) return;
+    setError(''); setMsg('');
+    const {error} = await supabase().rpc('delete_class', {p_class_id: id, p_with_students: n > 0});
+    if (!error) { router.replace('/classes'); return; }
+    if (/function|schema/i.test(error.message)) setError('شغّل ملف madar-principal-all.sql في Supabase أولًا، ثم أعد المحاولة.');
+    else setError('تعذر حذف الفصل: ' + error.message);
   }
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;

@@ -8,7 +8,7 @@ import type {Theme} from '../../lib/theme';
 import {todayLocal} from '../../lib/dates';
 
 // ألوان تصميم المستخدم للوحة التحكم (2026-12-20).
-const D = {side: '#0b2c3d', main: '#0e7490', bg: '#f1f5f9', shadow: '0 2px 8px rgba(0,0,0,0.05)'};
+const D = {side: 'var(--d-side)', main: 'var(--d-main)', bg: 'var(--d-bg)', shadow: '0 2px 8px rgba(0,0,0,0.05)'};
 
 type Props = {theme: Theme; schoolId: string; schoolName?: string | null; girls: boolean; deputy: boolean; children?: React.ReactNode};
 
@@ -154,7 +154,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
               <h2 style={{margin: '0 0 12px', fontSize: 17, color: D.side}}>{c.title}</h2>
               <div style={{display: 'grid', gap: 8}}>
                 {c.items.map(it => (
-                  <Link key={it.href} href={it.href} style={{display: 'block', padding: '11px 14px', borderRadius: 8, background: '#f1f5f9', color: D.side, textDecoration: 'none', fontWeight: 700}}>{it.label}</Link>
+                  <Link key={it.href} href={it.href} style={{display: 'block', padding: '11px 14px', borderRadius: 8, background: 'var(--d-bg)', color: D.side, textDecoration: 'none', fontWeight: 700}}>{it.label}</Link>
                 ))}
               </div>
             </section>

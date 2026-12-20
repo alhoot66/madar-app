@@ -57,7 +57,7 @@ export function QuickRecord({schoolId, girls}: {schoolId: string; girls: boolean
 
   return (
     <form onSubmit={save} style={{background: 'white', padding: 25, borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)', marginTop: 16}}>
-      <h2 style={{margin: '0 0 16px', fontSize: 19, color: '#0b2c3d', borderBottom: '1px solid #e2e8f0', paddingBottom: 12}}>رصد السلوك والمواظبة</h2>
+      <h2 style={{margin: '0 0 16px', fontSize: 19, color: 'var(--d-side)', borderBottom: '1px solid #e2e8f0', paddingBottom: 12}}>رصد السلوك والمواظبة</h2>
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 15, marginBottom: 20}}>
         <div>
           <label htmlFor="qr-name" style={lbl}>اسم {word}</label>
@@ -78,7 +78,7 @@ export function QuickRecord({schoolId, girls}: {schoolId: string; girls: boolean
           </select>
         </div>
       </div>
-      <button type="submit" disabled={busy} style={{background: '#0e7490', color: 'white', border: 'none', padding: '10px 18px', borderRadius: 6, cursor: 'pointer', fontSize: 14, fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الحفظ' : 'حفظ الرصد'}</button>
+      <button type="submit" disabled={busy} style={{background: 'var(--d-main)', color: 'white', border: 'none', padding: '10px 18px', borderRadius: 6, cursor: 'pointer', fontSize: 14, fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الحفظ' : 'حفظ الرصد'}</button>
       {msg && <span role="status" style={{color: '#166534', fontWeight: 700, marginRight: 12}}>{msg}</span>}
       {error && <span role="alert" style={{color: '#b91c1c', marginRight: 12}}>{error}</span>}
     </form>

@@ -10,7 +10,7 @@ import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
 const modules: {label: string; href?: string}[] = [
-  {label: 'المتابعة الإدارية', href: '/principal/admin-followup'},
+  {label: 'المتابعة الإدارية للمعلمين', href: '/principal/admin-followup'},
   {label: 'متابعة الطلاب والسلوك والمواظبة', href: '/principal/followup'},
   {label: 'الاعتمادات والتوقيعات', href: '/principal/approvals'},
   {label: 'التقارير والطباعة', href: '/principal/reports'},

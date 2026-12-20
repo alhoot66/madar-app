@@ -27,7 +27,7 @@ function Pick() {
 
   useEffect(() => {
     if (!ready) return;
-    // سياسات RLS تعيد للمعلم فصوله المسندة إليه فقط.
+    // كل معلم يرى كل فصول مدرسته (032).
     supabase().from('classes').select('id,name,stage').order('stage').order('name').then(({data, error}) => {
       if (error) setError('تعذر تحميل الفصول'); else setClasses(data ?? []);
     });

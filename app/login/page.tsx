@@ -3,9 +3,75 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
-import {APP_TITLE, APP_VERSION, DESIGN_CREDIT, IS_ROLE_APP, IS_TEACHER_APP, LOGO_SRC} from '../../lib/variant';
-import {principalTheme} from '../../lib/theme';
-// في برنامجَي «مدار للمعلمين» و«مدار للإدارة المدرسية» زر الدخول والروابط خضراء؛ وفي «مدار» العام تبقى كما هي.
-const link = IS_ROLE_APP ? {color: principalTheme.primary} : undefined;
-const submit: React.CSSProperties = IS_ROLE_APP ? {padding: 14, border: 0, borderRadius: 12, background: principalTheme.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700} : {padding: 14};
-export default function Login(){const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const router=useRouter();async function login(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const {error}=await supabase().auth.signInWithPassword({email,password});if(error)throw error;router.push('/dashboard');}catch(err){setError(err instanceof Error?err.message:'تعذر الدخول');}finally{setBusy(false)}}return <main style={{maxWidth:420,margin:'10vh auto',padding:28,background:'white',borderRadius:18}}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={LOGO_SRC} alt={APP_TITLE} width={160} height={IS_ROLE_APP?195:177} style={{display:'block',margin:'0 auto 8px',borderRadius:16}}/><h1>دخول {APP_TITLE}</h1><form onSubmit={login} style={{display:'grid',gap:14}}><label>البريد الإلكتروني<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} style={{width:'100%',padding:12}}/></label><label>كلمة المرور<input type="password" required value={password} onChange={e=>setPassword(e.target.value)} style={{width:'100%',padding:12}}/></label><button disabled={busy} style={submit}>{busy?'جارٍ الدخول':'تسجيل الدخول'}</button>{error&&<p role="alert">{error}</p>}</form>{IS_TEACHER_APP?<p style={{textAlign:'center'}}>وصلتك دعوة من مدرستك؟ <Link href="/join" style={link}>انضم برمز الدعوة</Link></p>:<p style={{textAlign:'center'}}>مدرسة جديدة؟ <Link href="/register" style={link}>سجّل مدرستك</Link></p>}<p style={{textAlign:'center',fontSize:12,opacity:.7,margin:'18px 0 0',lineHeight:1.7}}>{DESIGN_CREDIT[0]}<br/>{DESIGN_CREDIT[1]}{APP_VERSION&&<><br/>الإصدار {APP_VERSION}</>}</p></main>}
+import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
+
+// شاشة الدخول كما صممها المستخدم (2026-12-20): شعارات الوزارة يمين، إدارة التعليم وسط، الرؤية يسار.
+const C = {dark: '#0b2c3d', mid: '#165c6b', main: '#0e7490', mainHover: '#0b5d73', text: '#334155', muted: '#64748b', line: '#e2e8f0', soft: '#f8fafc'};
+const SUBTITLE = IS_TEACHER_APP ? 'بوابة المعلمين' : IS_PRINCIPAL_APP ? 'بوابة الإدارة المدرسية' : 'بوابة الإدارة المدرسية والمعلمين';
+
+const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: '12px 14px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 15, fontFamily: 'inherit'};
+const label: React.CSSProperties = {display: 'block', marginBottom: 6, color: C.text, fontSize: 14, fontWeight: 600};
+
+export default function Login() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [hover, setHover] = useState(false);
+  const router = useRouter();
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const {error} = await supabase().auth.signInWithPassword({email, password});
+      if (error) throw error;
+      router.push('/dashboard');
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر الدخول'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div style={{position: 'fixed', inset: 0, overflowY: 'auto', background: `linear-gradient(135deg, ${C.dark} 0%, ${C.mid} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, boxSizing: 'border-box', fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"}}>
+      <main style={{background: 'white', width: '100%', maxWidth: 480, borderRadius: 16, boxShadow: '0 15px 35px rgba(0,0,0,0.25)', overflow: 'hidden', margin: 'auto'}}>
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', background: C.soft, borderBottom: `1px solid ${C.line}`}}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/moe.png" alt="وزارة التعليم" style={{width: 85, height: 70, objectFit: 'contain', borderRadius: 8}}/>
+          <div style={{width: 110, height: 60, border: `2px solid ${C.main}`, borderRadius: 8, background: '#ecfeff', color: C.main, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, textAlign: 'center'}}>إدارة التعليم</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/vision2030.png" alt="رؤية 2030" style={{width: 85, height: 60, objectFit: 'contain'}}/>
+        </div>
+
+        <div style={{padding: '30px 28px'}}>
+          <h1 style={{textAlign: 'center', color: C.dark, margin: '0 0 6px', fontSize: 22}}>نظام مدار المدرسي</h1>
+          <p style={{textAlign: 'center', color: C.muted, fontSize: 14, margin: '0 0 24px'}}>{SUBTITLE}</p>
+          <form onSubmit={login}>
+            <div style={{marginBottom: 18}}>
+              <label htmlFor="email" style={label}>البريد الإلكتروني</label>
+              <input id="email" type="email" required placeholder="أدخل البريد الإلكتروني" value={email} onChange={e => setEmail(e.target.value)} style={input}/>
+            </div>
+            <div style={{marginBottom: 18}}>
+              <label htmlFor="password" style={label}>كلمة المرور</label>
+              <input id="password" type="password" required placeholder="أدخل كلمة المرور" value={password} onChange={e => setPassword(e.target.value)} style={input}/>
+            </div>
+            <button disabled={busy} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+              style={{width: '100%', padding: 13, background: hover ? C.mainHover : C.main, color: 'white', border: 'none', borderRadius: 8, fontSize: 16, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer'}}>
+              {busy ? 'جارٍ الدخول' : 'تسجيل الدخول'}
+            </button>
+            {error && <p role="alert" style={{color: '#b91c1c', margin: '12px 0 0'}}>{error}</p>}
+          </form>
+          <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text}}>
+            {IS_TEACHER_APP
+              ? <>وصلتك دعوة من مدرستك؟ <Link href="/join" style={{color: C.main, fontWeight: 700}}>انضم برمز الدعوة</Link></>
+              : <>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}
+          </p>
+        </div>
+
+        <div style={{textAlign: 'center', padding: 14, background: C.soft, borderTop: `1px solid ${C.line}`, fontSize: 12, color: C.muted, lineHeight: 1.8}}>
+          جميع الحقوق محفوظة &copy; 2026 - نظام مدار
+          <br/>{DESIGN_CREDIT[0]}<br/>{DESIGN_CREDIT[1]}
+          {APP_VERSION && <><br/>الإصدار {APP_VERSION}</>}
+        </div>
+      </main>
+    </div>
+  );
+}

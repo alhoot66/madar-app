@@ -75,22 +75,26 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
     {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
     {!loaded ? <p>جارٍ التحميل...</p> : tab === 'pending' ? (
       pending.length === 0 ? <p style={{...cardStyle, color: '#4a6072'}}>لا طلبات بانتظار الاعتماد.</p> :
-      pending.map(r => (
-        <section key={r.id} style={cardStyle}>
-          <div style={{display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap'}}>
-            <b style={{fontSize: 17}}>{r.title || typeLabel(r.request_type)}</b>
-            <small style={{color: '#4a6072'}}>{typeLabel(r.request_type)} · {who(r.requested_by)} · {fmt(r.created_at)}</small>
+      <section style={{background: 'white', padding: 25, borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)', marginTop: 16}}>
+        <h2 style={{margin: '0 0 16px', fontSize: 19, color: '#0b2c3d', borderBottom: '1px solid #e2e8f0', paddingBottom: 12}}>الاعتماد الإلكتروني</h2>
+        {pending.map(r => (
+        <div key={r.id} style={{padding: 15, border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 12}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap'}}>
+            <div>
+              <strong>{r.title || typeLabel(r.request_type)} - {who(r.requested_by)}</strong>
+              <p style={{fontSize: 13, color: '#64748b', margin: '4px 0 0'}}>التاريخ: {fmt(r.created_at)}{r.details ? ` | ${r.details}` : ` | ${typeLabel(r.request_type)}`}</p>
+            </div>
+            {r.requested_by === me ? <small style={{color: '#92400e'}}>طلبك أنت، يعتمده مدير أو وكيل آخر.</small> :
+              <div style={{display: 'flex', gap: 6}}>
+                <button type="button" disabled={busy === r.id} onClick={() => decide(r.id, true)} style={{background: '#16a34a', color: 'white', border: 'none', padding: '8px 14px', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700}}>اعتماد</button>
+                <button type="button" disabled={busy === r.id} onClick={() => decide(r.id, false)} style={{background: '#dc2626', color: 'white', border: 'none', padding: '8px 14px', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700}}>رفض</button>
+              </div>}
           </div>
-          {r.details && <p style={{whiteSpace: 'pre-wrap', margin: '10px 0'}}>{r.details}</p>}
-          {r.requested_by === me ? <p style={{color: '#7a4a00', margin: '10px 0 0'}}>هذا طلبك أنت، فيعتمده مدير أو وكيل آخر.</p> : <>
-          <textarea placeholder="ملاحظة (اختيارية عند الاعتماد، ومهمة عند الرفض)" value={notes[r.id] ?? ''} maxLength={1000}
-            onChange={e => setNotes(n => ({...n, [r.id]: e.target.value}))} rows={2}
-            style={{...inputStyle, width: '100%', boxSizing: 'border-box', marginTop: 6}}/>
-          <div style={{display: 'flex', gap: 10, marginTop: 10}}>
-            <button type="button" disabled={busy === r.id} onClick={() => decide(r.id, true)} style={btnStyle(t, true)}>اعتماد</button>
-            <button type="button" disabled={busy === r.id} onClick={() => decide(r.id, false)} style={{...btnStyle(t), color: '#a12222', borderColor: '#a12222'}}>رفض</button>
-          </div></>}
-        </section>))
+          {r.requested_by !== me && <input placeholder="ملاحظة (اختيارية، ومهمة عند الرفض)" value={notes[r.id] ?? ''} maxLength={1000}
+            onChange={e => setNotes(n => ({...n, [r.id]: e.target.value}))}
+            style={{width: '100%', boxSizing: 'border-box', marginTop: 10, padding: 8, border: '1px solid #e2e8f0', borderRadius: 6, fontFamily: 'inherit', fontSize: 13}}/>}
+        </div>))}
+      </section>
     ) : <section style={cardStyle}>
       <PrintHeader school={school} title="سجل الاعتمادات والتوقيعات"/>
       {historyCapped && <small className="no-print" style={{color: '#4a6072', display: 'block', marginBottom: 8}}>يظهر أحدث {HISTORY_LIMIT} قرار.</small>}

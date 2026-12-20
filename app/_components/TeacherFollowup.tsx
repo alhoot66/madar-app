@@ -28,6 +28,9 @@ type Member = {user_id: string; full_name: string; role: string; active: boolean
 type Note = {id: string; teacher_id: string; day: string; at_time: string | null; kind: NoteKind; details: string | null; created_at: string};
 type Tab = 'today' | 'note' | 'duty' | 'reports';
 
+const badgeBase: React.CSSProperties = {padding: '4px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, display: 'inline-block'};
+const BADGE = {ok: {background: '#dcfce7', color: '#166534'}, warn: {background: '#fef3c7', color: '#92400e'}, bad: {background: '#fee2e2', color: '#991b1b'}};
+
 const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const MISSING = 'تعذر الحفظ أو التحميل. تأكد من تنفيذ ملف 028_teacher_followup.sql (أو madar-principal-all.sql) في Supabase.';
 
@@ -41,6 +44,9 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
   const [busy, setBusy] = useState(false);
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
 
+  const [subjects, setSubjects] = useState<Map<string, string>>(new Map());
+  const [recorded, setRecorded] = useState<Set<string>>(new Set());
+
   const loadToday = useCallback(async () => {
     const {data, error} = await supabase().from('teacher_notes').select('id,teacher_id,day,at_time,kind,details,created_at').eq('day', today).order('created_at', {ascending: false});
     if (error) { setError(MISSING); return; }
@@ -51,9 +57,19 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
     (async () => {
       const {data} = await supabase().from('profiles').select('user_id,full_name,role,active').order('full_name');
       setMembers(((data ?? []) as Member[]).filter(m => m.active !== false && m.role === 'teacher'));
+      // التخصص = المواد المسندة للمعلم، والسجلات = هل رصد غياب طلابه اليوم.
+      const db = supabase();
+      const [a, r] = await Promise.all([
+        db.from('teacher_assignments').select('teacher_id,subjects(name)'),
+        db.from('attendance').select('recorded_by').eq('day', today).not('recorded_by', 'is', null).limit(5000),
+      ]);
+      const sm = new Map<string, Set<string>>();
+      for (const x of (a.data ?? []) as unknown as {teacher_id: string; subjects: {name: string} | null}[]) if (x.subjects?.name) (sm.get(x.teacher_id) ?? sm.set(x.teacher_id, new Set()).get(x.teacher_id)!).add(x.subjects.name);
+      setSubjects(new Map([...sm].map(([k, v]) => [k, [...v].join('، ')])));
+      setRecorded(new Set(((r.data ?? []) as {recorded_by: string}[]).map(x => x.recorded_by)));
       await loadToday();
     })();
-  }, [loadToday]);
+  }, [loadToday, today]);
 
   const name = useMemo(() => new Map(members.map(m => [m.user_id, m.full_name])), [members]);
   const has = (teacherId: string, kinds: NoteKind[]) => todayNotes.find(n => n.teacher_id === teacherId && kinds.includes(n.kind));
@@ -117,7 +133,7 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
   const absentN = count(['absent']), lateN = count(['late_start']);
   const tabBtn = (k: Tab, label: string) => <button type="button" onClick={() => { setTab(k); setMsg(''); }} style={btnStyle(t, tab === k)}>{label}</button>;
   const statusBtn = (on: boolean, color: string, label: string, onClick: () => void) => (
-    <button type="button" disabled={busy} onClick={onClick} style={{minHeight: 36, padding: '0 12px', borderRadius: 10, border: `1.5px solid ${color}`, background: on ? color : 'white', color: on ? 'white' : color, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>{label}</button>
+    <button type="button" disabled={busy} onClick={onClick} style={{minHeight: 30, padding: '0 10px', borderRadius: 6, fontSize: 13, border: `1.5px solid ${color}`, background: on ? color : 'white', color: on ? 'white' : color, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>{label}</button>
   );
 
   return <>
@@ -139,19 +155,29 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
           <button type="button" disabled={busy} onClick={allPresent} style={btnStyle(t)}>تحديد الكل حاضر</button>
         </div>
         {members.length === 0 ? <p style={{color: '#4a6072'}}>لا يوجد معلمون بعد.</p> :
-          <table style={{...tableStyle, marginTop: 10}}><tbody>{members.map(m => {
+          <div style={{overflowX: 'auto'}}><table style={{width: '100%', borderCollapse: 'collapse', marginTop: 10}}>
+            <thead><tr>{[`اسم ${teacherWord}`, 'التخصص', 'الحضور والانصراف', 'حالة الخطط والسجلات'].map(h => <th key={h} style={{padding: 12, textAlign: 'right', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', color: '#0b2c3d'}}>{h}</th>)}</tr></thead>
+            <tbody>{members.map(m => {
             const absent = !!has(m.user_id, ['absent']), late = has(m.user_id, ['late_start']);
+            const badge = absent ? {cls: BADGE.bad, text: 'غائب'} : late ? {cls: BADGE.warn, text: `تأخر${late.at_time ? ` (${late.at_time})` : ''}`} : {cls: BADGE.ok, text: 'حاضر'};
+            const rec = recorded.has(m.user_id);
+            const td: React.CSSProperties = {padding: 12, textAlign: 'right', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle'};
             return (
               <tr key={m.user_id}>
-                <td style={cellStyle}><b>{m.full_name}</b>{late?.at_time && <small style={{color: '#b26a00'}}> (تأخر {late.at_time})</small>}</td>
-                <td style={{...cellStyle, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'end'}}>
-                  {statusBtn(!absent && !late, '#1f6b45', 'حاضر', () => setStatus(m.user_id, 'present'))}
-                  {statusBtn(absent, '#a12222', 'غائب', () => setStatus(m.user_id, 'absent'))}
-                  {statusBtn(!!late, '#b26a00', 'متأخر', () => setStatus(m.user_id, 'late'))}
+                <td style={td}><b>{m.full_name}</b></td>
+                <td style={td}>{subjects.get(m.user_id) || <small style={{color: '#94a3b8'}}>—</small>}</td>
+                <td style={td}>
+                  <span style={{...badgeBase, ...badge.cls}}>{badge.text}</span>
+                  <div className="no-print" style={{display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6}}>
+                    {statusBtn(!absent && !late, '#166534', 'حاضر', () => setStatus(m.user_id, 'present'))}
+                    {statusBtn(absent, '#a12222', 'غائب', () => setStatus(m.user_id, 'absent'))}
+                    {statusBtn(!!late, '#92400e', 'متأخر', () => setStatus(m.user_id, 'late'))}
+                  </div>
                 </td>
+                <td style={td}><span style={{...badgeBase, ...(rec ? BADGE.ok : BADGE.warn)}}>{rec ? 'مكتملة: رصد الغياب اليوم' : 'لم يرصد الغياب اليوم'}</span></td>
               </tr>
             );
-          })}</tbody></table>}
+          })}</tbody></table></div>}
         <small style={{display: 'block', marginTop: 8, color: '#4a6072'}}>{teacherWord} الغائب يظهر تلقائيًا في «حصص الانتظار» لتوزيع حصصه.</small>
       </section>
       <section style={cardStyle}>

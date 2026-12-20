@@ -40,6 +40,11 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     } catch { setError(MISSING); }
   }, []);
 
+  const loadStudents = useCallback(async () => {
+    const db = supabase();
+    setStudents(await fetchAll<Student>((a, b) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').range(a, b)).catch(() => [] as Student[]));
+  }, []);
+
   useEffect(() => {
     (async () => {
       const db = supabase();
@@ -90,7 +95,7 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
 
     {tab === 'home' && <Home theme={t} students={students} violations={violations} stu={stu} onAdd={() => setTab('add')} onOpen={id => setOpenViolation(id)}/>}
 
-    {tab === 'students' && <Students theme={t} students={students} classes={classes} cls={cls} violations={violations} studentWord={studentWord}
+    {tab === 'students' && <Students theme={t} schoolId={schoolId} onAdded={loadStudents} students={students} classes={classes} cls={cls} violations={violations} studentWord={studentWord}
       onOpen={id => { setOpenStudent(id); setTab('record'); }}/>}
 
     {tab === 'record' && openStudent && (() => {
@@ -163,17 +168,52 @@ function Home({theme: t, students, violations, stu, onAdd, onOpen}: {theme: Them
   </>;
 }
 
-function Students({theme: t, students, classes, cls, violations, studentWord, onOpen}: {theme: Theme; students: Student[]; classes: Cls[]; cls: Map<string, Cls>; violations: Violation[]; studentWord: string; onOpen: (id: string) => void}) {
+function Students({theme: t, schoolId, onAdded, students, classes, cls, violations, studentWord, onOpen}: {theme: Theme; schoolId: string; onAdded: () => Promise<void>; students: Student[]; classes: Cls[]; cls: Map<string, Cls>; violations: Violation[]; studentWord: string; onOpen: (id: string) => void}) {
   const [q, setQ] = useState('');
   const [classId, setClassId] = useState('');
   const count = useMemo(() => { const m = new Map<string, number>(); violations.forEach(v => m.set(v.student_id, (m.get(v.student_id) ?? 0) + 1)); return m; }, [violations]);
   const rows = students.filter(s => (!classId || s.class_id === classId) && (!q.trim() || s.full_name.includes(q.trim())));
+  const [adding, setAdding] = useState(false);
+  const [nName, setNName] = useState('');
+  const [nClass, setNClass] = useState('');
+  const [nPhone, setNPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  async function add() {
+    if (!nName.trim() || !nClass) return;
+    setBusy(true); setMsg('');
+    const db = supabase();
+    const {data, error} = await db.from('students').insert({school_id: schoolId, class_id: nClass, full_name: nName.trim()}).select('id').single();
+    if (error || !data) { setBusy(false); setMsg(error?.code === '23505' ? 'هذا الاسم موجود في الفصل نفسه.' : 'تعذر حفظ الطالب.'); return; }
+    if (nPhone.trim()) await db.rpc('set_guardian_phone', {p_student_id: data.id, p_phone: nPhone.trim()});
+    await onAdded();
+    setBusy(false); setNName(''); setNPhone(''); setMsg(`أُضيف ${studentWord}، ويظهر الآن عند المعلمين.`);
+  }
   return (
     <section style={cardStyle}>
       <div style={{display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center'}}>
-        <div><h2 style={{margin: 0, fontSize: 20}}>الطلاب</h2><small style={{color: '#4a6072'}}>بيانات الطلاب وأولياء الأمور من «الفصول والطلاب»</small></div>
-        <Link href="/classes" style={{...btnStyle(t), display: 'inline-flex', alignItems: 'center', textDecoration: 'none'}}>+ إضافة طلاب من الفصول</Link>
+        <div><h2 style={{margin: 0, fontSize: 20}}>الطلاب</h2><small style={{color: '#4a6072'}}>بيانات الطلاب وأولياء الأمور</small></div>
+        <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+          <Link href="/classes" style={{...btnStyle(t), display: 'inline-flex', alignItems: 'center', textDecoration: 'none'}}>لصق قائمة أسماء لفصل</Link>
+          <button type="button" onClick={() => setAdding(a => !a)} style={btnStyle(t, true)}>+ إضافة طالب</button>
+        </div>
       </div>
+      {adding && (
+        <div style={{background: '#f4f7f6', borderRadius: 12, padding: 12, marginTop: 12, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end'}}>
+          <label>اسم {studentWord}<br/><input value={nName} onChange={e => setNName(e.target.value)} style={{...inputStyle, minWidth: 220}}/></label>
+          <label>الفصل<br/>
+            <select value={nClass} onChange={e => setNClass(e.target.value)} style={inputStyle}>
+              <option value="">اختر الفصل</option>
+              {classes.map(c => <option key={c.id} value={c.id}>{c.name}{c.stage ? ` — ${c.stage}` : ''}</option>)}
+            </select>
+          </label>
+          <label>جوال ولي الأمر<br/><input inputMode="tel" placeholder="05xxxxxxxx" value={nPhone} onChange={e => setNPhone(e.target.value)} style={{...inputStyle, width: 140, direction: 'ltr'}}/></label>
+          <button type="button" disabled={busy || !nName.trim() || !nClass} onClick={add} style={btnStyle(t, true)}>{busy ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+          <button type="button" onClick={() => setAdding(false)} style={btnStyle(t)}>إلغاء</button>
+          {classes.length === 0 && <small style={{color: '#a12222', width: '100%'}}>أضف الفصول أولًا من «الفصول والطلاب».</small>}
+        </div>
+      )}
+      {msg && <p role="status" style={{color: '#1d6f6b', fontWeight: 700}}>{msg}</p>}
       <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0'}}>
         <input placeholder={`بحث باسم ${studentWord}`} value={q} onChange={e => setQ(e.target.value)} style={inputStyle}/>
         <select value={classId} onChange={e => setClassId(e.target.value)} style={inputStyle}>

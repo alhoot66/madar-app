@@ -115,15 +115,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
   ];
 
   return (
-    <div className="dash" style={{display: 'flex', minHeight: '100vh', background: D.bg, color: '#1e293b', fontFamily: "'Segoe UI', Tahoma, sans-serif"}}>
-      <style>{`@media (max-width: 760px) { .dash { flex-direction: column; } .dash > aside { width: auto !important; } }`}</style>
-      <aside style={{width: 250, flex: 'none', background: D.side, color: 'white', padding: 20, display: 'flex', flexDirection: 'column', boxSizing: 'border-box'}}>
-        <h2 style={{fontSize: 20, margin: '0 0 30px', textAlign: 'center', color: '#38bdf8'}}>نظام مدار</h2>
-        {nav.map(n => <SideLink key={n.href} href={n.href} label={n.label} active={!!n.active}/>)}
-        <button type="button" onClick={signOut} style={{marginTop: 'auto', background: '#be123c', color: 'white', border: 0, padding: '12px 15px', borderRadius: 8, fontFamily: 'inherit', fontSize: 15, cursor: 'pointer'}}>تسجيل الخروج</button>
-        {APP_VERSION && <small style={{textAlign: 'center', opacity: .6, marginTop: 10}}>الإصدار {APP_VERSION}</small>}
-      </aside>
-
+    <div>
       <main style={{flex: 1, padding: 25, minWidth: 0}}>
         <header style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: 'white', padding: '12px 22px', borderRadius: 12, marginBottom: 18, boxShadow: D.shadow}}>
           <div style={logoBox}><Logo src="/brand/moe.png" alt="شعار الوزارة"/></div>

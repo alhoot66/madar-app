@@ -4,6 +4,7 @@ import {principalTheme, teacherTheme} from '../lib/theme';
 import {IS_PRINCIPAL_APP, IS_ROLE_APP} from '../lib/variant';
 import {Splash} from './_components/Splash';
 import {AdminFrame} from './_components/AdminFrame';
+import {DESIGN_BOOT, DESIGN_CSS} from '../lib/designTheme';
 
 export const metadata: Metadata = {
   title: 'مَدَار | الإدارة والمتابعة المدرسية',
@@ -26,7 +27,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        <style dangerouslySetInnerHTML={{__html: DESIGN_CSS}}/>
+        <script dangerouslySetInnerHTML={{__html: DESIGN_BOOT}}/>
+      </head>
       <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : teacherTheme.soft, fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary}}>
         <PwaRegister />
         {IS_ROLE_APP && <Splash />}

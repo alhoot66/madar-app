@@ -5,10 +5,11 @@ import {usePathname, useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {isManager} from '../../lib/roles';
 import {APP_VERSION, IS_TEACHER_APP} from '../../lib/variant';
+import {applySchoolType} from '../../lib/designTheme';
 
 // «صفحة واحدة» (قرار المستخدم 2026-12-20): القائمة الجانبية ثابتة دائمًا للمدير والوكيل،
 // والضغط عليها يغيّر المحتوى في مكانه بدل الانتقال إلى صفحة منفصلة.
-const D = {side: '#0b2c3d', main: '#0e7490', bg: '#f1f5f9'};
+const D = {side: 'var(--d-side)', main: 'var(--d-main)', bg: 'var(--d-bg)'};
 const AREAS = ['/principal', '/admin', '/classes'];
 
 type Item = {href: string; label: string; match?: string[]; adminOnly?: boolean};
@@ -27,6 +28,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
       if (!session) return;
       const {data} = await db.from('profiles').select('role,schools(school_type)').eq('user_id', session.user.id).maybeSingle();
       const r = (data as {role?: string; schools?: {school_type?: string | null} | null} | null);
+      applySchoolType(r?.schools?.school_type);
       setRole({manager: isManager(r?.role), admin: r?.role === 'admin', girls: r?.schools?.school_type === 'girls'});
     })();
   }, [inArea, role]);
@@ -39,7 +41,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
     {href: '/principal/followup', label: 'السلوك والمواظبة'},
     {href: '/principal/approvals', label: 'الاعتماد الإلكتروني'},
     {href: '/classes', label: g ? 'الفصول والطالبات' : 'الفصول والطلاب', match: ['/classes', '/principal/import-students']},
-    {href: role.admin ? '/admin/timetable' : '/principal/cover', label: g ? 'جدول المعلمات والانتظار' : 'جدول المعلمين والانتظار', match: ['/admin/timetable', '/principal/cover', '/admin/assignments', '/admin/teachers']},
+    {href: role.admin ? '/admin/timetable' : '/principal/cover', label: g ? 'جدول المعلمات والانتظار' : 'جدول المعلمين والانتظار', match: ['/admin/timetable', '/principal/cover', '/admin/assignments', '/admin/teachers', '/principal/import-teachers']},
     {href: '/principal/reports', label: 'التقارير'},
     {href: '/principal/bell', label: 'الجرس المدرسي'},
     {href: '/admin', label: 'بيانات المدرسة', match: ['/admin/school', '/admin/backup'], adminOnly: true},

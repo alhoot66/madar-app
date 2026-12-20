@@ -109,6 +109,7 @@ export default function Teachers() {
         <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
         <button type="button" onClick={copyAccount} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
       </div>}
+      <Link href="/principal/import-teachers" style={{display: 'block', marginTop: 14, padding: 14, textAlign: 'center', borderRadius: 14, background: t.primary, color: 'white', textDecoration: 'none', fontWeight: 700}}>📥 استيراد {girls ? 'المعلمات' : 'المعلمين'} وإسناداتهم من Excel</Link>
       <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 

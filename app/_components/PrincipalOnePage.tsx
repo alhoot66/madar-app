@@ -105,7 +105,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
     {href: '/principal/admin-followup', label: g ? 'المتابعة الإدارية للمعلمات' : 'المتابعة الإدارية للمعلمين'},
     {href: '/principal/followup', label: 'السلوك والمواظبة'},
     {href: '/principal/approvals', label: 'الاعتماد الإلكتروني'},
-    ...(deputy ? [] : [{href: '/admin/teachers', label: 'مشاركة النظام'}]),
+    ...(deputy ? [] : [{href: '/principal/share', label: 'مشاركة النظام'}]),
   ];
   const cards = [
     {label: g ? 'المعلمات المباشرات اليوم' : 'المعلمون المباشرون اليوم', value: stats.teachers, href: '/principal/admin-followup'},

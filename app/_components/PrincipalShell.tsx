@@ -35,9 +35,9 @@ export function PrincipalShell({title, children}: {title: string; children: (ctx
   return (
     <main style={{maxWidth: 1100, margin: 'auto', padding: 20}}>
       <style>{PRINT_CSS}</style>
-      <div className="no-print" style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap'}}>
-        <div><h1 style={{margin: 0, fontSize: 24}}>{title}</h1><p style={{margin: '6px 0 0'}}>{profile.schools?.name}</p></div>
-        <Link href="/principal" style={{color: t.primaryDark, background: t.accent, padding: '8px 14px', borderRadius: 999, textDecoration: 'none', fontWeight: 700}}>اللوحة الرئيسية</Link>
+      <div className="no-print" style={{background: 'white', color: '#0b2c3d', borderRadius: 12, padding: '15px 22px', borderBottom: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap'}}>
+        <div><h1 style={{margin: 0, fontSize: 22}}>{title}</h1><p style={{margin: '4px 0 0', color: '#64748b'}}>{profile.schools?.name}</p></div>
+        <Link href="/principal" style={{color: 'white', background: '#0e7490', padding: '8px 16px', borderRadius: 6, textDecoration: 'none', fontSize: 14, fontWeight: 700}}>العودة للرئيسية</Link>
       </div>
       {children({profile, theme: t, girls})}
     </main>

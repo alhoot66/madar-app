@@ -8,6 +8,7 @@ import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
 import {Behavior, type BehaviorTab} from '../../_components/Behavior';
+import {QuickRecord} from '../../_components/QuickRecord';
 
 type Klass = {id: string; name: string; stage: string | null};
 type Student = {id: string; full_name: string; class_id: string};
@@ -28,6 +29,7 @@ function Sections({theme: t, schoolId, school, girls, isAdmin}: {theme: Theme; s
     <button type="button" onClick={() => setView(k)} style={{flex: 1, minHeight: 48, borderRadius: 14, border: `1.5px solid ${t.primary}`, background: view === k ? t.primary : 'white', color: view === k ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: 'pointer'}}>{label}</button>
   );
   return <>
+    <div className="no-print"><QuickRecord schoolId={schoolId} girls={girls}/></div>
     <div className="no-print" style={{display: 'flex', gap: 10, marginTop: 16}}>
       {big('behavior', 'السلوك والمخالفات')}
       {big('attendance', 'الغياب والمواظبة')}

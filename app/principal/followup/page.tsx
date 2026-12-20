@@ -22,6 +22,8 @@ export default function FollowupPage() {
 function Sections({theme: t, schoolId, school, girls, isAdmin}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean}) {
   const [view, setView] = useState<'behavior' | 'attendance'>('behavior');
   const [tab, setTab] = useState<BehaviorTab>('home');
+  // من الرئيسية: «الغياب» يفتح ?view=attendance مباشرة.
+  useEffect(() => { try { if (new URLSearchParams(window.location.search).get('view') === 'attendance') setView('attendance'); } catch {} }, []);
   const big = (k: typeof view, label: string) => (
     <button type="button" onClick={() => setView(k)} style={{flex: 1, minHeight: 48, borderRadius: 14, border: `1.5px solid ${t.primary}`, background: view === k ? t.primary : 'white', color: view === k ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: 'pointer'}}>{label}</button>
   );

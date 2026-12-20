@@ -24,13 +24,15 @@ const TABLES: {name: string; label: string}[] = [
   {name: 'teacher_absences', label: 'غياب المعلمين'},
   {name: 'cover_lessons', label: 'حصص الانتظار'},
   {name: 'teacher_notes', label: 'المتابعة الإدارية للمعلمين'},
+  {name: 'period_attendance', label: 'الغياب بالحصة'},
   {name: 'school_bell', label: 'أوقات الجرس'},
   {name: 'approval_requests', label: 'طلبات الاعتماد'},
   {name: 'approvals', label: 'الاعتمادات'},
   {name: 'teacher_invites', label: 'دعوات المعلمين'},
 ];
 
-type Result = {label: string; count?: number; error?: string};
+type Result = {label: string; count?: number; error?: string; missing?: boolean};
+const isMissing = (m: string) => /does not exist|schema cache|Could not find the table|relation .* does not exist|PGRST205|42P01/i.test(m);
 
 /** «النسخة الاحتياطية»: يحمّل كل بيانات المدرسة في ملف واحد على الجهاز. */
 export default function Backup() {
@@ -57,7 +59,9 @@ export default function Backup() {
         out.push({label: tb.label, count: rows.length});
       } catch (e) {
         // جدول لم يُنشأ بعد (ملف SQL لم يُنفَّذ) أو لا صلاحية عليه: نكمل البقية.
-        out.push({label: tb.label, error: e instanceof Error ? e.message : 'تعذر النسخ'});
+        const m = (e as {message?: string; code?: string})?.message ?? '';
+        const code = (e as {code?: string})?.code ?? '';
+        out.push({label: tb.label, error: m || 'تعذر النسخ', missing: isMissing(`${m} ${code}`)});
       }
     }
     const file = {
@@ -90,8 +94,15 @@ export default function Backup() {
           <>
             <p style={{fontWeight: 700, marginBottom: 6}}>تم التحميل إلى مجلد التنزيلات:</p>
             <ul style={{margin: 0, paddingInlineStart: 20}}>
-              {results.map(r => <li key={r.label}>{r.label}: {r.error ? <span style={{color: '#a12222'}}>لم يُنسخ</span> : `${r.count} سجل`}</li>)}
+              {results.map(r => <li key={r.label}>{r.label}: {r.error
+                ? <span style={{color: r.missing ? '#92400e' : '#a12222'}}>{r.missing ? 'القسم غير مفعّل بعد في قاعدة البيانات' : `لم يُنسخ (${r.error})`}</span>
+                : `${r.count} سجل`}</li>)}
             </ul>
+            {results.some(r => r.missing) && (
+              <p style={{margin: '12px 0 0', padding: '10px 12px', borderRadius: 10, background: '#fef3c7', color: '#92400e'}}>
+                الأقسام المعلَّمة بالبرتقالي جداولها غير موجودة بعد، فلا يوجد ما يُنسخ منها. شغّل ملف madar-principal-all.sql في Supabase مرة واحدة، ثم خذ نسخة جديدة.
+              </p>
+            )}
           </>
         )}
       </div>

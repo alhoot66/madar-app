@@ -45,7 +45,12 @@ export default function Admin() {
     const next = pin + d;
     setPin(next); setError('');
     if (next.length === 4) {
-      if (await checkPin(next)) { markUnlocked(); setUnlocked(true); }
+      if (await checkPin(next)) {
+        markUnlocked(); setUnlocked(true);
+        // إذا جاء من مربع في الرئيسية (مثل جدول المعلمين) نرجعه للصفحة المطلوبة بعد الرقم السري.
+        const target = new URLSearchParams(window.location.search).get('next');
+        if (target && target.startsWith('/admin/')) router.replace(target);
+      }
       else { setError('الرقم السري غير صحيح'); setPin(''); }
     }
   }

@@ -33,14 +33,22 @@ export default function PrincipalHome() {
       roleLabel={roleLabel}
       schoolName={profile?.schools?.name}
       theme={theme}
+      groups={deputy ? [] : [{
+        title: girls ? 'جدول المعلمات' : 'جدول المعلمين',
+        icon: '🗓️',
+        items: [
+          {href: '/admin/teachers', label: girls ? 'إضافة المعلمات' : 'إضافة المعلمين'},
+          {href: '/admin/assignments', label: 'توزيع الفصول والمواد'},
+          {href: '/admin/timetable', label: 'الجدول'},
+          {href: '/admin/timetable?tab=cover', label: 'الانتظار'},
+        ],
+      }]}
       links={[
-        {href: '/admin', label: 'قسم الإدارة: المدرسة والمعلمون وتوزيع الفصول', primary: true},
-        {href: '/classes', label: 'الفصول والطلاب'},
-        // المدير: الجدول وحصص الانتظار في صفحة واحدة. الوكيل: حصص الانتظار فقط (الجدول للمدير).
-        deputy
-          ? {href: '/principal/cover', label: 'حصص الانتظار: غياب المعلمين وتوزيع حصصهم'}
-          : {href: '/admin/timetable', label: girls ? 'جدول المعلمات وحصص الانتظار' : 'جدول المعلمين وحصص الانتظار'},
+        {href: '/classes', label: girls ? 'الطالبات: الفصول وأسماء الطالبات' : 'الطلاب: الفصول وأسماء الطلاب'},
+        // الوكيل: حصص الانتظار فقط (الجدول للمدير).
+        ...(deputy ? [{href: '/principal/cover', label: 'حصص الانتظار: غياب المعلمين وتوزيع حصصهم'}] : []),
         {href: '/principal/bell', label: 'الجرس المدرسي: ضبط أوقات الحصص والفسح، ورنين الجرس'},
+        {href: '/admin', label: 'قسم الإدارة: بيانات المدرسة والنسخة الاحتياطية', primary: true},
       ]}
       modules={modules}
     >

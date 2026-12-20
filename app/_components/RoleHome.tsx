@@ -12,6 +12,8 @@ type Props = {
   theme: Theme;
   links: {href: string; label: string; primary?: boolean}[];
   modules: {label: string; href?: string}[];
+  /** مربع كبير يجمع عدة صفحات مرتبة (مثل «جدول المعلمين»). */
+  groups?: {title: string; icon: string; items: {href: string; label: string}[]}[];
   children?: React.ReactNode;
 };
 
@@ -23,7 +25,7 @@ const ICONS: Record<string, string> = {
 };
 
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */
-export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, children}: Props) {
+export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, groups = [], children}: Props) {
   const router = useRouter();
   return (
     <main style={{maxWidth: 950, margin: 'auto', padding: 30}}>
@@ -36,6 +38,21 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
       </div>
       {children}
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 14, marginTop: 20}}>
+        {groups.map(g => (
+          <section key={g.title} style={{gridColumn: '1 / -1', background: 'white', borderRadius: 18, border: `1.5px solid ${t.accent}`, boxShadow: '0 4px 14px rgba(12,36,33,0.06)', padding: 18}}>
+            <h2 style={{margin: '0 0 14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: t.primary, fontSize: 21}}>
+              <span aria-hidden="true" style={{fontSize: 30}}>{g.icon}</span>{g.title}
+            </h2>
+            <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10}}>
+              {g.items.map((it, i) => (
+                <Link key={it.href} href={it.href} style={{display: 'flex', alignItems: 'center', gap: 10, minHeight: 64, padding: '12px 14px', borderRadius: 14, background: t.soft, color: t.primary, textDecoration: 'none', fontWeight: 700}}>
+                  <span style={{flex: 'none', width: 28, height: 28, borderRadius: 999, background: t.primary, color: 'white', display: 'grid', placeItems: 'center', fontSize: 14}}>{i + 1}</span>
+                  {it.label}
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
         {[...links.map(l => ({href: l.href, label: l.label})), ...modules].map(m => {
           const [head, ...rest] = m.label.split(':');
           const sub = rest.join(':').trim();

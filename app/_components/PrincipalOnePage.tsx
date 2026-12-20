@@ -63,7 +63,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
   ];
 
   const line: React.CSSProperties = {border: 0, borderTop: `2px solid ${t.accent}`, margin: '14px 0'};
-  const logoBox: React.CSSProperties = {width: 110, minHeight: 70, display: 'grid', placeItems: 'center', textAlign: 'center', color: t.primary, fontWeight: 700, fontSize: 14};
+  const logoBox: React.CSSProperties = {width: 160, minHeight: 80, display: 'grid', placeItems: 'center', textAlign: 'center', color: t.primary, fontWeight: 700, fontSize: 14};
   const typeBtn = (v: 'boys' | 'girls', label: string) => (
     <button type="button" onClick={() => pickType(v)} disabled={deputy}
       style={{minWidth: 84, minHeight: 44, borderRadius: 12, border: `1.5px solid ${t.primary}`, background: type === v ? t.primary : 'white', color: type === v ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: deputy ? 'default' : 'pointer'}}>{label}</button>
@@ -130,5 +130,5 @@ function Logo({src, alt}: {src: string; alt: string}) {
   const [ok, setOk] = useState(false);
   useEffect(() => { const i = new Image(); i.onload = () => setOk(true); i.src = src; }, [src]);
   // eslint-disable-next-line @next/next/no-img-element
-  return ok ? <img src={src} alt={alt} style={{maxWidth: 110, maxHeight: 80}}/> : <span>{alt}</span>;
+  return ok ? <img src={src} alt={alt} style={{maxWidth: 160, maxHeight: 90}}/> : <span>{alt}</span>;
 }

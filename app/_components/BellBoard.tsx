@@ -4,6 +4,7 @@ import {schoolWeekday} from '../../lib/schedule';
 import type {Theme} from '../../lib/theme';
 import {SEASON_LABEL, activeStages, eventAt, fromMin, stageEvents, toMin, type BellSettings} from '../../lib/bell';
 import {ringBell, unlockBellAudio} from '../../lib/bell-sound';
+import {keepScreenOn} from '../../lib/android';
 import {cardStyle, cellStyle, tableStyle, btnStyle} from './PrincipalShell';
 
 // شاشة الجرس: الساعة والحصة الجارية لكل مرحلة، ورنين جرس كهربائي قوي عند بداية ونهاية كل حصة وفسحة.
@@ -59,7 +60,8 @@ export function BellBoard({theme: t, settings, stageFilter}: {theme: Theme; sett
     let lock: {release: () => Promise<void>} | null = null;
     const nav = navigator as Navigator & {wakeLock?: {request: (k: 'screen') => Promise<{release: () => Promise<void>}>}};
     nav.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {});
-    return () => { lock?.release().catch(() => {}); };
+    keepScreenOn(true); // تطبيق الجوال (أندرويد)
+    return () => { lock?.release().catch(() => {}); keepScreenOn(false); };
   }, [on]);
 
   function start() {

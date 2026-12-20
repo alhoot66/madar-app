@@ -1,0 +1,106 @@
+# يبني تطبيق الجوال «مدار للمعلمين» لأندرويد (ملف APK يُثبَّت مباشرة على الجوال).
+# هو نفس برنامج المعلمين في سطح المكتب (نفس الصفحات والبيانات)، مغلّفًا بـ Tauri لأندرويد.
+# مشروع أندرويد في src-tauri/gen/android (فيه MainActivity.kt: الشاشة المضاءة للجرس وفتح واتساب).
+# التشغيل: من تبويب Actions اختر «تطبيق الجوال (أندرويد)» ثم Run workflow، أو تلقائيًا مع وسم v*،
+# أو عند تعديل ملفات تطبيق أندرويد في طلب دمج. الملف الناتج في Artifacts باسم madar-teachers-android.
+#
+# التوقيع: حتى يُحدَّث التطبيق فوق النسخة السابقة دون حذفها يجب أن يوقَّع كل إصدار بالمفتاح نفسه.
+# أضف في Settings > Secrets and variables > Actions:
+#   ANDROID_KEYSTORE_BASE64 (ملف keystore بترميز base64) و ANDROID_KEYSTORE_PASSWORD
+# بدونهما يوقَّع كل بناء بمفتاح مؤقت جديد (يعمل للتجربة، لكن التحديث يحتاج حذف النسخة القديمة أولًا).
+name: تطبيق الجوال (أندرويد)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/android.yml'
+      - 'src-tauri/**'
+      - 'lib/android.ts'
+      - 'app/_components/AndroidLinks.tsx'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_APP_VARIANT: teacher
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: التحقق من إعدادات Supabase
+        shell: bash
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::warning::أضف NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY في Settings > Secrets and variables > Actions"
+            echo "NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder-anon-key" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: تجهيز Android NDK
+        shell: bash
+        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: مفتاح التوقيع
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          ks="$RUNNER_TEMP/madar.jks"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$ks"
+            pass="$KEYSTORE_PASSWORD"
+            alias=$(keytool -list -keystore "$ks" -storepass "$pass" | awk -F, '/PrivateKeyEntry/{print $1; exit}')
+          else
+            echo "::warning::لا يوجد مفتاح توقيع ثابت؛ وُقّع هذا البناء بمفتاح مؤقت (لتحديث التطبيق احذف النسخة القديمة أولًا)."
+            pass=$(openssl rand -hex 16)
+            alias=madar
+            keytool -genkeypair -keystore "$ks" -storepass "$pass" -keypass "$pass" -alias "$alias" \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Madar, O=Madar, C=SA" >/dev/null
+          fi
+          echo "::add-mask::$pass"
+          printf 'storeFile=%s\npassword=%s\nkeyAlias=%s\n' "$ks" "$pass" "$alias" > src-tauri/gen/android/keystore.properties
+
+      - name: بناء APK
+        run: npx tauri android build --ci --apk --target aarch64 armv7 x86_64 --config src-tauri/tauri.teacher.conf.json
+
+      - name: تسمية الملف
+        shell: bash
+        run: |
+          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk | head -1)
+          ver=$(node -p "require('./package.json').version")
+          mkdir -p dist && cp "$apk" "dist/madar-teachers-$ver.apk"
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madar-teachers-android
+          path: dist/*.apk
+          if-no-files-found: error

@@ -130,5 +130,5 @@ function Logo({src, alt}: {src: string; alt: string}) {
   const [ok, setOk] = useState(false);
   useEffect(() => { const i = new Image(); i.onload = () => setOk(true); i.src = src; }, [src]);
   // eslint-disable-next-line @next/next/no-img-element
-  return ok ? <img src={src} alt={alt} style={{maxWidth: 160, maxHeight: 90}}/> : <span>{alt}</span>;
+  return ok ? <img src={src} alt={alt} style={{maxWidth: 160, maxHeight: 100, borderRadius: 12}}/> : <span>{alt}</span>;
 }

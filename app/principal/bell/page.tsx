@@ -1,12 +1,12 @@
 'use client';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useState} from 'react';
 import {supabase} from '../../../lib/supabase';
-import {schoolWeekday} from '../../../lib/schedule';
 import type {Theme} from '../../../lib/theme';
 import {
-  SEASON_LABEL, STAGE_PRESETS, activeStages, eventAt, fromMin, generateRows, shiftRows, stageEvents, stageTemplate, toMin, useBell,
+  SEASON_LABEL, STAGE_PRESETS, fromMin, generateRows, shiftRows, stageEvents, stageTemplate, toMin, useBell,
   type BellRow, type BellSettings, type BellStage, type Season,
 } from '../../../lib/bell';
+import {BellBoard} from '../../_components/BellBoard';
 import {PrincipalShell, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 
 // «الجرس المدرسي»: شاشة تعرض الحصة الجارية لكل مرحلة، وترنّ عند بداية ونهاية كل حصة وفسحة،
@@ -15,148 +15,17 @@ export default function Page() {
   return <PrincipalShell title="الجرس المدرسي">{({profile, theme}) => <Bell theme={theme} schoolId={profile.school_id}/>}</PrincipalShell>;
 }
 
-// صوت الجرس: ثلاث نغمات متتالية، بلا ملفات صوتية.
-function ring(ctx: AudioContext) {
-  const now = ctx.currentTime;
-  [0, 0.45, 0.9].forEach((dt, i) => {
-    for (const [f, g] of [[880 - i * 110, 0.35], [1760 - i * 220, 0.12]] as const) {
-      const o = ctx.createOscillator(), gain = ctx.createGain();
-      o.type = 'sine'; o.frequency.value = f;
-      gain.gain.setValueAtTime(0.0001, now + dt);
-      gain.gain.exponentialRampToValueAtTime(g, now + dt + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + dt + 1.2);
-      o.connect(gain).connect(ctx.destination);
-      o.start(now + dt); o.stop(now + dt + 1.25);
-    }
-  });
-}
-
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-
 function Bell({theme: t, schoolId}: {theme: Theme; schoolId: string}) {
   const {settings, setSettings, loaded} = useBell();
-  const [now, setNow] = useState(() => new Date());
-  const [on, setOn] = useState(false);
-  const [alert, setAlert] = useState<{time: string; lines: string[]} | null>(null);
   const [tab, setTab] = useState<'board' | 'settings'>('board');
-  const ctxRef = useRef<AudioContext | null>(null);
-  const fired = useRef<Set<string>>(new Set());
-
-  const stages = activeStages(settings);
-  const events = useMemo(() => stages.map(st => stageEvents(st)), [stages]);
-
-  // ما يحدث عند كل دقيقة: «بدأت/انتهت» لكل مرحلة، مجمّعة حسب الوقت.
-  const boundaries = useMemo(() => {
-    const m = new Map<string, string[]>();
-    const add = (time: string, line: string) => m.set(time, [...(m.get(time) ?? []), line]);
-    stages.forEach((st, i) => {
-      const prefix = stages.length > 1 ? `${st.name}: ` : '';
-      for (const e of events[i]) {
-        add(e.start, `${prefix}بدأت ${e.label}`);
-        add(e.end, `${prefix}انتهت ${e.label}`);
-      }
-    });
-    return m;
-  }, [stages, events]);
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  // يرنّ مرة واحدة عند كل حد، في أيام الدراسة فقط، وما دام الجرس مشغّلًا.
-  useEffect(() => {
-    if (!on || schoolWeekday(now) === null) return;
-    const hhmm = fromMin(now.getHours() * 60 + now.getMinutes());
-    const lines = boundaries.get(hhmm);
-    const k = `${now.toDateString()}|${hhmm}`;
-    if (!lines || fired.current.has(k) || now.getSeconds() > 30) return;
-    fired.current.add(k);
-    if (ctxRef.current) ring(ctxRef.current);
-    setAlert({time: hhmm, lines});
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('الجرس المدرسي', {body: lines.join('\n')});
-  }, [now, on, boundaries]);
-
-  // يبقي الشاشة مضاءة ما دام الجرس مشغّلًا (إن دعمه المتصفح).
-  useEffect(() => {
-    if (!on) return;
-    let lock: {release: () => Promise<void>} | null = null;
-    const nav = navigator as Navigator & {wakeLock?: {request: (k: 'screen') => Promise<{release: () => Promise<void>}>}};
-    nav.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {});
-    return () => { lock?.release().catch(() => {}); };
-  }, [on]);
-
-  function start() {
-    const AC = window.AudioContext ?? (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
-    if (!ctxRef.current) ctxRef.current = new AC();
-    ctxRef.current.resume();
-    ring(ctxRef.current);
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
-    setOn(true);
-  }
-
   if (!loaded) return <p>جارٍ التحميل...</p>;
-  const secOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  const schoolDay = schoolWeekday(now) !== null;
-
   return (
     <>
       <div className="no-print" style={{display: 'flex', gap: 8, marginTop: 16}}>
         <button type="button" onClick={() => setTab('board')} style={btnStyle(t, tab === 'board')}>شاشة الجرس</button>
         <button type="button" onClick={() => setTab('settings')} style={btnStyle(t, tab === 'settings')}>ضبط الأوقات</button>
       </div>
-
-      {tab === 'board' && (
-        <>
-          <section style={{...cardStyle, textAlign: 'center'}}>
-            <div style={{fontSize: 56, fontWeight: 800, letterSpacing: 2, color: t.primary, direction: 'ltr'}}>{now.toLocaleTimeString('en-GB')}</div>
-            <div style={{color: '#4a6072'}}>{SEASON_LABEL[settings.active]}{schoolDay ? '' : ' — اليوم ليس يوم دراسة، فلا يرنّ الجرس'}</div>
-            <div style={{marginTop: 12, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap'}}>
-              {on
-                ? <button type="button" onClick={() => setOn(false)} style={{...btnStyle(t), borderColor: '#a12222', color: '#a12222'}}>إيقاف الجرس</button>
-                : <button type="button" onClick={start} style={{...btnStyle(t, true), minHeight: 52, fontSize: 18}}>تشغيل الجرس</button>}
-              {on && <button type="button" onClick={() => ctxRef.current && ring(ctxRef.current)} style={btnStyle(t)}>تجربة الصوت</button>}
-            </div>
-            <small style={{display: 'block', marginTop: 8, color: '#4a6072'}}>
-              {on ? 'الجرس يعمل. أبقِ هذه الصفحة مفتوحة والصوت مرتفعًا.' : 'اضغط «تشغيل الجرس» مرة واحدة، فالمتصفح لا يسمح بالصوت قبل ضغطة.'}
-            </small>
-          </section>
-
-          {alert && (
-            <section role="alert" style={{...cardStyle, background: '#fff6e0', border: '2px solid #c98a1b', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'start'}}>
-              <div><b style={{fontSize: 20}}>🔔 {alert.time}</b>{alert.lines.map(l => <div key={l} style={{fontSize: 18}}>{l}</div>)}</div>
-              <button type="button" onClick={() => setAlert(null)} style={btnStyle(t)}>تم</button>
-            </section>
-          )}
-
-          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12}}>
-            {stages.map((st, i) => {
-              const cur = eventAt(events[i], Math.floor(secOfDay / 60));
-              const next = events[i].find(e => toMin(e.start) * 60 > secOfDay);
-              return (
-                <section key={st.name + i} style={cardStyle}>
-                  <b style={{fontSize: 18}}>{st.name}</b>
-                  <div style={{fontSize: 26, fontWeight: 800, margin: '8px 0', color: cur?.kind === 'break' ? '#c98a1b' : t.primary}}>
-                    {cur ? cur.label : next ? 'خارج الحصص' : 'انتهى الدوام'}
-                  </div>
-                  {cur && <div>باقي <b style={{direction: 'ltr', display: 'inline-block'}}>{mmss(toMin(cur.end) * 60 - secOfDay)}</b> (حتى {cur.end})</div>}
-                  {next && <div style={{color: '#4a6072'}}>التالي: {next.label} الساعة {next.start}</div>}
-                  <table style={{...tableStyle, marginTop: 10}}>
-                    <tbody>
-                      {events[i].map(e => (
-                        <tr key={e.label} style={{background: cur?.label === e.label ? t.soft : undefined, color: e.kind === 'break' ? '#8a5a00' : undefined}}>
-                          <td style={cellStyle}>{e.label}</td><td style={{...cellStyle, direction: 'ltr', textAlign: 'end'}}>{e.start} – {e.end}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
-              );
-            })}
-          </div>
-        </>
-      )}
-
+      {tab === 'board' && <BellBoard theme={t} settings={settings}/>}
       {tab === 'settings' && <BellSettingsEditor theme={t} schoolId={schoolId} settings={settings} onSaved={setSettings}/>}
     </>
   );

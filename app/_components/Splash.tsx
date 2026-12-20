@@ -9,7 +9,7 @@ const FADE_MS = 500;
 const SEEN_KEY = 'madar_splash_seen';
 // النص كما اختاره صاحب البرنامج للشاشة الافتتاحية (الصورتان المرجعيتان).
 const SPLASH_TITLE = IS_PRINCIPAL_APP ? 'مدار الإدارة المدرسية' : 'مدار المعلمين';
-const SPLASH_CREDIT = ['برمجة وتطوير سعيد سعدي القرني', 'بإشراف محمد آل قريزيح'] as const;
+const SPLASH_CREDIT = ['برمجة وتطوير سعيد سعدي القرني', 'بإشراف محمد ال قريزيح'] as const;
 const VIDEO = IS_PRINCIPAL_APP ? '/splash/principal' : '/splash/teacher';
 // لون خلفية الشاشة مطابق لحواف المقطع حتى يذوب فيها.
 const BG = IS_PRINCIPAL_APP

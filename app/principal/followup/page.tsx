@@ -7,6 +7,7 @@ import {todayLocal, daysAgo, weekStart, monthStart, formatDay, STATUS_LABEL, day
 import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
+import {Behavior, type BehaviorTab} from '../../_components/Behavior';
 
 type Klass = {id: string; name: string; stage: string | null};
 type Student = {id: string; full_name: string; class_id: string};
@@ -14,7 +15,23 @@ type Att = {student_id: string; day: string; status: string; reason?: string | n
 type Beh = {id: string; student_id: string; category: string; points: number; notes: string | null; recorded_by: string; created_at: string};
 
 export default function FollowupPage() {
-  return <PrincipalShell title="متابعة الطلاب والسلوك والمواظبة">{({profile, theme}) => <Followup theme={theme} school={profile.schools?.name}/>}</PrincipalShell>;
+  return <PrincipalShell title="السلوك والمواظبة">{({profile, theme, girls}) => <Sections theme={theme} schoolId={profile.school_id} school={profile.schools?.name} girls={girls} isAdmin={profile.role === 'admin'}/>}</PrincipalShell>;
+}
+
+// قسمان: «السلوك والمخالفات» (كما في نسخة مدار السابقة) و«الغياب والمواظبة» (متابعة الحضور والتنبيهات).
+function Sections({theme: t, schoolId, school, girls, isAdmin}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean}) {
+  const [view, setView] = useState<'behavior' | 'attendance'>('behavior');
+  const [tab, setTab] = useState<BehaviorTab>('home');
+  const big = (k: typeof view, label: string) => (
+    <button type="button" onClick={() => setView(k)} style={{flex: 1, minHeight: 48, borderRadius: 14, border: `1.5px solid ${t.primary}`, background: view === k ? t.primary : 'white', color: view === k ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: 'pointer'}}>{label}</button>
+  );
+  return <>
+    <div className="no-print" style={{display: 'flex', gap: 10, marginTop: 16}}>
+      {big('behavior', 'السلوك والمخالفات')}
+      {big('attendance', 'الغياب والمواظبة')}
+    </div>
+    {view === 'behavior' ? <Behavior theme={t} schoolId={schoolId} school={school} girls={girls} isAdmin={isAdmin} tab={tab} setTab={setTab}/> : <Followup theme={t} school={school}/>}
+  </>;
 }
 
 function Followup({theme: t, school}: {theme: Theme; school?: string | null}) {

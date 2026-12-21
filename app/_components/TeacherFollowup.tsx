@@ -156,7 +156,7 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
         </div>
         {members.length === 0 ? <p style={{color: '#4a6072'}}>لا يوجد معلمون بعد.</p> :
           <div style={{overflowX: 'auto'}}><table style={{width: '100%', borderCollapse: 'collapse', marginTop: 10}}>
-            <thead><tr>{[`اسم ${teacherWord}`, 'التخصص', 'الحضور والانصراف', 'حالة الخطط والسجلات'].map(h => <th key={h} style={{padding: 12, textAlign: 'right', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', color: '#0b2c3d'}}>{h}</th>)}</tr></thead>
+            <thead><tr>{[`اسم ${teacherWord}`, 'التخصص', 'الحضور والانصراف', 'حالة الخطط والسجلات'].map(h => <th key={h} style={{padding: 12, textAlign: 'right', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', color: 'var(--d-side)'}}>{h}</th>)}</tr></thead>
             <tbody>{members.map(m => {
             const absent = !!has(m.user_id, ['absent']), late = has(m.user_id, ['late_start']);
             const badge = absent ? {cls: BADGE.bad, text: 'غائب'} : late ? {cls: BADGE.warn, text: `تأخر${late.at_time ? ` (${late.at_time})` : ''}`} : {cls: BADGE.ok, text: 'حاضر'};

@@ -76,7 +76,7 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
     {!loaded ? <p>جارٍ التحميل...</p> : tab === 'pending' ? (
       pending.length === 0 ? <p style={{...cardStyle, color: '#4a6072'}}>لا طلبات بانتظار الاعتماد.</p> :
       <section style={{background: 'white', padding: 25, borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)', marginTop: 16}}>
-        <h2 style={{margin: '0 0 16px', fontSize: 19, color: '#0b2c3d', borderBottom: '1px solid #e2e8f0', paddingBottom: 12}}>الاعتماد الإلكتروني</h2>
+        <h2 style={{margin: '0 0 16px', fontSize: 19, color: 'var(--d-side)', borderBottom: '1px solid #e2e8f0', paddingBottom: 12}}>الاعتماد الإلكتروني</h2>
         {pending.map(r => (
         <div key={r.id} style={{padding: 15, border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 12}}>
           <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap'}}>

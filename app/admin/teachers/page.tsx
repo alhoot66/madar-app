@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
+import {invokeCreateStaff} from '../../../lib/create-staff';
 import {BulkStaff} from './BulkStaff';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
@@ -44,7 +45,7 @@ export default function Teachers() {
   async function createOne(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(''); setCreated(null);
-    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), role}]}});
+    const {data, error} = await invokeCreateStaff({staff: [{full_name: name.trim(), email: email.trim(), role}]});
     setBusy(false);
     const r = (data?.results ?? [])[0] as {status: string; temp_password?: string; message?: string} | undefined;
     if (error || !r) {

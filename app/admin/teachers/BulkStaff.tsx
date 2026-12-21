@@ -1,9 +1,9 @@
 'use client';
 import {useMemo, useState} from 'react';
-import {supabase} from '../../../lib/supabase';
 import {parseStaff, type ParsedStaff, type StaffRole} from '../../../lib/staff-paste';
 import {downloadCsv} from '../../../lib/csv';
 import {roleLabel, STAFF_ROLES} from '../../../lib/roles';
+import {invokeCreateStaff} from '../../../lib/create-staff';
 import type {Theme} from '../../../lib/theme';
 
 type Result = {email: string; full_name: string; role: string; status: string; temp_password?: string; message?: string};
@@ -32,8 +32,8 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
     if (!valid.length) return;
     if (valid.length > 200) { setError('الحد 200 حساب في المرة الواحدة'); return; }
     setBusy(true); setError('');
-    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {
-      body: {staff: valid.map(({full_name, email, role}) => ({full_name, email, role}))},
+    const {data, error} = await invokeCreateStaff({
+      staff: valid.map(({full_name, email, role}) => ({full_name, email, role})),
     });
     setBusy(false);
     if (error || !data?.results) {

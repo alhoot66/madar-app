@@ -14,7 +14,7 @@ const line: React.CSSProperties = {lineHeight: 2.4, margin: '4px 0'};
 const box: React.CSSProperties = {border: '1.5px solid #333', borderRadius: 8, padding: '10px 14px', margin: '12px 0', color: 'black'};
 
 /** ترويسة رسمية: المملكة/الوزارة/إدارة التعليم يمينًا، والمكتب والمدرسة يسارًا. */
-function OfficialHeader({school, eduOffice}: {school?: string | null; eduOffice?: string | null}) {
+export function OfficialHeader({school, eduOffice}: {school?: string | null; eduOffice?: string | null}) {
   return (
     <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', color: 'black', fontSize: 14, lineHeight: 1.7, borderBottom: '2px solid #333', paddingBottom: 8, marginBottom: 14}}>
       <div>المملكة العربية السعودية<br/>وزارة التعليم<br/>{eduOffice ? `إدارة التعليم بـ${eduOffice}` : 'إدارة التعليم بـ.............'}</div>

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Categories={{categories}}
+Comment=برنامج المدير والوكيل لإدارة المدرسة
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name=مدار للإدارة المدرسية
+Name[ar]=مدار للإدارة المدرسية
+Terminal=false
+Type=Application

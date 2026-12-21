@@ -1,0 +1,13 @@
+{
+  "productName": "madar-teacher",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/teacher.desktop"
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    }
+  }
+}

@@ -21,7 +21,7 @@ type Props = {
 const ICONS: Record<string, string> = {
   '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔',
   '/principal/admin-followup': '📋', '/principal/followup': '⚖️', '/principal/approvals': '✅', '/principal/reports': '🖨️',
-  '/requests': '✍️', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
+  '/requests': '✍️', '/principal/exams': '📝', '/my-exams': '📝', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
 };
 
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */

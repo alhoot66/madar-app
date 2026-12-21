@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
+import {isManager} from '../../lib/roles';
 
 type ClassRow = {id: string; name: string; stage: string};
 
@@ -14,7 +15,7 @@ export default function Classes() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mySubjects, setMySubjects] = useState<Record<string, string[]>>({});
-  const canManage = profile?.role === 'admin' || profile?.role === 'deputy';
+  const canManage = isManager(profile?.role);
   const girls = profile?.schools?.school_type === 'girls';
 
   async function load() {

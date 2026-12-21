@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
+import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
 import {BulkStaff} from './BulkStaff';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
@@ -17,13 +18,13 @@ export default function Teachers() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
-  const [role, setRole] = useState<'teacher' | 'deputy'>('teacher');
+  const [role, setRole] = useState<StaffRole>('teacher');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
   const girls = profile?.schools?.school_type === 'girls';
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
-  const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : r === 'admin' ? (girls ? 'مديرة' : 'مدير') : (girls ? 'معلمة' : 'معلم');
+  const roleWord = (r: string) => roleLabel(r, girls);
   const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
   const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
 
@@ -101,9 +102,8 @@ export default function Teachers() {
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
         <label>البريد الإلكتروني<input required type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
-          <select value={role} onChange={e => setRole(e.target.value as 'teacher' | 'deputy')} style={input}>
-            <option value="teacher">{girls ? 'معلمة' : 'معلم'}</option>
-            <option value="deputy">{girls ? 'وكيلة' : 'وكيل'}</option>
+          <select value={role} onChange={e => setRole(e.target.value as StaffRole)} style={input}>
+            {STAFF_ROLES.map(r => <option key={r} value={r}>{roleWord(r)}</option>)}
           </select>
         </label>
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : 'إنشاء الحساب'}</button>

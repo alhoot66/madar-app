@@ -1,6 +1,7 @@
 // قراءة قائمة المعلمين الملصوقة من Excel أو نور أو مدرستي (أعمدة مفصولة بـ Tab أو فاصلة).
 
-export type StaffRole = 'teacher' | 'deputy';
+import type {StaffRole} from './roles';
+export type {StaffRole};
 export type ParsedStaff = {full_name: string; email: string; role: StaffRole; state: 'new' | 'invalid' | 'duplicate'};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +13,7 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const matches = (cell: string, list: string[]) => { const c = norm(cell); return list.some(h => c === h || c.includes(h)); };
 
 export function roleFromText(s: string): StaffRole {
+  if (/مرشد|موجه|counsel/i.test(s)) return 'counselor';
   return /وكيل|deputy|vice/i.test(s) ? 'deputy' : 'teacher';
 }
 

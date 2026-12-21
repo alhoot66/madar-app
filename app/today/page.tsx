@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
+import {isManager} from '../../lib/roles';
 import {todayLocal} from '../../lib/dates';
 import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
@@ -38,7 +39,7 @@ export default function Today() {
 
   const girls = profile?.schools?.school_type === 'girls';
   const school = profile?.schools?.name || 'المدرسة';
-  const manager = profile?.role === 'admin' || profile?.role === 'deputy';
+  const manager = isManager(profile?.role);
 
   const load = useCallback(async () => {
     setError('');

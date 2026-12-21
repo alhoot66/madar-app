@@ -3,6 +3,7 @@ import {useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {parseStaff, type ParsedStaff, type StaffRole} from '../../../lib/staff-paste';
 import {downloadCsv} from '../../../lib/csv';
+import {roleLabel, STAFF_ROLES} from '../../../lib/roles';
 import type {Theme} from '../../../lib/theme';
 
 type Result = {email: string; full_name: string; role: string; status: string; temp_password?: string; message?: string};
@@ -25,7 +26,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
   const rows = useMemo(() => parseStaff(text).map((r, i) => ({...r, role: roles[i] ?? r.role})), [text, roles]);
   const valid = rows.filter(r => r.state === 'new');
   const created = (results ?? []).filter(r => r.status === 'created');
-  const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : (girls ? 'معلمة' : 'معلم');
+  const roleWord = (r: string) => roleLabel(r, girls);
 
   async function submit() {
     if (!valid.length) return;
@@ -105,7 +106,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
                   <td style={cell}>{r.full_name || '—'}</td>
                   <td style={{...cell, direction: 'ltr'}}>{r.email || '—'}</td>
                   <td style={cell}><select value={r.role} disabled={r.state !== 'new'} onChange={e => setRoles({...roles, [i]: e.target.value as StaffRole})} style={{fontFamily: 'inherit', padding: 4}}>
-                    <option value="teacher">{roleWord('teacher')}</option><option value="deputy">{roleWord('deputy')}</option></select></td>
+                    {STAFF_ROLES.map(x => <option key={x} value={x}>{roleWord(x)}</option>)}</select></td>
                   <td style={{...cell, color: STATE_LABEL[r.state][1], fontWeight: 700}}>{STATE_LABEL[r.state][0]}</td>
                 </tr>
               ))}</tbody>

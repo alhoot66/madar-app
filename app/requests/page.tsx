@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {fetchAll} from '../../lib/fetch-all';
 import {useSchool} from '../../lib/useSchool';
+import {isManager} from '../../lib/roles';
 import {REQUEST_COLUMNS, REQUEST_TYPES, STATUS, typeLabel, type ApprovalRequest} from '../../lib/approvals';
 
 /** «طلب اعتماد»: المعلم يرسل طلبًا إلى المدير أو الوكيل ويتابع حالته. */
@@ -48,7 +49,7 @@ export default function Requests() {
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const fmt = (s?: string | null) => s ? new Date(s).toLocaleDateString('ar-SA') : '';
-  const manager = profile?.role === 'admin' || profile?.role === 'deputy';
+  const manager = isManager(profile?.role);
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>

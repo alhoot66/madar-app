@@ -4,6 +4,7 @@ import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
+import {isManager} from '../../../lib/roles';
 
 type Student = {id: string; full_name: string};
 type Row = {id: string; student_id: string; category: 'positive' | 'negative'; points: number; notes: string | null; created_at: string; recorded_by: string};
@@ -16,7 +17,7 @@ export default function BehaviorPage() {
 function Behavior() {
   const id = useSearchParams().get('id') ?? '';
   const {ready, profile, theme: t} = useSchool();
-  const canManage = profile?.role === 'admin' || profile?.role === 'deputy';
+  const canManage = isManager(profile?.role);
   const [me, setMe] = useState('');
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);

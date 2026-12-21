@@ -1,12 +1,15 @@
 import type { MetadataRoute } from 'next';
 import {principalTheme, teacherTheme} from '../lib/theme';
-import {IS_PRINCIPAL_APP} from '../lib/variant';
+import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../lib/variant';
 export const dynamic = 'force-static';
+
+// رابط المعلمين على الجوال: اسم «مدار للمعلمين» وأيقونة النجمة الذهبية عند الإضافة للشاشة الرئيسية.
+const ICONS = IS_TEACHER_APP ? '/teacher' : '';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'مَدَار | الإدارة والمتابعة المدرسية',
-    short_name: 'مَدَار',
+    name: IS_TEACHER_APP ? APP_TITLE : 'مَدَار | الإدارة والمتابعة المدرسية',
+    short_name: IS_TEACHER_APP ? 'مدار للمعلمين' : 'مَدَار',
     description: 'منصة مستقلة للإدارة والمتابعة المدرسية',
     start_url: '/',
     scope: '/',
@@ -16,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: 'ar',
     dir: 'rtl',
     icons: [
-      {src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any'},
-      {src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any'},
+      {src: `${ICONS}/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any'},
+      {src: `${ICONS}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any'},
     ],
   };
 }

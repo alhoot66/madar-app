@@ -8,6 +8,7 @@ import {todayLocal, formatDay, monthEnd} from '../../lib/dates';
 import {WEEKDAYS, schoolWeekday} from '../../lib/schedule';
 import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import type {Theme} from '../../lib/theme';
+import {DailyCoverForm, LeaveCoverForm} from './CoverForms';
 import {PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from './PrincipalShell';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
@@ -30,6 +31,13 @@ export function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme;
   const [pick, setPick] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<{kind: 'daily' | 'leave'; teacherId: string} | null>(null);
+  const [leaveId, setLeaveId] = useState('');
+  const [eduOffice, setEduOffice] = useState<string | null>(null);
+  useEffect(() => {
+    supabase().from('schools').select('edu_office').eq('id', schoolId).maybeSingle()
+      .then(({data}) => setEduOffice((data as {edu_office?: string | null} | null)?.edu_office ?? null));
+  }, [schoolId]);
 
   const [y, m, d] = day.split('-').map(Number);
   const wd = schoolWeekday(new Date(y, m - 1, d));
@@ -144,6 +152,26 @@ export function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme;
   };
   const openCount = needed.filter(n => !n.cover).length;
 
+  if (form && wd !== null) {
+    const id = form.teacherId;
+    const rows = slots.filter(x => x.teacher_id === id).sort((a, b) => a.period - b.period).map(x => {
+      const c = covers.find(c => c.class_id === x.class_id && c.period === x.period && c.absent_teacher_id === id);
+      return {period: x.period, className: className.get(x.class_id) ?? '', cover: c ? teacherName.get(c.cover_teacher_id) : undefined};
+    });
+    const props = {teacher: teacherName.get(id) ?? '', weekday: WEEKDAYS[wd], day, rows, periods: Math.max(7, ...rows.map(r => r.period)), school, eduOffice, girls};
+    return (
+      <section style={cardStyle}>
+        <div className="no-print" style={{display: 'flex', gap: 8, marginBottom: 12}}>
+          <button type="button" onClick={() => setForm(null)} style={btnStyle(t)}>رجوع</button>
+          <button type="button" onClick={() => window.print()} style={btnStyle(t, true)}>طباعة</button>
+        </div>
+        {form.kind === 'daily'
+          ? <DailyCoverForm {...props} reason={absences.find(a => a.teacher_id === id)?.reason}/>
+          : <LeaveCoverForm {...props}/>}
+      </section>
+    );
+  }
+
   return (
     <>
       <PrintHeader school={school} title="حصص الانتظار" subtitle={formatDay(day)}/>
@@ -163,6 +191,7 @@ export function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme;
           {absences.map(a => (
             <span key={a.id} style={{display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 999, background: t.soft}}>
               {teacherName.get(a.teacher_id) ?? '؟'}
+              {wd !== null && <button type="button" onClick={() => setForm({kind: 'daily', teacherId: a.teacher_id})} style={{border: 0, background: 'none', color: t.primary, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline'}}>طباعة جدول الانتظار</button>}
               <button type="button" disabled={busy} aria-label="إلغاء الغياب" onClick={() => removeAbsence(a)} style={{border: 0, background: 'none', color: '#a12222', fontSize: 16, cursor: 'pointer'}}>×</button>
             </span>
           ))}
@@ -225,6 +254,19 @@ export function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme;
               </table>
             </div>
           )}
+        </section>
+      )}
+
+      {wd !== null && teachers.length > 0 && (
+        <section className="no-print" style={cardStyle}>
+          <b>استمارة تأمين حصص</b> <small style={{color: '#4a6072'}}>({T} الذي يخرج قبل نهاية الدوام: تُطبع بحصصه في هذا اليوم)</small>
+          <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10}}>
+            <select aria-label={T} value={leaveId} onChange={e => setLeaveId(e.target.value)} style={{...inputStyle, flex: 1, minWidth: 180}}>
+              <option value="">اختر {T}</option>
+              {teachers.map(x => <option key={x.user_id} value={x.user_id}>{x.full_name}</option>)}
+            </select>
+            <button type="button" disabled={!leaveId} onClick={() => setForm({kind: 'leave', teacherId: leaveId})} style={btnStyle(t, true)}>طباعة الاستمارة</button>
+          </div>
         </section>
       )}
 

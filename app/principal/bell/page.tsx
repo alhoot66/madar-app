@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import type {Theme} from '../../../lib/theme';
 import {
-  SEASON_LABEL, STAGE_PRESETS, fromMin, generateRows, shiftRows, stageEvents, stageTemplate, toMin, useBell,
+  SCHOOL_1448, SEASON_LABEL, STAGE_PRESETS, fromMin, generateRows, shiftRows, stageEvents, stageTemplate, toMin, useBell,
   type BellRow, type BellSettings, type BellStage, type Season,
 } from '../../../lib/bell';
 import {BellBoard} from '../../_components/BellBoard';
@@ -103,6 +103,7 @@ function BellSettingsEditor({theme: t, schoolId, settings, onSaved}: {theme: The
             ? <b style={{color: '#1d6f6b'}}>هذا هو التوقيت المعمول به الآن</b>
             : <button type="button" onClick={() => { setDraft(d => ({...d, active: season})); setMsg(''); }} style={btnStyle(t, true)}>اعمل بـ{SEASON_LABEL[season]} من الآن</button>}
           <button type="button" onClick={() => setStages(() => structuredClone(draft[other]))} style={btnStyle(t)}>انسخ أوقات {SEASON_LABEL[other]} هنا</button>
+          <button type="button" onClick={() => { const d = SCHOOL_1448(); setDraft(x => ({...x, winter: d.winter, summer: d.summer})); setMsg('وُضع توقيت المدرسة ١٤٤٨ (الشتوي والصيفي). راجعه ثم اضغط «حفظ الأوقات».'); }} style={btnStyle(t)}>توقيت مدرستنا ١٤٤٨هـ (شتوي وصيفي)</button>
         </div>
       </section>
 

@@ -8,9 +8,10 @@ import {downloadCsv} from '../../lib/csv';
 import {normalizePhone} from '../../lib/phone';
 import type {Theme} from '../../lib/theme';
 import {
-  DEGREES, DEGREE_COLOR, DEGREE_LABEL, VIOLATIONS, calcDeduction, getProcedure, procedureSteps, responsible, stageKey,
-  type Degree,
+  DEGREES, DEGREE_COLOR, DEGREE_LABEL, VIOLATIONS, absenceStep, attendanceScore, behaviorScore, calcDeduction, getProcedure, procedureSteps, responsible, stageKey,
+  MERIT_MAX, POSITIVE_MAX, type Degree,
 } from '../../lib/violations';
+import {CommitmentForm, MeritForm, ReferralForm, RulesView} from './BehaviorForms';
 import {PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from './PrincipalShell';
 
 // «السلوك والمواظبة» كما في نسخة مدار السابقة: الرئيسية، الطلاب، تسجيل مخالفة (مع المساعد الإجرائي)،
@@ -19,7 +20,16 @@ import {PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inp
 type Cls = {id: string; name: string; stage: string | null};
 type Student = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
 type Violation = {id: string; student_id: string; degree: Degree; violation: string; day: string; occurrence: number; deduction: number; procedure: string | null; notes: string | null; notified: boolean; created_at: string};
-export type BehaviorTab = 'home' | 'students' | 'add' | 'reports' | 'record';
+type Merit = {id: string; student_id: string; merit: string; points: number; day: string; notes: string | null};
+type PrintForm = {kind: 'commit' | 'referral'; studentId: string; degree?: number; problem?: string};
+export type BehaviorTab = 'home' | 'students' | 'add' | 'reports' | 'record' | 'rules';
+
+const MERITS_MISSING = 'تعذر حفظ السلوك المتميز. تأكد من تنفيذ ملف madar-principal-all.sql (الجزء 037_student_merits) في Supabase.';
+/** بداية العام الدراسي (1 أغسطس) لعدّ أيام الغياب. */
+function schoolYearStart() {
+  const d = new Date(); const y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${y}-08-01`;
+}
 
 const MISSING = 'تعذر الحفظ أو التحميل. تأكد من تنفيذ ملف 029_student_violations.sql (أو madar-principal-all.sql) في Supabase.';
 const Badge = ({d}: {d: Degree}) => <span style={{display: 'inline-block', minWidth: 26, padding: '2px 8px', borderRadius: 999, background: DEGREE_COLOR[d], color: 'white', fontWeight: 700, textAlign: 'center'}}>{d}</span>;
@@ -32,6 +42,36 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
   const [openStudent, setOpenStudent] = useState<string>('');
   const [preselect, setPreselect] = useState<string>('');
   const [openViolation, setOpenViolation] = useState<string>('');
+  const [merits, setMerits] = useState<Merit[]>([]);
+  const [absent, setAbsent] = useState<Map<string, number>>(new Map());
+  const [eduOffice, setEduOffice] = useState<string | null>(null);
+  const [form, setForm] = useState<PrintForm | null>(null);
+  const [addingMerit, setAddingMerit] = useState(false);
+
+  const loadMerits = useCallback(async () => {
+    const db = supabase();
+    setMerits(await fetchAll<Merit>((a, b) => db.from('student_merits').select('id,student_id,merit,points,day,notes').order('created_at', {ascending: false}).range(a, b)).catch(() => [] as Merit[]));
+  }, []);
+
+  useEffect(() => {
+    const db = supabase();
+    loadMerits();
+    fetchAll<{student_id: string}>((a, b) => db.from('attendance').select('student_id').eq('status', 'absent').gte('day', schoolYearStart()).order('student_id').range(a, b))
+      .then(rows => { const m = new Map<string, number>(); rows.forEach(r => m.set(r.student_id, (m.get(r.student_id) ?? 0) + 1)); setAbsent(m); })
+      .catch(() => {});
+    db.from('schools').select('edu_office').eq('id', schoolId).maybeSingle()
+      .then(({data}) => setEduOffice((data as {edu_office?: string | null} | null)?.edu_office ?? null));
+  }, [loadMerits, schoolId]);
+
+  async function addMerit(studentId: string, m: {merit: string; points: number; day: string; notes: string | null}) {
+    const {error} = await supabase().from('student_merits').insert({school_id: schoolId, student_id: studentId, ...m});
+    if (error) { setError(MERITS_MISSING); return; }
+    setAddingMerit(false); await loadMerits();
+  }
+  async function removeMerit(id: string) {
+    const {error} = await supabase().from('student_merits').delete().eq('id', id);
+    if (error) setError(MERITS_MISSING); else setMerits(ms => ms.filter(x => x.id !== id));
+  }
 
   const loadViolations = useCallback(async () => {
     try {
@@ -79,19 +119,34 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     setNotified(v);
   }
 
-  const tabBtn = (k: BehaviorTab, label: string) => <button type="button" onClick={() => { setTab(k); setOpenViolation(''); }} style={btnStyle(t, tab === k)}>{label}</button>;
+  const tabBtn = (k: BehaviorTab, label: string) => <button type="button" onClick={() => { setTab(k); setOpenViolation(''); setForm(null); }} style={btnStyle(t, tab === k)}>{label}</button>;
+  const formStudent = form ? stu.get(form.studentId) : undefined;
 
   const viewViolation = openViolation ? violations.find(v => v.id === openViolation) : undefined;
 
   return <>
     <div className="no-print" style={{...cardStyle, display: 'flex', flexWrap: 'wrap', gap: 8}}>
-      {tabBtn('home', 'الرئيسية')}{tabBtn('students', 'الطلاب')}{tabBtn('add', 'تسجيل مخالفة')}{tabBtn('reports', 'التقارير')}
+      {tabBtn('home', 'الرئيسية')}{tabBtn('students', 'الطلاب')}{tabBtn('add', 'تسجيل مخالفة')}{tabBtn('reports', 'التقارير')}{tabBtn('rules', 'اللائحة')}
       {isAdmin && <Link href="/admin/backup" style={{...btnStyle(t), display: 'inline-flex', alignItems: 'center', textDecoration: 'none'}}>النسخ الاحتياطي</Link>}
     </div>
     {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
-    {viewViolation ? <ViolationCard theme={t} v={viewViolation} s={stu.get(viewViolation.student_id)} c={cls.get(stu.get(viewViolation.student_id)?.class_id ?? '')} school={school} girls={girls}
-      onBack={() => setOpenViolation('')} onWhatsapp={() => whatsapp(viewViolation)} onNotified={() => setNotified(viewViolation)} onDelete={() => remove(viewViolation)}/> : <>
+    {form && formStudent ? (() => {
+      const c = cls.get(formStudent.class_id);
+      const fs = {name: formStudent.full_name, stage: c?.stage, className: c?.name};
+      return (
+        <section style={cardStyle}>
+          <div className="no-print" style={{display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12}}>
+            <button type="button" onClick={() => setForm(null)} style={btnStyle(t)}>رجوع</button>
+            <button type="button" onClick={() => window.print()} style={btnStyle(t, true)}>طباعة</button>
+          </div>
+          {form.kind === 'commit'
+            ? <CommitmentForm s={fs} school={school} eduOffice={eduOffice} girls={girls}/>
+            : <ReferralForm s={fs} degree={form.degree} problem={form.problem} school={school} eduOffice={eduOffice} girls={girls}/>}
+        </section>
+      );
+    })() : viewViolation ? <ViolationCard theme={t} v={viewViolation} s={stu.get(viewViolation.student_id)} c={cls.get(stu.get(viewViolation.student_id)?.class_id ?? '')} school={school} girls={girls}
+      onBack={() => setOpenViolation('')} onReferral={() => setForm({kind: 'referral', studentId: viewViolation.student_id, degree: viewViolation.degree, problem: viewViolation.violation})} onWhatsapp={() => whatsapp(viewViolation)} onNotified={() => setNotified(viewViolation)} onDelete={() => remove(viewViolation)}/> : <>
 
     {tab === 'home' && <Home theme={t} students={students} violations={violations} stu={stu} onAdd={() => setTab('add')} onOpen={id => setOpenViolation(id)}/>}
 
@@ -101,23 +156,51 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     {tab === 'record' && openStudent && (() => {
       const s = stu.get(openStudent); if (!s) return null;
       const vs = violations.filter(v => v.student_id === s.id);
+      const ms = merits.filter(m => m.student_id === s.id);
       const c = cls.get(s.class_id);
+      const ded = vs.reduce((a, x) => a + x.deduction, 0);
+      const score = behaviorScore(ded, ms.reduce((a, x) => a + x.points, 0));
+      const days = absent.get(s.id) ?? 0;
+      const step = absenceStep(days);
       return (
         <section style={cardStyle}>
           <div style={{display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap'}}>
             <div><h2 style={{margin: 0}}>{s.full_name}</h2><p style={{margin: '4px 0 0', color: '#4a6072'}}>{c?.stage ?? ''} — {c?.name ?? ''}</p></div>
-            <button type="button" className="no-print" onClick={() => { setPreselect(s.id); setTab('add'); }} style={btnStyle(t, true)}>+ تسجيل مخالفة</button>
+            <div className="no-print" style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+              <button type="button" onClick={() => { setPreselect(s.id); setTab('add'); }} style={btnStyle(t, true)}>+ تسجيل مخالفة</button>
+              <button type="button" onClick={() => setAddingMerit(a => !a)} style={btnStyle(t)}>+ سلوك متميز</button>
+              <button type="button" onClick={() => setForm({kind: 'commit', studentId: s.id})} style={btnStyle(t)}>نموذج الالتزام المدرسي</button>
+              <button type="button" onClick={() => setForm({kind: 'referral', studentId: s.id, problem: step ? `الغياب بدون عذر (${days} أيام)` : undefined})} style={btnStyle(t)}>تحويل للموجه الطلابي</button>
+            </div>
           </div>
+          {addingMerit && <MeritForm theme={t} studentWord={studentWord} onSave={m => addMerit(s.id, m)} onCancel={() => setAddingMerit(false)}/>}
           <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10, margin: '14px 0'}}>
-            {[['جوال ولي الأمر', s.guardian_phone || '—'], ['عدد المخالفات', vs.length], ['إجمالي الحسم', vs.reduce((a, x) => a + x.deduction, 0)]].map(([l, v]) => (
+            {[['جوال ولي الأمر', s.guardian_phone || '—'], ['عدد المخالفات', vs.length], ['إجمالي الحسم', ded],
+              ['درجة السلوك', `${score.total} / 100`], [`السلوك الإيجابي (من ${POSITIVE_MAX})`, score.positive], [`السلوك المتميز (من ${MERIT_MAX})`, score.merit],
+              ['غياب بدون عذر هذا العام', `${days} يوم`], ['درجة المواظبة', `${attendanceScore(days)} / 100`]].map(([l, v]) => (
               <div key={l as string} style={{border: '1px solid #e3e9ef', borderRadius: 12, padding: 10}}><small>{l}</small><div style={{fontSize: 20, fontWeight: 800, direction: 'ltr', textAlign: 'right'}}>{v}</div></div>
             ))}
           </div>
+          {step && (
+            <div style={{background: '#fff6e0', border: '1px solid #c98a1b', borderRadius: 10, padding: 10, marginBottom: 12}}>
+              <b>إجراء الغياب ({step.title} بدون عذر):</b>
+              <ul style={{margin: '4px 0 0'}}>{step.steps.map(x => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+          <h3 style={{marginBottom: 6}}>المخالفات</h3>
           <table style={tableStyle}>
             <thead><tr><th style={cellStyle}>التاريخ</th><th style={cellStyle}>الدرجة</th><th style={cellStyle}>المخالفة</th><th style={cellStyle}>التكرار</th><th style={cellStyle}>الحسم</th><th style={cellStyle}/></tr></thead>
             <tbody>{vs.length === 0 ? <tr><td colSpan={6} style={cellStyle}>لا توجد مخالفات.</td></tr> : vs.map(v => (
               <tr key={v.id}><td style={cellStyle}>{v.day}</td><td style={cellStyle}><Badge d={v.degree}/></td><td style={cellStyle}>{v.violation}</td><td style={cellStyle}>{v.occurrence}</td><td style={cellStyle}>{v.deduction}</td>
                 <td style={cellStyle}><button type="button" onClick={() => setOpenViolation(v.id)} style={btnStyle(t)}>التفاصيل</button></td></tr>
+            ))}</tbody>
+          </table>
+          <h3 style={{marginBottom: 6}}>السلوك المتميز</h3>
+          <table style={tableStyle}>
+            <thead><tr><th style={cellStyle}>التاريخ</th><th style={cellStyle}>الممارسة</th><th style={cellStyle}>الدرجة</th><th style={cellStyle}/></tr></thead>
+            <tbody>{ms.length === 0 ? <tr><td colSpan={4} style={cellStyle}>لا يوجد سلوك متميز مسجل.</td></tr> : ms.map(m => (
+              <tr key={m.id}><td style={cellStyle}>{m.day}</td><td style={cellStyle}>{m.merit}{m.notes ? <><br/><small>{m.notes}</small></> : null}</td><td style={{...cellStyle, color: '#1f6b45', fontWeight: 700}}>+{m.points}</td>
+                <td style={cellStyle}>{isAdmin && <button type="button" className="no-print" onClick={() => removeMerit(m.id)} style={{...btnStyle(t), color: '#a12222', borderColor: '#a12222'}}>حذف</button>}</td></tr>
             ))}</tbody>
           </table>
         </section>
@@ -126,6 +209,8 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
 
     {tab === 'add' && <AddViolation theme={t} schoolId={schoolId} students={students} cls={cls} violations={violations} studentWord={studentWord} preselect={preselect}
       onSaved={async id => { setPreselect(''); await loadViolations(); setOpenViolation(id); }} onError={setError}/>}
+
+    {tab === 'rules' && <RulesView theme={t} school={school}/>}
 
     {tab === 'reports' && <Reports theme={t} violations={violations} stu={stu} cls={cls} school={school} girls={girls}/>}
     </>}
@@ -311,7 +396,7 @@ function AddViolation({theme: t, schoolId, students, cls, violations, studentWor
   );
 }
 
-function ViolationCard({theme: t, v, s, c, school, girls, onBack, onWhatsapp, onNotified, onDelete}: {theme: Theme; v: Violation; s?: Student; c?: Cls; school?: string | null; girls: boolean; onBack: () => void; onWhatsapp: () => void; onNotified: () => void; onDelete: () => void}) {
+function ViolationCard({theme: t, v, s, c, school, girls, onBack, onReferral, onWhatsapp, onNotified, onDelete}: {theme: Theme; v: Violation; s?: Student; c?: Cls; school?: string | null; girls: boolean; onBack: () => void; onReferral: () => void; onWhatsapp: () => void; onNotified: () => void; onDelete: () => void}) {
   const box: React.CSSProperties = {border: '1px solid #c9d4dc', borderRadius: 10, padding: 12, margin: '10px 0', lineHeight: 1.9};
   return (
     <section style={cardStyle}>
@@ -319,6 +404,7 @@ function ViolationCard({theme: t, v, s, c, school, girls, onBack, onWhatsapp, on
         <button type="button" onClick={onBack} style={btnStyle(t)}>رجوع</button>
         <button type="button" onClick={onWhatsapp} style={btnStyle(t, true)}>إشعار ولي الأمر بالواتساب</button>
         <button type="button" onClick={() => window.print()} style={btnStyle(t)}>طباعة إشعار ولي الأمر</button>
+        <button type="button" onClick={onReferral} style={btnStyle(t)}>تحويل للموجه الطلابي</button>
         {!v.notified && <button type="button" onClick={onNotified} style={btnStyle(t)}>تم إشعار ولي الأمر</button>}
         <span style={{flex: 1}}/>
         <button type="button" onClick={onDelete} style={{...btnStyle(t), color: '#a12222', borderColor: '#a12222'}}>حذف المخالفة</button>

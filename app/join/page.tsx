@@ -41,7 +41,9 @@ export default function Join() {
           const {error} = await db.auth.signInWithPassword({email: email.trim(), password});
           if (error) throw error;
         } else {
-          const {data, error} = await db.auth.signUp({email: email.trim(), password});
+          // رابط التفعيل في البريد يرجع المعلم إلى نفس الموقع الذي سجّل منه (جواله)، لا إلى رابط آخر.
+          const web = process.env.NEXT_PUBLIC_DESKTOP !== '1' && typeof window !== 'undefined' && window.location.protocol.startsWith('http');
+          const {data, error} = await db.auth.signUp({email: email.trim(), password, options: web ? {emailRedirectTo: `${window.location.origin}/login`} : undefined});
           if (error) throw error;
           // Supabase لا يُظهر خطأ للبريد المسجّل مسبقًا، بل يعيد مستخدمًا بلا هويات.
           if (data.user && data.user.identities && data.user.identities.length === 0) {

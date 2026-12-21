@@ -6,7 +6,7 @@ import {supabase} from '../../lib/supabase';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // شاشة الدخول كما صممها المستخدم (2026-12-20): شعارات الوزارة يمين، إدارة التعليم وسط، الرؤية يسار.
-const C = {dark: '#0b2c3d', mid: '#165c6b', main: '#0e7490', mainHover: '#0b5d73', text: '#334155', muted: '#64748b', line: '#e2e8f0', soft: '#f8fafc'};
+const C = {dark: 'var(--d-side)', mid: 'var(--d-mid)', main: 'var(--d-main)', mainHover: 'var(--d-hover)', text: '#334155', muted: '#64748b', line: '#e2e8f0', soft: '#f8fafc'};
 const SUBTITLE = IS_TEACHER_APP ? 'بوابة المعلمين' : IS_PRINCIPAL_APP ? 'بوابة الإدارة المدرسية' : 'بوابة الإدارة المدرسية والمعلمين';
 
 const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: '12px 14px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 15, fontFamily: 'inherit'};
@@ -36,7 +36,7 @@ export default function Login() {
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', background: C.soft, borderBottom: `1px solid ${C.line}`}}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/moe.png" alt="وزارة التعليم" style={{width: 85, height: 70, objectFit: 'contain', borderRadius: 8}}/>
-          <div style={{width: 110, height: 60, border: `2px solid ${C.main}`, borderRadius: 8, background: '#ecfeff', color: C.main, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, textAlign: 'center'}}>إدارة التعليم</div>
+          <div style={{width: 110, height: 60, border: `2px solid ${C.main}`, borderRadius: 8, background: 'var(--d-soft)', color: C.main, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, textAlign: 'center'}}>إدارة التعليم</div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/vision2030.png" alt="رؤية 2030" style={{width: 85, height: 60, objectFit: 'contain'}}/>
         </div>

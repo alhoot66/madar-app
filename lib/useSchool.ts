@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {supabase} from './supabase';
 import {themeFor, type Theme} from './theme';
 import {cacheProfile, readProfile, isOffline} from './offline';
+import {applySchoolType} from './designTheme';
 
 export type SchoolProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
 
@@ -18,7 +19,7 @@ export function useSchool(): {ready: boolean; profile: SchoolProfile | null; the
     const useCached = () => {
       const c = readProfile();
       if (!c || !isOffline()) return false;
-      if (active) { setProfile(c.p); setReady(true); }
+      if (active) { applySchoolType(c.p.schools?.school_type); setProfile(c.p); setReady(true); }
       return true;
     };
     (async () => {
@@ -33,6 +34,7 @@ export function useSchool(): {ready: boolean; profile: SchoolProfile | null; the
         if (active) {
           const p = data as unknown as SchoolProfile;
           cacheProfile(user.id, p);
+          applySchoolType(p.schools?.school_type);
           setProfile(p); setReady(true);
         }
       } catch { if (!useCached()) router.replace('/login'); }

@@ -6,7 +6,8 @@
 import {useEffect, useState} from 'react';
 import {supabase} from './supabase';
 
-export type BellRow = {kind: 'period' | 'break'; start: string; end: string};
+/** label اختياري لفسحة لها اسم خاص مثل «الطابور» أو «الصلاة». */
+export type BellRow = {kind: 'period' | 'break'; start: string; end: string; label?: string};
 export type BellStage = {name: string; rows: BellRow[]};
 export type Season = 'winter' | 'summer';
 export type BellSettings = {active: Season; winter: BellStage[]; summer: BellStage[]};
@@ -47,15 +48,41 @@ export function stagesFromClasses(classStages: (string | null | undefined)[]): B
 export const shiftRows = (rows: BellRow[], from: number, delta: number): BellRow[] =>
   rows.map((r, i) => i < from ? r : {...r, start: fromMin(toMin(r.start) + delta), end: fromMin(toMin(r.end) + delta)});
 
-const defaultStages = (): BellStage[] => [stageTemplate('ابتدائي'), stageTemplate('متوسط')];
-export const DEFAULT_BELL: BellSettings = {active: 'winter', winter: defaultStages(), summer: defaultStages()};
+// توقيت المدرسة لعام ١٤٤٨هـ كما في جدولها الورقي: الطابور، ٧ حصص، والحصة الثالثة والفسحة تختلفان بين الابتدائي والمتوسط.
+// في الشتوي الصلاة قبل السابعة، وفي الصيفي بعدها. نهاية الخامسة صيفًا غير واضحة في الصورة فأُخذت من بداية السادسة (١١:٠٥).
+type Slot = [string, string, string?];
+const rowsOf = (list: Slot[]): BellRow[] => list.map(([start, end, name]) =>
+  name === undefined ? {kind: 'period' as const, start, end}
+    : name ? {kind: 'break' as const, start, end, label: name} : {kind: 'break' as const, start, end});
+const school1448 = (season: Season, stage: 'ابتدائي' | 'متوسط'): BellStage => {
+  const elem = stage === 'ابتدائي';
+  const w: Slot[] = [['07:15', '07:20', 'الطابور'], ['07:20', '08:05'], ['08:05', '08:50'],
+    ...(elem ? [['08:50', '09:10', ''], ['09:10', '09:55']] as Slot[] : [['08:50', '09:35'], ['09:35', '09:55', '']] as Slot[]),
+    ['09:55', '10:40'], ['10:40', '11:20'], ['11:20', '12:00'], ['12:00', '12:15', 'الصلاة'], ['12:15', '12:55']];
+  const s: Slot[] = [['06:45', '07:00', 'الطابور'], ['07:00', '07:45'], ['07:45', '08:30'],
+    ...(elem ? [['08:30', '08:50', ''], ['08:50', '09:35']] as Slot[] : [['08:30', '09:15'], ['09:15', '09:35', '']] as Slot[]),
+    ['09:35', '10:20'], ['10:20', '11:05'], ['11:05', '11:50'], ['11:50', '12:35'], ['12:35', '13:00', 'الصلاة']];
+  return {name: stage, rows: rowsOf(season === 'winter' ? w : s)};
+};
+export const SCHOOL_1448 = (): BellSettings => ({
+  active: 'winter',
+  winter: [school1448('winter', 'ابتدائي'), school1448('winter', 'متوسط')],
+  summer: [school1448('summer', 'ابتدائي'), school1448('summer', 'متوسط')],
+});
+
+const defaultStages = (season: Season = 'winter'): BellStage[] => SCHOOL_1448()[season];
+export const DEFAULT_BELL: BellSettings = SCHOOL_1448();
 
 function normStages(x: unknown): BellStage[] | null {
   if (!Array.isArray(x)) return null;
   const out = x.filter(st => st && typeof st.name === 'string' && Array.isArray(st.rows)).slice(0, 4).map(st => ({
     name: String(st.name).trim().slice(0, 40) || 'مرحلة',
     rows: (st.rows as unknown[]).filter((r): r is BellRow => !!r && typeof r === 'object' && isTime((r as BellRow).start) && isTime((r as BellRow).end))
-      .slice(0, 20).map(r => ({kind: r.kind === 'break' ? 'break' as const : 'period' as const, start: r.start, end: r.end})),
+      .slice(0, 20).map(r => {
+        const kind = r.kind === 'break' ? 'break' as const : 'period' as const;
+        const label = kind === 'break' && typeof r.label === 'string' ? r.label.trim().slice(0, 20) : '';
+        return label ? {kind, start: r.start, end: r.end, label} : {kind, start: r.start, end: r.end};
+      }),
   }));
   return out.length ? out : null;
 }
@@ -66,7 +93,7 @@ export function normalizeBell(x: unknown): BellSettings {
   return {
     active: s.active === 'summer' ? 'summer' : 'winter',
     winter: normStages(s.winter) ?? defaultStages(),
-    summer: normStages(s.summer) ?? defaultStages(),
+    summer: normStages(s.summer) ?? defaultStages('summer'),
   };
 }
 
@@ -84,11 +111,12 @@ export function stageIndex(stages: BellStage[], classStage?: string | null): num
 /** أحداث اليوم لمرحلة بالترتيب، مرقّمة ومسمّاة. */
 export function stageEvents(stage?: BellStage): BellEvent[] {
   if (!stage) return [];
-  const breaks = stage.rows.filter(r => r.kind === 'break').length;
+  // الفسح بلا اسم تُرقّم (الفسحة ١، ٢) إن كانت أكثر من واحدة، وذات الاسم (الطابور، الصلاة) تظهر باسمها
+  const breaks = stage.rows.filter(r => r.kind === 'break' && !r.label).length;
   let p = 0, b = 0;
   return stage.rows.map(r => r.kind === 'period'
     ? {kind: 'period' as const, n: ++p, label: `الحصة ${p}`, start: r.start, end: r.end}
-    : {kind: 'break' as const, n: ++b, label: breaks > 1 ? `الفسحة ${b}` : 'الفسحة', start: r.start, end: r.end});
+    : {kind: 'break' as const, n: ++b, label: r.label || (breaks > 1 ? `الفسحة ${b}` : 'الفسحة'), start: r.start, end: r.end});
 }
 
 export const stagePeriods = (stage?: BellStage): Period[] =>
@@ -123,8 +151,11 @@ export function useBell() {
         // لم يُحفظ إعداد بعد: نبدأ بمراحل فصول المدرسة نفسها
         const c = await supabase().from('classes').select('stage');
         if (!c.error && c.data?.length) {
+          // مراحل المدرسة من فصولها؛ إن كانت ابتدائي/متوسط فتوقيت المدرسة ١٤٤٨ جاهز لها
           const st = stagesFromClasses(c.data.map(x => x.stage));
-          setSettings({active: 'winter', winter: st, summer: structuredClone(st)});
+          const def = SCHOOL_1448();
+          const pick = (season: Season) => st.map(x => def[season].find(d => d.name === x.name) ?? x);
+          setSettings({active: 'winter', winter: pick('winter'), summer: pick('summer')});
         }
       }
       setLoaded(true);

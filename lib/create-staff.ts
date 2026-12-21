@@ -2,7 +2,7 @@ import {supabase} from './supabase';
 
 // اسم الدالة على Supabase. «super-responder» هو الاسم التلقائي الذي تعطيه لوحة Supabase
 // إن رُفعت الدالة من المحرر دون تغيير اسمها، فنجربه إن لم توجد الدالة بالاسم الأصلي.
-const NAMES = ['bulk-create-staff', 'super-responder'];
+const NAMES = ['bulk-create-staff', 'super-responder', 'dynamic-processor'];
 
 /** يستدعي دالة إنشاء حسابات المعلمين والوكلاء والمرشدين. */
 type Reply = {data: {results?: unknown[]} | null; error: unknown};

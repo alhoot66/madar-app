@@ -258,7 +258,7 @@ export default function Today() {
 
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
-          <Link href="/timetable" style={btn}>جدول حصصي</Link>
+          <Link href="/my-timetable" style={btn}>جدولي</Link>
           <Link href="/dashboard?menu=1" style={btn}>كل الأقسام</Link>
         </div>
       </>}

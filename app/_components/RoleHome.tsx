@@ -19,7 +19,7 @@ type Props = {
 
 // أيقونة لكل قسم في الصفحة الرئيسية.
 const ICONS: Record<string, string> = {
-  '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔',
+  '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔', '/my-timetable': '🗓️',
   '/principal/admin-followup': '📋', '/principal/followup': '⚖️', '/principal/approvals': '✅', '/principal/reports': '🖨️',
   '/requests': '✍️', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
 };

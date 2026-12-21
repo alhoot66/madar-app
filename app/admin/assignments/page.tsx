@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 
-type Member = {user_id: string; full_name: string; role: string; active: boolean};
+type Member = {user_id: string; full_name: string; role: string; active: boolean; no_account?: boolean};
 type ClassRow = {id: string; name: string};
 type Subject = {id: string; name: string};
 type Assignment = {id: string; teacher_id: string; class_id: string; subject_id: string};
@@ -23,11 +23,13 @@ export default function Assignments() {
   const [pick, setPick] = useState<Record<string, {class_id: string; subject_id: string}>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [names, setNames] = useState(''); // معلمون بالاسم فقط، اسم في كل سطر
+  const [msg, setMsg] = useState('');
 
   async function load() {
     const db = supabase();
     const [m, c, s, a] = await Promise.all([
-      db.from('profiles').select('user_id,full_name,role,active').order('full_name'),
+      db.from('profiles').select('*').order('full_name'), // * حتى لا يتعطل التحميل قبل تنفيذ 041 (عمود no_account)
       db.from('classes').select('id,name').order('name'),
       db.from('subjects').select('id,name').order('name'),
       db.from('teacher_assignments').select('id,teacher_id,class_id,subject_id'),
@@ -72,6 +74,33 @@ export default function Assignments() {
     if (error) setError('تعذر الإسناد'); else { setPick(x => ({...x, [teacherId]: {class_id: p.class_id, subject_id: ''}})); load(); }
   }
 
+  async function addNames() {
+    const list = names.split(/\r?\n|،|,/).map(n => n.trim()).filter(Boolean);
+    if (list.length === 0) { setError('اكتب اسمًا واحدًا على الأقل'); return; }
+    setBusy(true); setError(''); setMsg('');
+    const {data, error} = await supabase().rpc('add_teacher_records', {p_names: list});
+    setBusy(false);
+    if (error) { setError(/add_teacher_records|function/i.test(error.message) ? 'نفّذ ملف 041 في Supabase أولًا (ضمن madar-principal-all.sql).' : error.message); return; }
+    setNames('');
+    setMsg(data ? `أُضيف ${data} ${girls ? 'معلمة' : 'معلم'}` : 'الأسماء موجودة من قبل');
+    load();
+  }
+
+  async function link(record: Member, userId: string) {
+    const target = teachers.find(x => x.user_id === userId);
+    if (!target || !confirm(`ربط «${record.full_name}» بحساب «${target.full_name}»؟ ينتقل إليه الإسناد والجدول.`)) return;
+    setBusy(true); setError('');
+    const {error} = await supabase().rpc('link_teacher_record', {p_record: record.user_id, p_user: userId});
+    setBusy(false);
+    if (error) setError(error.message); else load();
+  }
+
+  async function removeRecord(m: Member) {
+    if (!confirm(`حذف «${m.full_name}»؟ يُحذف إسناده وحصصه في الجدول.`)) return;
+    const {error} = await supabase().rpc('remove_member', {p_user_id: m.user_id});
+    if (error) setError(error.message); else load();
+  }
+
   async function unassign(a: Assignment) {
     const {error} = await supabase().from('teacher_assignments').delete().eq('id', a.id);
     if (error) setError('تعذر إلغاء الإسناد'); else load();
@@ -82,6 +111,7 @@ export default function Assignments() {
   const smallBtn: React.CSSProperties = {minHeight: 40, padding: '0 14px', borderRadius: 10, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'};
   const chip: React.CSSProperties = {display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 999, background: t.soft, fontSize: 14};
   const x: React.CSSProperties = {border: 0, background: 'none', color: '#a12222', fontSize: 16, cursor: 'pointer', padding: 0, lineHeight: 1};
+  const accounts = teachers.filter(x => !x.no_account); // معلمون انضموا بحساب، للربط اليدوي
   const missingCommon = COMMON_SUBJECTS.filter(n => !subjects.some(s => s.name === n));
 
   return (
@@ -91,6 +121,7 @@ export default function Assignments() {
         <p style={{margin: '6px 0 0'}}>{girls ? 'كل معلمة ترى فقط الفصول المسندة إليها' : 'كل معلم يرى فقط الفصول المسندة إليه'}</p>
       </div>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
+      {msg && <p role="status" style={{color: '#1d6b3a'}}>{msg}</p>}
 
       <section style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>المواد</b>
@@ -107,14 +138,29 @@ export default function Assignments() {
 
       <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>{girls ? 'المعلمات' : 'المعلمون'}</h2>
       {classes.length === 0 && <p style={{color: '#4a6072'}}>أضف الفصول أولًا من صفحة <Link href="/classes" style={{color: t.primary}}>الفصول والطلاب</Link>.</p>}
-      {teachers.length === 0 && <p style={{color: '#4a6072'}}>لم ينضم أحد بعد. أضف {girls ? 'المعلمات' : 'المعلمين'} من صفحة <Link href="/admin/teachers" style={{color: t.primary}}>{girls ? 'المعلمات' : 'المعلمون'}</Link>.</p>}
+      <section style={{...card, padding: 16, display: 'grid', gap: 10, marginBottom: 12}}>
+        <b>إضافة {girls ? 'معلمات' : 'معلمين'} بالاسم فقط</b>
+        <small style={{color: '#4a6072'}}>بدون حساب ولا رمز دعوة، لبناء التوزيع والجدول الآن. اكتب اسمًا في كل سطر. وحين {girls ? 'تنضم المعلمة' : 'ينضم المعلم'} لاحقًا بالاسم نفسه ينتقل إليه إسناده وجدوله تلقائيًا.</small>
+        <textarea rows={4} placeholder={'مثال:\nسالم زبران الحارثي\nبريك محمد بريك القرني'} value={names} onChange={e => setNames(e.target.value)} style={{...input, resize: 'vertical'}}/>
+        <button type="button" disabled={busy} onClick={addNames} style={{...smallBtn, justifySelf: 'start', border: 0, background: t.primary, color: 'white'}}>إضافة الأسماء</button>
+      </section>
+      {teachers.length === 0 && <p style={{color: '#4a6072'}}>لا يوجد {girls ? 'معلمات' : 'معلمون'} بعد. اكتب الأسماء في المربع أعلاه، أو أضف الحسابات من صفحة <Link href="/admin/teachers" style={{color: t.primary}}>{girls ? 'المعلمات' : 'المعلمون'}</Link>.</p>}
       <div style={{display: 'grid', gap: 12}}>
         {teachers.map(m => {
           const mine = assignments.filter(a => a.teacher_id === m.user_id);
           const p = pick[m.user_id] ?? {class_id: '', subject_id: ''};
           return (
             <div key={m.user_id} style={{...card, padding: 14, display: 'grid', gap: 10, opacity: m.active ? 1 : 0.65}}>
-              <b>{m.full_name}{!m.active && <small style={{color: '#a12222'}}> (موقوف)</small>}</b>
+              <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+                <b style={{flex: 1}}>{m.full_name}{!m.active && <small style={{color: '#a12222'}}> (موقوف)</small>}{m.no_account && <small style={{color: '#4a6072', fontWeight: 400}}> (بالاسم فقط — بدون حساب)</small>}</b>
+                {m.no_account && accounts.length > 0 && (
+                  <select aria-label="ربط بحساب" value="" disabled={busy} onChange={e => e.target.value && link(m, e.target.value)} style={{...input, width: 'auto', padding: 6, fontSize: 13}}>
+                    <option value="">ربط بحساب…</option>
+                    {accounts.map(x => <option key={x.user_id} value={x.user_id}>{x.full_name}</option>)}
+                  </select>
+                )}
+                {m.no_account && <button type="button" aria-label={`حذف ${m.full_name}`} onClick={() => removeRecord(m)} style={x}>×</button>}
+              </div>
               <div style={{display: 'flex', flexWrap: 'wrap', gap: 8}}>
                 {mine.length === 0 && <small style={{color: '#a12222'}}>لا يوجد إسناد — لن {girls ? 'ترى' : 'يرى'} أي فصل</small>}
                 {mine.map(a => <span key={a.id} style={chip}>{className.get(a.class_id)} — {subjectName.get(a.subject_id)}<button type="button" aria-label="إلغاء الإسناد" onClick={() => unassign(a)} style={x}>×</button></span>)}

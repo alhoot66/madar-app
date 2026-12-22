@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {PrincipalOnePage} from '../_components/PrincipalOnePage';
+import {PendingJoinsNotice} from '../_components/JoinRequests';
 import {LiveAbsences} from '../_components/LiveAbsences';
 import {WrongApp} from '../_components/WrongApp';
 import {IS_TEACHER_APP} from '../../lib/variant';
@@ -21,6 +22,7 @@ export default function PrincipalHome() {
   const deputy = profile?.role === 'deputy';
   return (
     <PrincipalOnePage theme={theme} schoolId={profile!.school_id} schoolName={profile?.schools?.name} girls={girls} deputy={deputy}>
+      {profile?.role === 'admin' && <PendingJoinsNotice girls={girls}/>}
       {profile && <div style={{marginTop: 22}}><LiveAbsences theme={theme} schoolId={profile.school_id}/></div>}
     </PrincipalOnePage>
   );

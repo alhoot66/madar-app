@@ -55,6 +55,8 @@ export default function Dashboard() {
           // فشل الانضمام بالرمز: نعيد المعلم إلى صفحة الانضمام مع السبب، لا إلى تسجيل مدرسة جديدة.
           else if (joinResult !== null) { router.replace(`/join?error=${encodeURIComponent(joinResult)}`); return; }
         }
+        // جوال دخل برابط المدرسة ولم يوافق عليه المدير بعد (أو حُذف): يعود إلى صفحة اختيار الاسم.
+        if ((error || !data) && user.is_anonymous) { router.replace('/s'); return; }
         // حساب بلا مدرسة: في «مدار للمعلمين» ينضم برمز الدعوة، وفي غيره يسجّل مدرسة جديدة.
         if (error || !data) { router.replace(IS_TEACHER_APP ? '/join' : '/register'); return; }
         if (!active) return;

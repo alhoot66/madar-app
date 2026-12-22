@@ -19,7 +19,7 @@ create table if not exists public.school_links(
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.join_requests(
+create table if not exists public.link_requests(
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools(id) on delete cascade,
   record_id uuid not null references public.profiles(user_id) on delete cascade,
@@ -28,13 +28,13 @@ create table if not exists public.join_requests(
   status text not null default 'pending' check (status in ('pending', 'rejected')),
   created_at timestamptz not null default now()
 );
-create index if not exists join_requests_school_idx on public.join_requests(school_id, status);
-create index if not exists join_requests_record_idx on public.join_requests(record_id);
+create index if not exists link_requests_school_idx on public.link_requests(school_id, status);
+create index if not exists link_requests_record_idx on public.link_requests(record_id);
 
 -- لا وصول مباشر للجدولين من التطبيق؛ كل شيء عبر الدوال أدناه.
 alter table public.school_links enable row level security;
-alter table public.join_requests enable row level security;
-revoke all on public.school_links, public.join_requests from public, anon, authenticated;
+alter table public.link_requests enable row level security;
+revoke all on public.school_links, public.link_requests from public, anon, authenticated;
 
 -- من يظهر اسمه في الرابط: كل معلم نشط. الوكيل والمدير لا يدخلان من هنا.
 create or replace function public.madar_link_eligible(p public.profiles) returns boolean
@@ -72,7 +72,7 @@ begin
   end loop;
   if p_renew then
     delete from public.school_links where school_id = v_school;
-    delete from public.join_requests where school_id = v_school;
+    delete from public.link_requests where school_id = v_school;
   end if;
   insert into public.school_links(school_id, token)
   values (v_school, replace(gen_random_uuid()::text, '-', ''))
@@ -112,7 +112,7 @@ begin
   if v_uid is null then return jsonb_build_object('status', 'none'); end if;
   if exists (select 1 from public.profiles where user_id = v_uid) then return jsonb_build_object('status', 'approved'); end if;
   select jsonb_build_object('status', r.status, 'name', p.full_name, 'num', r.num) into v
-    from public.join_requests r join public.profiles p on p.user_id = r.record_id
+    from public.link_requests r join public.profiles p on p.user_id = r.record_id
    where r.user_id = v_uid;
   return coalesce(v, jsonb_build_object('status', 'none'));
 end $$;
@@ -121,7 +121,7 @@ grant execute on function public.my_join_status() to authenticated;
 
 -- 4) المعلم يختار اسمه. طلب واحد لكل جوال؛ الاختيار الجديد يلغي السابق
 --    (برقم داخلي جديد، فلا يوافق المدير على اسم غير الذي رآه).
-create or replace function public.request_join(p_token text, p_record uuid) returns jsonb
+create or replace function public.request_link_join(p_token text, p_record uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := (select auth.uid());
@@ -135,16 +135,16 @@ begin
                   where p.user_id = p_record and p.school_id = v_school and public.madar_link_eligible(p)) then
     raise exception 'الاسم غير موجود. حدّث الصفحة واختر اسمك';
   end if;
-  delete from public.join_requests where user_id = v_uid or (school_id = v_school and created_at < now() - interval '30 days');
-  if (select count(*) from public.join_requests where school_id = v_school and status = 'pending') >= 300 then
+  delete from public.link_requests where user_id = v_uid or (school_id = v_school and created_at < now() - interval '30 days');
+  if (select count(*) from public.link_requests where school_id = v_school and status = 'pending') >= 300 then
     raise exception 'الطلبات المعلقة كثيرة. تواصل مع إدارة المدرسة';
   end if;
-  insert into public.join_requests(school_id, record_id, user_id, num)
+  insert into public.link_requests(school_id, record_id, user_id, num)
   values (v_school, p_record, v_uid, 10 + floor(random() * 90)::int);
   return public.my_join_status();
 end $$;
-revoke all on function public.request_join(text, uuid) from public, anon;
-grant execute on function public.request_join(text, uuid) to authenticated;
+revoke all on function public.request_link_join(text, uuid) from public, anon;
+grant execute on function public.request_link_join(text, uuid) to authenticated;
 
 -- 5) الطلبات المعلقة (للمدير).
 --    replaces: للاسم دخول سابق (جوال معتمد أو بريد) يتوقف عند الموافقة. rivals: عدد الطلبات الأخرى على الاسم نفسه.
@@ -155,7 +155,7 @@ begin
   return query
     select r.id, p.full_name, r.num, r.created_at, not p.no_account,
            (count(*) over (partition by r.record_id))::int - 1
-      from public.join_requests r join public.profiles p on p.user_id = r.record_id
+      from public.link_requests r join public.profiles p on p.user_id = r.record_id
      where r.school_id = public.my_school_id() and r.status = 'pending'
      order by p.full_name, r.created_at;
 end $$;
@@ -178,32 +178,32 @@ create or replace function public.decide_joins(p_ids uuid[], p_approve boolean) 
 language plpgsql security definer set search_path = '' as $$
 declare
   v_school uuid := public.my_school_id();
-  v_req public.join_requests%rowtype;
+  v_req public.link_requests%rowtype;
   v_rec public.profiles%rowtype;
   v_n int := 0;
   r record;
 begin
   if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
   if not p_approve then
-    update public.join_requests set status = 'rejected'
+    update public.link_requests set status = 'rejected'
      where id = any(p_ids) and school_id = v_school and status = 'pending';
     get diagnostics v_n = row_count;
     return v_n;
   end if;
-  if exists (select 1 from public.join_requests where id = any(p_ids) and school_id = v_school and status = 'pending'
+  if exists (select 1 from public.link_requests where id = any(p_ids) and school_id = v_school and status = 'pending'
               group by record_id having count(*) > 1) then
     raise exception 'أكثر من جوال طلب الاسم نفسه. وافق على واحد منهم فقط';
   end if;
 
-  for v_req in select * from public.join_requests
+  for v_req in select * from public.link_requests
                 where id = any(p_ids) and school_id = v_school and status = 'pending' order by id for update loop
     select * into v_rec from public.profiles where user_id = v_req.record_id and school_id = v_school for update;
     continue when not found or not public.madar_link_eligible(v_rec);
     continue when exists (select 1 from public.profiles where user_id = v_req.user_id);
 
-    delete from public.join_requests where id = v_req.id;
+    delete from public.link_requests where id = v_req.id;
     -- بقية الطلبات على الاسم نفسه تُرفض.
-    update public.join_requests set status = 'rejected' where record_id = v_req.record_id;
+    update public.link_requests set status = 'rejected' where record_id = v_req.record_id;
 
     -- no_account = true أثناء النقل حتى لا يعمل الربط التلقائي بالاسم، ثم يصبح حسابًا كاملًا.
     insert into public.profiles(user_id, school_id, full_name, role, created_at, no_account, via_link)

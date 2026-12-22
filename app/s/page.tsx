@@ -82,7 +82,7 @@ export default function SchoolLink() {
         const {error} = await db.auth.signInAnonymously();
         if (error) throw error;
       }
-      const {data, error} = await db.rpc('request_join', {p_token: token, p_record: picked.id});
+      const {data, error} = await db.rpc('request_link_join', {p_token: token, p_record: picked.id});
       if (error) throw error;
       const st = data as Status;
       setPicked(null);

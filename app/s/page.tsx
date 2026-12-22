@@ -143,7 +143,7 @@ export default function SchoolLink() {
       <div style={{display: 'grid', gap: 10}}>
         {info.teachers.map(x => <button key={x.id} type="button" onClick={() => setPicked(x)} style={big}>{x.name}</button>)}
       </div>
-      <p style={{color: '#4a6072', lineHeight: 1.9, marginBottom: 0}}>لم تجد اسمك؟ اطلب من الإدارة إضافته، أو <Link href="/login" style={{color: t.primary, fontWeight: 700}}>ادخل ببريدك</Link> إن كان لديك حساب.</p>
+      <p style={{color: '#4a6072', lineHeight: 1.9, marginBottom: 0}}>لم تجد اسمك؟ اطلب من الإدارة إضافته، وإن كان لديك بريد وكلمة مرور فـ<Link href="/login" style={{color: t.primary, fontWeight: 700}}>ادخل بهما</Link>.</p>
       {alert}
     </main>
   );

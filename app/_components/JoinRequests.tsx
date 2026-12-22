@@ -64,7 +64,7 @@ export function JoinRequests({girls, onChange}: {girls: boolean; onChange: () =>
           <div key={r.id} style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, background: 'var(--d-bg)'}}>
             <span style={{flex: 1, minWidth: 180}}><b>{r.full_name}</b> <small style={{color: '#64748b'}}>رقم الطلب {r.num}</small>
               {r.rivals > 0 && <><br/><small style={{color: '#a12222'}}>أكثر من جوال اختار هذا الاسم. اسأل صاحبه عن الرقم الظاهر عنده، ووافق على جواله فقط.</small></>}
-              {r.replaces && <><br/><small style={{color: '#a12222'}}>لهذا الاسم جوال موافق عليه من قبل. إذا وافقت يتوقف الجوال القديم.</small></>}
+              {r.replaces && <><br/><small style={{color: '#a12222'}}>صاحب هذا الاسم مسجّل من قبل. اسأله: هل هو من طلب؟ إذا وافقت يدخل من هذا الجوال ويتوقف دخوله القديم.</small></>}
             </span>
             <button type="button" disabled={busy} onClick={() => decide([r], true)} style={btn}>موافقة</button>
             <button type="button" disabled={busy} onClick={() => decide([r], false)} style={{...btn, background: 'white', color: '#a12222', border: '1px solid #cbd5e1'}}>رفض</button>

@@ -6,7 +6,8 @@
 --   1) للمدرسة رابط واحد فيه مفتاح عشوائي طويل. المدير يرسله في مجموعة المعلمين.
 --   2) المعلم يفتحه ويختار اسمه، فيُرسل طلب. قبل الموافقة لا يرى أي بيانات (لا ملف له في profiles).
 --   3) المدير يوافق (على واحد أو عدة طلبات معًا)، فيصبح جوال المعلم حسابه، ويُنقل إليه إسناده وجدوله.
---   4) إذا غيّر المعلم جواله يختار اسمه مرة أخرى، وبعد الموافقة يتوقف الجوال القديم.
+--   4) إذا غيّر المعلم جواله، أو نسي بريده وكلمة مروره، يختار اسمه، وبعد الموافقة يتوقف دخوله القديم وتبقى سجلاته.
+--   5) أصحاب رموز الدعوة الذين لم ينضموا تظهر أسماؤهم في الرابط تلقائيًا، وتُلغى رموزهم بعد الموافقة.
 -- الرابط يكشف اسم المدرسة وأسماء المعلمين فقط، ويستطيع المدير تغييره في أي وقت.
 
 -- حساب دخل برابط المدرسة (جوال)، لا ببريد وكلمة مرور.
@@ -35,10 +36,10 @@ alter table public.school_links enable row level security;
 alter table public.join_requests enable row level security;
 revoke all on public.school_links, public.join_requests from public, anon, authenticated;
 
--- من يظهر اسمه في الرابط: معلم نشط بلا حساب بريد (اسم فقط، أو دخل سابقًا من الرابط).
+-- من يظهر اسمه في الرابط: كل معلم نشط. الوكيل والمدير لا يدخلان من هنا.
 create or replace function public.madar_link_eligible(p public.profiles) returns boolean
 language sql immutable set search_path = '' as $$
-  select p.role = 'teacher' and p.active and (p.no_account or p.via_link)
+  select p.role = 'teacher' and p.active
 $$;
 revoke all on function public.madar_link_eligible(public.profiles) from public, anon, authenticated;
 
@@ -48,8 +49,27 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_school uuid := public.my_school_id();
   v_token text;
+  v_id uuid;
+  r record;
 begin
   if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  -- من له رمز دعوة لم يستخدمه يصبح اسمًا في الرابط، ومعه إسناده المحفوظ في الدعوة (033).
+  for r in select distinct on (public.madar_norm_name(i.full_name)) i.full_name, to_jsonb(i) -> 'pending_assignments' as list
+             from public.teacher_invites i
+            where i.school_id = v_school and i.used_by is null and i.role = 'teacher' and trim(i.full_name) <> ''
+              and not exists (select 1 from public.profiles p where p.school_id = v_school
+                                 and public.madar_norm_name(p.full_name) = public.madar_norm_name(i.full_name))
+            order by public.madar_norm_name(i.full_name), i.created_at desc loop
+    insert into public.profiles(user_id, school_id, full_name, role, no_account)
+    values (gen_random_uuid(), v_school, regexp_replace(trim(r.full_name), '\s+', ' ', 'g'), 'teacher', true)
+    returning user_id into v_id;
+    insert into public.teacher_assignments(school_id, teacher_id, class_id, subject_id)
+    select v_school, v_id, a.class_id, a.subject_id
+      from jsonb_to_recordset(coalesce(r.list, '[]'::jsonb)) as a(class_id uuid, subject_id uuid)
+     where exists (select 1 from public.classes c where c.id = a.class_id and c.school_id = v_school)
+       and exists (select 1 from public.subjects s where s.id = a.subject_id and s.school_id = v_school)
+    on conflict (teacher_id, class_id, subject_id) do nothing;
+  end loop;
   if p_renew then
     delete from public.school_links where school_id = v_school;
     delete from public.join_requests where school_id = v_school;
@@ -61,7 +81,7 @@ begin
   return jsonb_build_object(
     'token', v_token,
     'names', (select count(*) from public.profiles p where p.school_id = v_school and public.madar_link_eligible(p)),
-    'joined', (select count(*) from public.profiles p where p.school_id = v_school and p.via_link and p.active));
+    'joined', (select count(*) from public.profiles p where p.school_id = v_school and public.madar_link_eligible(p) and not p.no_account));
 end $$;
 revoke all on function public.school_link(boolean) from public, anon;
 grant execute on function public.school_link(boolean) to authenticated;
@@ -127,7 +147,7 @@ revoke all on function public.request_join(text, uuid) from public, anon;
 grant execute on function public.request_join(text, uuid) to authenticated;
 
 -- 5) الطلبات المعلقة (للمدير).
---    replaces: للاسم جوال معتمد من قبل. rivals: عدد الطلبات الأخرى على الاسم نفسه.
+--    replaces: للاسم دخول سابق (جوال معتمد أو بريد) يتوقف عند الموافقة. rivals: عدد الطلبات الأخرى على الاسم نفسه.
 create or replace function public.pending_joins() returns table(id uuid, full_name text, num smallint, created_at timestamptz, replaces boolean, rivals integer)
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -189,7 +209,7 @@ begin
     insert into public.profiles(user_id, school_id, full_name, role, created_at, no_account, via_link)
     values (v_req.user_id, v_school, v_rec.full_name, 'teacher', v_rec.created_at, true, true);
     if not v_rec.no_account then
-      -- جوال بديل: ننسب ما سجله المعلم من جواله القديم إليه، ثم نوقف القديم.
+      -- جوال بديل: ننسب ما سجله المعلم من دخوله القديم إليه، ثم نوقف القديم.
       perform set_config('madar.moving', '1', true);
       for r in select c.table_name, c.column_name from information_schema.columns c
                  join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
@@ -202,6 +222,10 @@ begin
     end if;
     perform public.madar_move_teacher(v_req.record_id, v_req.user_id, v_school);
     update public.profiles set no_account = false where user_id = v_req.user_id;
+    -- رمز دعوة قديم للاسم نفسه لا يبقى صالحًا.
+    delete from public.teacher_invites where school_id = v_school and used_by is null and role = 'teacher'
+       and public.madar_norm_name(full_name) = public.madar_norm_name(v_rec.full_name);
+    -- الجوال القديم يُحذف حسابه. حساب البريد يبقى بلا مدرسة، فلا يرى شيئًا ويستطيع صاحبه اختيار اسمه به.
     delete from auth.users where id = v_req.record_id and is_anonymous;
     v_n := v_n + 1;
   end loop;

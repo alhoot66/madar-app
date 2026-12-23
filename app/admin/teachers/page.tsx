@@ -3,16 +3,13 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
-import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
-import {invokeCreateStaff} from '../../../lib/create-staff';
 import {BulkStaff} from './BulkStaff';
+import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
 
 const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
-
-const JOIN_URL = 'https://madar-teacher.vercel.app/join';
 
 export default function Teachers() {
   const {ready, profile, theme: t} = useAdmin();
@@ -20,12 +17,12 @@ export default function Teachers() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [newCode, setNewCode] = useState<{full_name: string; code: string} | null>(null);
   const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
   const [role, setRole] = useState<StaffRole>('teacher');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
+  const [added, setAdded] = useState('');
   const girls = profile?.schools?.school_type === 'girls';
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
   const roleWord = (r: string) => roleLabel(r, girls);
@@ -47,17 +44,17 @@ export default function Teachers() {
   // إنشاء حساب واحد مباشرة بكلمة مرور مؤقتة (نفس دالة الإضافة الجماعية).
   async function createOne(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(''); setCreated(null); setNewCode(null);
-    // بلا بريد: رمز دعوة من 6 حروف، وصاحبه ينشئ حسابه بنفسه ببريده.
+    setBusy(true); setError(''); setCreated(null); setAdded('');
     if (!email.trim()) {
-      const {data: code, error: invErr} = await supabase().rpc('create_teacher_invite', {p_full_name: name.trim(), p_role: role});
+      // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
+      if (role !== 'teacher') { setBusy(false); setError(`حساب ${roleWord(role)} يحتاج بريدًا إلكترونيًا`); return; }
+      const {data: n, error: e1} = await supabase().rpc('add_teacher_records', {p_names: [name.trim()]});
       setBusy(false);
-      if (invErr || !code) { setError(invErr?.message || 'تعذر إنشاء رمز الدعوة'); return; }
-      setNewCode({full_name: name.trim(), code: code as string});
-      setName(''); setRole('teacher'); load();
-      return;
+      if (e1) { setError(/add_teacher_records|function/i.test(e1.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : e1.message); return; }
+      setAdded(n ? `أُضيف ${name.trim()}. ${girls ? 'تدخل' : 'يدخل'} لاحقًا برابط المدرسة.` : `${name.trim()} موجود من قبل.`);
+      setName(''); load(); return;
     }
-    const {data, error} = await invokeCreateStaff({staff: [{full_name: name.trim(), email: email.trim(), role}]});
+    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), role}]}});
     setBusy(false);
     const r = (data?.results ?? [])[0] as {status: string; temp_password?: string; message?: string} | undefined;
     if (error || !r) {
@@ -92,13 +89,6 @@ export default function Teachers() {
   function accountText(c: {full_name: string; email: string; password: string}) {
     return `السلام عليكم ${c.full_name}\nأُنشئ لك حساب في ${profile?.schools?.name ?? 'المدرسة'} على تطبيق مدار.\nالبريد: ${c.email}\nكلمة المرور المؤقتة: ${c.password}\nادخل بهما من شاشة الدخول في تطبيق مدار، وسيُطلب منك اختيار كلمة مرور جديدة.`;
   }
-  function inviteText(c: {full_name: string; code: string}) {
-    return `السلام عليكم ${c.full_name}\nرمز انضمامك إلى ${profile?.schools?.name ?? 'المدرسة'} في تطبيق مدار: ${c.code}\nافتح تطبيق مدار (أو ${JOIN_URL}) واضغط «انضم برمز الدعوة»، ثم سجّل ببريدك وكلمة مرور تختارها واكتب الرمز. الرمز صالح 7 أيام.`;
-  }
-  async function copyInvite(c: {full_name: string; code: string}, key: string) {
-    try { await navigator.clipboard.writeText(inviteText(c)); setCopied(key); setTimeout(() => setCopied(''), 2500); }
-    catch { setError('تعذر النسخ. انسخ الرمز يدويًا.'); }
-  }
   async function copyAccount() {
     if (!created) return;
     try { await navigator.clipboard.writeText(accountText(created)); setCopied('new'); setTimeout(() => setCopied(''), 2500); }
@@ -116,18 +106,23 @@ export default function Teachers() {
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
+      <Link href="/principal/share" style={{...card, display: 'block', marginTop: 18, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
+        الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا رمز ولا بريد ←
+      </Link>
+
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>إضافة {teacherWord}</b>
-        <small style={{color: '#4a6072'}}>تعرف بريده؟ يُنشأ الحساب مباشرة بكلمة مرور مؤقتة. لا تعرفه؟ اترك البريد فارغًا ويظهر لك رمز دعوة ترسله له، وهو يسجل بنفسه.</small>
+        <small style={{color: '#4a6072'}}>البريد اختياري للمعلم: بدونه يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. ومع البريد يُنشأ حساب بكلمة مرور مؤقتة تظهر لك مرة واحدة.</small>
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
-        <label>البريد الإلكتروني (اختياري)<input type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
+        <label>البريد الإلكتروني {role === 'teacher' ? '(اختياري)' : '(مطلوب)'}<input type="email" required={role !== 'teacher'} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
           <select value={role} onChange={e => setRole(e.target.value as StaffRole)} style={input}>
             {STAFF_ROLES.map(r => <option key={r} value={r}>{roleWord(r)}</option>)}
           </select>
         </label>
-        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : email.trim() ? 'إنشاء الحساب' : 'إنشاء رمز دعوة'}</button>
+        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإضافة' : 'إضافة'}</button>
       </form>
+      {added && <p role="status" style={{color: '#1d6b3a', margin: '10px 4px 0'}}>{added}</p>}
       {created && <div style={{...card, marginTop: 12, padding: 16, display: 'grid', gap: 8}}>
         <b>أُنشئ حساب {created.full_name}</b>
         <span>البريد: <span dir="ltr">{created.email}</span></span>
@@ -135,24 +130,17 @@ export default function Teachers() {
         <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
         <button type="button" onClick={copyAccount} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
       </div>}
-      {newCode && <div style={{...card, marginTop: 12, padding: 16, display: 'grid', gap: 8}}>
-        <b>رمز دعوة {newCode.full_name}</b>
-        <span dir="ltr" style={{fontSize: 30, letterSpacing: 6, fontWeight: 700, color: t.primary, textAlign: 'center'}}>{newCode.code}</span>
-        <small style={{color: '#4a6072'}}>أرسل الرسالة له. يفتح تطبيق مدار ← «انضم برمز الدعوة» ← يسجل ببريده ويكتب الرمز. صالح 7 أيام.</small>
-        <button type="button" onClick={() => copyInvite(newCode, 'code')} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'code' ? 'تم النسخ' : 'نسخ رسالة الدعوة'}</button>
-      </div>}
       <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
       {invites.length > 0 && <>
-        <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>رموز دعوة لم تُستخدم بعد</h2>
+        <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>رموز دعوة قديمة (لم تعد مستخدمة — يمكنك حذفها)</h2>
         <div style={{display: 'grid', gap: 10}}>
           {invites.map(inv => (
             <div key={inv.id} style={{...card, padding: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10}}>
               <span style={{flex: 1, minWidth: 140}}><b>{inv.full_name}</b> <small style={{color: '#4a6072'}}>({roleWord(inv.role)})</small><br/>
                 <span style={{direction: 'ltr', display: 'inline-block', fontSize: 22, letterSpacing: 4, fontWeight: 700, color: expired(inv) ? '#9fb0c0' : t.primary, textDecoration: expired(inv) ? 'line-through' : 'none'}}>{inv.code}</span><br/>
                 <small style={{color: expired(inv) ? '#a12222' : '#4a6072'}}>{expiryText(inv)}</small></span>
-              {!expired(inv) && <button type="button" onClick={() => copyInvite(inv, inv.id)} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === inv.id ? 'تم النسخ' : 'نسخ الرسالة'}</button>}
               <button type="button" onClick={() => removeInvite(inv.id)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: '#a12222'}}>حذف</button>
             </div>
           ))}

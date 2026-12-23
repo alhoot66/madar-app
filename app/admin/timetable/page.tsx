@@ -5,7 +5,7 @@ import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {PERIODS, WEEKDAYS} from '../../../lib/schedule';
 import {activeStages, periodName, periodTime, stageIndex, useBell} from '../../../lib/bell';
-import {capacityProblems, generateTimetable} from '../../../lib/timetable-gen';
+import {capacityProblems, generateTimetable, planSwap} from '../../../lib/timetable-gen';
 import {CoverLessons} from '../../_components/CoverLessons';
 
 type Member = {user_id: string; full_name: string};
@@ -121,38 +121,27 @@ function TimetableEditor() {
     return {teacher: tid, d: Number(d), p: Number(p), classes: v};
   }), [teacherAtAll]);
 
-  // نقل حصة: اضغط حصة ثم اضغط الخانة الجديدة. الخانات المتاحة بالأخضر والمتعارضة بالأحمر مع السبب.
+  // نقل حصة: اضغط حصة ثم اضغط الخانة الجديدة. إن كان المعلم مشغولًا في فصل آخر، يُبدَّل الوقتان في ذلك الفصل أيضًا.
   const [moving, setMoving] = useState<{d: number; p: number} | null>(null);
   const [warn, setWarn] = useState('');
-  function moveCheck(to: {d: number; p: number}): string {
-    if (!moving) return '';
-    const src = byId.get(draft[cell(view.id, moving.d, moving.p)]);
-    const dst = byId.get(draft[cell(view.id, to.d, to.p)]);
-    if (!src) return '';
-    const ignore = {classId: view.id, d: moving.d, p: moving.p};
-    if (blocked.has(`${src.teacher_id}|${to.d}|${to.p}`)) return `${teacherName.get(src.teacher_id)} محجوز في هذه الحصة`;
-    if (dst && blocked.has(`${dst.teacher_id}|${moving.d}|${moving.p}`)) return `التبديل يضع ${teacherName.get(dst.teacher_id)} في حصة محجوزة له`;
-    const c1 = clashClass(src.teacher_id, to.d, to.p, view.id, ignore);
-    if (c1) return `يتعارض مع حصة ${teacherName.get(src.teacher_id)} في ${className.get(c1)} (${WEEKDAYS[to.d]}، الحصة ${to.p})`;
-    if (dst) {
-      const c2 = clashClass(dst.teacher_id, moving.d, moving.p, view.id, ignore);
-      if (c2) return `التبديل يتعارض مع حصة ${teacherName.get(dst.teacher_id)} في ${className.get(c2)} (${WEEKDAYS[moving.d]}، الحصة ${moving.p})`;
-    }
-    return '';
+  function moveCheck(to: {d: number; p: number}): {why: string; others: string[]} {
+    if (!moving) return {why: '', others: []};
+    const plan = planSwap(draft, byId, view.id, moving, to, blocked);
+    if ('blockedTeacher' in plan) return {why: `${teacherName.get(plan.blockedTeacher)} محجوز ${WEEKDAYS[plan.at.d]}، الحصة ${plan.at.p}`, others: []};
+    return {why: '', others: plan.classes.slice(1)};
   }
   function dropAt(to: {d: number; p: number}) {
     if (!moving) return;
-    if (moving.d === to.d && moving.p === to.p) { setMoving(null); return; }
-    const why = moveCheck(to);
-    if (why) { setWarn(`لا يمكن النقل: ${why}`); return; }
-    const a = draft[cell(view.id, moving.d, moving.p)], b = draft[cell(view.id, to.d, to.p)];
-    setDraft(g => {
-      const n = {...g};
-      n[cell(view.id, to.d, to.p)] = a;
-      if (b) n[cell(view.id, moving.d, moving.p)] = b; else delete n[cell(view.id, moving.d, moving.p)];
-      return n;
-    });
-    setDirty(true); setMoving(null); setWarn(''); setMsg(b ? 'تم تبديل الحصتين.' : 'تم نقل الحصة.');
+    if (moving.d === to.d && moving.p === to.p) { setMoving(null); setWarn(''); return; }
+    const {why, others} = moveCheck(to);
+    const plan = planSwap(draft, byId, view.id, moving, to, blocked);
+    if ('blockedTeacher' in plan) { setWarn(`لا يمكن النقل: ${why}`); return; }
+    const swapped = !!draft[cell(view.id, to.d, to.p)];
+    setDraft(plan.grid);
+    setDirty(true); setMoving(null); setWarn('');
+    setMsg((swapped ? 'تم تبديل الحصتين.' : 'تم نقل الحصة.')
+      + (others.length ? ` ولمنع التعارض تبدّل الوقتان نفسهما أيضًا في: ${others.map(c => className.get(c)).join('، ')}.` : '')
+      + ' اضغط «اعتماد الجدول» للحفظ.');
   }
 
   const placedCount = useMemo(() => {
@@ -247,13 +236,13 @@ function TimetableEditor() {
 
   return (
     <main style={{maxWidth: 980, margin: 'auto', padding: 20}}>
-      <style>{`@media print { .no-print { display: none !important } main { max-width: none !important } }`}</style>
+      <style>{`.print-only { display: none } @media print { @page { size: A4 landscape; margin: 10mm } .no-print { display: none !important } .print-only { display: block !important } main { max-width: none !important; padding: 0 !important } table { min-width: 0 !important } * { print-color-adjust: exact; -webkit-print-color-adjust: exact } }`}</style>
       <div className="no-print" style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>جدول الحصص المدرسي</h1>
         <p style={{margin: '6px 0 0'}}>حدد عدد حصص كل مادة، ثم أنشئ الجدول تلقائيًا بلا تعارض، وعدّله، واعتمده.</p>
       </div>
-      {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
-      {msg && <p role="status" style={{color: '#1d6f6b', fontWeight: 700}}>{msg}</p>}
+      {error && <p role="alert" className="no-print" style={{color: '#a12222'}}>{error}</p>}
+      {msg && <p role="status" className="no-print" style={{color: '#1d6f6b', fontWeight: 700}}>{msg}</p>}
 
       <section className="no-print" style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>١. عدد الحصص الأسبوعية</b>
@@ -304,7 +293,7 @@ function TimetableEditor() {
         </div>
         <h2 style={{fontSize: 18, margin: '4px 6px 8px'}}>{viewLabel ?? ''}</h2>
         {view.kind === 'teacher' && <p className="no-print" style={{margin: '0 6px 8px', color: '#4a6072', fontSize: 14}}>«حجز» يمنع وضع أي حصة في هذا الوقت عند الإنشاء التلقائي أو النقل. «احجز الفارغ» تحت اليوم يحجز كل الحصص الفارغة فيه.</p>}
-        {moving && <p className="no-print" style={{margin: '0 6px 8px', fontWeight: 700}}>اختر الخانة الجديدة: الأخضر متاح، والأحمر يتعارض مع حصة {girls ? 'معلمة' : 'معلم'} آخر.</p>}
+        {moving && <p className="no-print" style={{margin: '0 6px 8px', fontWeight: 700}}>اختر الخانة الجديدة. إذا كان {girls ? 'المعلمة مشغولة' : 'المعلم مشغولًا'} في فصل آخر، يُعدَّل الفصل الآخر تلقائيًا. الأحمر وقت محجوز.</p>}
         {warn && <p role="alert" className="no-print" style={{margin: '0 6px 8px', color: '#a12222', fontWeight: 700}}>{warn}</p>}
         {conflicts.length > 0 && (
           <div role="alert" className="no-print" style={{margin: '0 6px 8px', padding: 10, borderRadius: 10, background: '#fde2e2', color: '#a12222'}}>
@@ -340,7 +329,7 @@ function TimetableEditor() {
                     const options = assignments.filter(a => a.class_id === view.id);
                     const ownClash = curA ? clashClass(curA.teacher_id, di, p.n, view.id) : undefined;
                     const isSrc = moving?.d === di && moving?.p === p.n;
-                    const why = moving && !isSrc ? moveCheck({d: di, p: p.n}) : '';
+                    const {why, others} = moving && !isSrc ? moveCheck({d: di, p: p.n}) : {why: '', others: []};
                     const bg = isSrc ? '#ffe9a8' : moving ? (why ? '#fde2e2' : '#dff5e6') : ownClash ? '#fde2e2' : cur ? t.soft : 'white';
                     return (
                       <td key={d} style={{verticalAlign: 'top'}}>
@@ -349,11 +338,12 @@ function TimetableEditor() {
                             <button type="button" onClick={() => dropAt({d: di, p: p.n})} title={why || 'متاح'}
                               style={{width: '100%', minHeight: 48, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, textAlign: 'center'}}>
                               {curA ? <><b>{subjectName.get(curA.subject_id)}</b><br/>{teacherName.get(curA.teacher_id)}</> : '—'}
-                              <br/><small style={{color: why ? '#a12222' : '#1d6f6b', fontWeight: 700}}>{isSrc ? 'إلغاء النقل' : why ? `✕ ${why}` : curA ? '✓ تبديل' : '✓ متاح'}</small>
+                              <br/><small style={{color: why ? '#a12222' : '#1d6f6b', fontWeight: 700}}>{isSrc ? 'إلغاء النقل' : why ? `✕ ${why}` : `${curA ? '✓ تبديل' : '✓ متاح'}${others.length ? ` (مع ${others.length === 1 ? 'فصل آخر' : others.length === 2 ? 'فصلين' : `${others.length} فصول`})` : ''}`}</small>
                             </button>
                           ) : (
                             <>
-                              <select aria-label={`${d} الحصة ${p.n}`} value={cur} onChange={e => {
+                              <div className="print-only" style={{minHeight: 44, textAlign: 'center', fontSize: 13}}>{curA ? <><b>{subjectName.get(curA.subject_id)}</b><br/><small>{teacherName.get(curA.teacher_id)}</small></> : '—'}</div>
+                              <select className="no-print" aria-label={`${d} الحصة ${p.n}`} value={cur} onChange={e => {
                                 const a = byId.get(e.target.value);
                                 const c = a && clashClass(a.teacher_id, di, p.n, view.id);
                                 if (a && blocked.has(`${a.teacher_id}|${di}|${p.n}`)) setWarn(`تنبيه: هذه الحصة محجوزة لـ${teacherName.get(a.teacher_id)}.`);

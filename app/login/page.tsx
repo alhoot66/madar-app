@@ -1,8 +1,9 @@
 'use client';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {readSchoolLink} from '../../lib/school-link';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // شاشة الدخول كما صممها المستخدم (2026-12-20): شعارات الوزارة يمين، إدارة التعليم وسط، الرؤية يسار.
@@ -18,7 +19,9 @@ export default function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
+  const [hasLink, setHasLink] = useState(false);
   const router = useRouter();
+  useEffect(() => { setHasLink(Boolean(readSchoolLink())); }, []);
 
   async function login(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
@@ -61,7 +64,9 @@ export default function Login() {
           </form>
           <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text}}>
             {IS_TEACHER_APP
-              ? <>وصلتك دعوة من مدرستك؟ <Link href="/join" style={{color: C.main, fontWeight: 700}}>انضم برمز الدعوة</Link></>
+              ? hasLink
+                ? <>بلا بريد ولا كلمة مرور: <Link href="/s" style={{color: C.main, fontWeight: 700}}>ادخل باختيار اسمك</Link></>
+                : 'ليس لديك بريد؟ افتح رابط مدرستك الذي أرسلته لك الإدارة، واختر اسمك.'
               : <>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}
           </p>
         </div>

@@ -33,7 +33,7 @@ function tempPassword(len = 10): string {
   return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join('');
 }
 
-type Row = {full_name: string; email: string; role: 'teacher' | 'deputy'};
+type Row = {full_name: string; email: string; role: 'teacher' | 'deputy' | 'counselor'};
 type Result = {email: string; full_name: string; role: string; status: 'created' | 'exists' | 'invalid' | 'duplicate' | 'error'; temp_password?: string; message?: string};
 
 Deno.serve(async req => {
@@ -67,7 +67,7 @@ Deno.serve(async req => {
   for (const raw of input.staff as Record<string, unknown>[]) {
     const full_name = typeof raw?.full_name === 'string' ? raw.full_name.trim().slice(0, 120) : '';
     const email = typeof raw?.email === 'string' ? raw.email.trim().toLowerCase() : '';
-    const role: Row['role'] = raw?.role === 'deputy' ? 'deputy' : 'teacher';
+    const role: Row['role'] = raw?.role === 'deputy' || raw?.role === 'counselor' ? raw.role : 'teacher';
     const base = {email, full_name, role};
     if (!full_name || !EMAIL_RE.test(email)) { results.push({...base, status: 'invalid', message: 'الاسم أو البريد غير صالح'}); continue; }
     if (seen.has(email)) { results.push({...base, status: 'duplicate', message: 'مكرر في القائمة'}); continue; }

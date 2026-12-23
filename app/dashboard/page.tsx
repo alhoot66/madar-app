@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {homeFor} from '../../lib/roles';
 import {readProfile, isOffline} from '../../lib/offline';
+import {readSchoolLink} from '../../lib/school-link';
 import {IS_TEACHER_APP} from '../../lib/variant';
 
 type Profile = {role: string; school_id: string; active: boolean; schools: {name: string; school_type: string | null} | null};
@@ -55,6 +56,8 @@ export default function Dashboard() {
           // فشل الانضمام بالرمز: نعيد المعلم إلى صفحة الانضمام مع السبب، لا إلى تسجيل مدرسة جديدة.
           else if (joinResult !== null) { router.replace(`/join?error=${encodeURIComponent(joinResult)}`); return; }
         }
+        // دخل برابط المدرسة ولم يوافق عليه المدير بعد (أو انتقل اسمه إلى جوال آخر): يعود إلى صفحة اختيار الاسم.
+        if ((error || !data) && (user.is_anonymous || (IS_TEACHER_APP && readSchoolLink()))) { router.replace('/s'); return; }
         // حساب بلا مدرسة: في «مدار للمعلمين» ينضم برمز الدعوة، وفي غيره يسجّل مدرسة جديدة.
         if (error || !data) { router.replace(IS_TEACHER_APP ? '/join' : '/register'); return; }
         if (!active) return;

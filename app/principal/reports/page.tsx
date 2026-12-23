@@ -4,6 +4,7 @@ import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
 import {monthLocal, monthEnd, schoolDaysBetween, todayLocal, dayStartIso, nextDayStartIso} from '../../../lib/dates';
 import {downloadCsv} from '../../../lib/csv';
+import {roleLabel} from '../../../lib/roles';
 import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
 
@@ -80,7 +81,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
   const studentsOf = (cid: string) => students.filter(s => s.class_id === cid);
   const className = useMemo(() => new Map(classes.map(c => [c.id, c.name])), [classes]);
   const classOf = useMemo(() => new Map(students.map(s => [s.id, s.class_id])), [students]);
-  const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : r === 'admin' ? (girls ? 'مديرة' : 'مدير') : (girls ? 'معلمة' : 'معلم');
+  const roleWord = (r: string) => roleLabel(r, girls);
   const lastDay = month === monthLocal() ? todayLocal() : monthEnd(month);
   const schoolDays = schoolDaysBetween(`${month}-01`, lastDay < `${month}-01` ? `${month}-01` : lastDay);
 

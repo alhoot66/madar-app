@@ -84,6 +84,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
       {href: '/classes', label: 'الفصول'},
       {href: '/principal/followup?view=attendance', label: 'الغياب'},
       {href: '/principal/followup', label: 'السلوك'},
+      {href: '/principal/exams', label: 'الاختبارات'},
     ]},
     {title: 'المدرسة', items: [
       {href: '/admin', label: 'بيانات المدرسة'},

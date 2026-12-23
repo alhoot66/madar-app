@@ -4,7 +4,23 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {fetchAll} from '../../lib/fetch-all';
 import {useSchool} from '../../lib/useSchool';
+import {isManager} from '../../lib/roles';
 import {REQUEST_COLUMNS, REQUEST_TYPES, STATUS, typeLabel, type ApprovalRequest} from '../../lib/approvals';
+
+const NO_SCHOOL = 'حسابك غير مرتبط بمدرسة بعد، لذلك لا يمكن إرسال الطلب. يجب أن ينشئ المدير المدرسة في مدار أولًا ثم يضيفك معلمًا فيها.';
+
+/** رسالة واضحة حسب سبب رفض قاعدة البيانات، بدل رسالة عامة. */
+function sendErrorMessage(e: {code?: string; message?: string; details?: string | null}): string {
+  const msg = `${e.message ?? ''} ${e.details ?? ''}`;
+  if (e.code === '42501' || /row-level security/i.test(msg))
+    return 'لم تقبل قاعدة البيانات الطلب لأن حسابك غير مرتبط بهذه المدرسة (أو الحساب موقوف). اطلب من المدير التأكد من إضافتك معلمًا في مدرسته.';
+  if (e.code === '42P01' || /does not exist/i.test(msg))
+    return 'خدمة الطلبات غير مفعّلة في قاعدة البيانات بعد. على المسؤول تنفيذ ملف madar-principal-all.sql في Supabase.';
+  if (e.code === '23502' || e.code === '23514' || e.code === '23503')
+    return `جدول الطلبات في قاعدة البيانات يحتاج تحديثًا. على المسؤول تنفيذ ملف madar-principal-all.sql في Supabase. (التفاصيل: ${e.message ?? e.code})`;
+  if (/fetch|network/i.test(msg)) return 'لا يوجد اتصال بالإنترنت. تأكد من الاتصال ثم أعد الإرسال.';
+  return `تعذر إرسال الطلب. أبلغ المدير بهذه الرسالة: ${e.message || e.code || 'خطأ غير معروف'}`;
+}
 
 /** «طلب اعتماد»: المعلم يرسل طلبًا إلى المدير أو الوكيل ويتابع حالته. */
 export default function Requests() {
@@ -29,13 +45,16 @@ export default function Requests() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!profile) return;
-    setBusy(true); setError(''); setSent(false);
+    setSent(false);
+    if (!profile.school_id) { setError(NO_SCHOOL); return; }
+    setBusy(true); setError('');
     const {data: {user}} = await supabase().auth.getUser();
+    if (!user) { setBusy(false); setError('انتهت جلسة الدخول. سجّل الدخول من جديد ثم أعد الإرسال.'); return; }
     const {error} = await supabase().from('approval_requests').insert({
-      school_id: profile.school_id, requested_by: user?.id, request_type: type, title: title.trim(), details: details.trim() || null, status: 'pending',
+      school_id: profile.school_id, requested_by: user.id, request_type: type, title: title.trim(), details: details.trim() || null, status: 'pending',
     });
     setBusy(false);
-    if (error) { setError('تعذر إرسال الطلب. حاول مرة أخرى، أو أبلغ المدير.'); return; }
+    if (error) { console.error('approval_requests insert', error); setError(sendErrorMessage(error)); return; }
     setTitle(''); setDetails(''); setSent(true); load();
   }
 
@@ -48,13 +67,14 @@ export default function Requests() {
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const fmt = (s?: string | null) => s ? new Date(s).toLocaleDateString('ar-SA') : '';
-  const manager = profile?.role === 'admin' || profile?.role === 'deputy';
+  const manager = isManager(profile?.role);
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>طلب اعتماد</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
+      {!profile?.school_id && <p role="alert" style={{background: '#fff4e5', color: '#8a4b00', borderRadius: 12, padding: 12, marginTop: 14}}>{NO_SCHOOL}</p>}
       <form onSubmit={submit} style={{background: 'white', borderRadius: 16, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <label>نوع الطلب<select value={type} onChange={e => setType(e.target.value)} style={input}>{REQUEST_TYPES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
         <label>العنوان<input required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} placeholder="مثال: استئذان يوم الأحد القادم" style={input}/></label>

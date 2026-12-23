@@ -17,5 +17,5 @@ export const teacherTheme: Theme = boys;
 export const principalTheme: Theme = madar;
 
 export function themeForRole(role?: string | null): Theme {
-  return role === 'admin' || role === 'deputy' ? principalTheme : teacherTheme;
+  return role === 'admin' || role === 'deputy' || role === 'counselor' ? principalTheme : teacherTheme;
 }

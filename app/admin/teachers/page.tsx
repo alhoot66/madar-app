@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
+import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
@@ -17,13 +18,14 @@ export default function Teachers() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
-  const [role, setRole] = useState<'teacher' | 'deputy'>('teacher');
+  const [role, setRole] = useState<StaffRole>('teacher');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
+  const [added, setAdded] = useState('');
   const girls = profile?.schools?.school_type === 'girls';
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
-  const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : r === 'admin' ? (girls ? 'مديرة' : 'مدير') : (girls ? 'معلمة' : 'معلم');
+  const roleWord = (r: string) => roleLabel(r, girls);
   const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
   const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
 
@@ -42,7 +44,16 @@ export default function Teachers() {
   // إنشاء حساب واحد مباشرة بكلمة مرور مؤقتة (نفس دالة الإضافة الجماعية).
   async function createOne(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(''); setCreated(null);
+    setBusy(true); setError(''); setCreated(null); setAdded('');
+    if (!email.trim()) {
+      // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
+      if (role !== 'teacher') { setBusy(false); setError(`حساب ${roleWord(role)} يحتاج بريدًا إلكترونيًا`); return; }
+      const {data: n, error: e1} = await supabase().rpc('add_teacher_records', {p_names: [name.trim()]});
+      setBusy(false);
+      if (e1) { setError(/add_teacher_records|function/i.test(e1.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : e1.message); return; }
+      setAdded(n ? `أُضيف ${name.trim()}. ${girls ? 'تدخل' : 'يدخل'} لاحقًا برابط المدرسة.` : `${name.trim()} موجود من قبل.`);
+      setName(''); load(); return;
+    }
     const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), role}]}});
     setBusy(false);
     const r = (data?.results ?? [])[0] as {status: string; temp_password?: string; message?: string} | undefined;
@@ -95,19 +106,23 @@ export default function Teachers() {
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
+      <Link href="/principal/share" style={{...card, display: 'block', marginTop: 18, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
+        الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا رمز ولا بريد ←
+      </Link>
+
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>إضافة {teacherWord}</b>
-        <small style={{color: '#4a6072'}}>يُنشأ الحساب مباشرة بكلمة مرور مؤقتة، تظهر لك مرة واحدة لترسلها. يُطلب تغييرها عند أول دخول.</small>
+        <small style={{color: '#4a6072'}}>البريد اختياري للمعلم: بدونه يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. ومع البريد يُنشأ حساب بكلمة مرور مؤقتة تظهر لك مرة واحدة.</small>
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
-        <label>البريد الإلكتروني<input required type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
+        <label>البريد الإلكتروني {role === 'teacher' ? '(اختياري)' : '(مطلوب)'}<input type="email" required={role !== 'teacher'} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
-          <select value={role} onChange={e => setRole(e.target.value as 'teacher' | 'deputy')} style={input}>
-            <option value="teacher">{girls ? 'معلمة' : 'معلم'}</option>
-            <option value="deputy">{girls ? 'وكيلة' : 'وكيل'}</option>
+          <select value={role} onChange={e => setRole(e.target.value as StaffRole)} style={input}>
+            {STAFF_ROLES.map(r => <option key={r} value={r}>{roleWord(r)}</option>)}
           </select>
         </label>
-        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : 'إنشاء الحساب'}</button>
+        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإضافة' : 'إضافة'}</button>
       </form>
+      {added && <p role="status" style={{color: '#1d6b3a', margin: '10px 4px 0'}}>{added}</p>}
       {created && <div style={{...card, marginTop: 12, padding: 16, display: 'grid', gap: 8}}>
         <b>أُنشئ حساب {created.full_name}</b>
         <span>البريد: <span dir="ltr">{created.email}</span></span>

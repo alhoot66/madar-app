@@ -19,7 +19,7 @@ export default function PrincipalHome() {
   if (!ready || !manager) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   if (IS_TEACHER_APP) return <WrongApp/>;
   const girls = profile?.schools?.school_type === 'girls';
-  const deputy = profile?.role === 'deputy';
+  const deputy = profile?.role === 'deputy' || profile?.role === 'counselor';
   return (
     <PrincipalOnePage theme={theme} schoolId={profile!.school_id} schoolName={profile?.schools?.name} girls={girls} deputy={deputy}>
       {profile?.role === 'admin' && <PendingJoinsNotice girls={girls}/>}

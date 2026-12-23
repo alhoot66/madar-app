@@ -4,6 +4,7 @@ import {useRouter, useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
+import {isManager} from '../../../lib/roles';
 import {parseNames, splitNew} from '../../../lib/names';
 import {StudentComment} from './StudentComment';
 import {normalizePhone, showPhone} from '../../../lib/phone';
@@ -19,7 +20,7 @@ function ClassStudents() {
   const id = useSearchParams().get('id') ?? '';
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const canManage = profile?.role === 'admin' || profile?.role === 'deputy';
+  const canManage = isManager(profile?.role);
   const [editingName, setEditingName] = useState<string | null>(null);
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);

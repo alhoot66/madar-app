@@ -1,6 +1,7 @@
 // قراءة قائمة المعلمين الملصوقة من Excel أو نور أو مدرستي (أعمدة مفصولة بـ Tab أو فاصلة).
 
-export type StaffRole = 'teacher' | 'deputy';
+import type {StaffRole} from './roles';
+export type {StaffRole};
 export type ParsedStaff = {full_name: string; email: string; role: StaffRole; state: 'new' | 'invalid' | 'duplicate'};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,6 +15,7 @@ const matches = (cell: string, list: string[]) => { const c = norm(cell); return
 const isHeader = (cell: string, list: string[]) => { const c = norm(cell); return list.some(h => c === h || c.startsWith(h + ' ') || c.startsWith(h + '(')); };
 
 export function roleFromText(s: string): StaffRole {
+  if (/مرشد|موجه|counsel/i.test(s)) return 'counselor';
   return /وكيل|deputy|vice/i.test(s) ? 'deputy' : 'teacher';
 }
 
@@ -58,7 +60,7 @@ export function parseStaff(text: string): ParsedStaff[] {
     // أول عمود فيه حروف (عربية أو لاتينية) وليس بريدًا ولا رقمًا.
     for (let i = 0; i < width && nameCol < 0; i++) {
       if (i === emailCol) continue;
-      if (rows.some(r => r[i] && /[؀-ۿa-zA-Z]/.test(r[i]) && !r[i].includes('@') && !/وكيل|معلم/.test(r[i]))) nameCol = i;
+      if (rows.some(r => r[i] && /[؀-ۿa-zA-Z]/.test(r[i]) && !r[i].includes('@') && !/وكيل|معلم|مرشد|موجه/.test(r[i]))) nameCol = i;
     }
   }
 
@@ -67,10 +69,10 @@ export function parseStaff(text: string): ParsedStaff[] {
     const full_name = (nameCol >= 0 ? r[nameCol] : '')?.replace(/\s+/g, ' ').trim() ?? '';
     const email = (emailCol >= 0 ? r[emailCol] : '')?.trim().toLowerCase() ?? '';
     const role = roleCol >= 0 ? roleFromText(r[roleCol] ?? '') : roleFromText(r.filter((_, i) => i !== nameCol && i !== emailCol).join(' '));
-    // بلا بريد: يُضاف المعلم بالاسم فقط (يدخل لاحقًا برابط المدرسة). الوكيل يحتاج بريدًا.
+    // بلا بريد: يُضاف المعلم بالاسم فقط (يدخل لاحقًا برابط المدرسة). الوكيل والمرشد يحتاجان بريدًا.
     const key = email || `name:${full_name}`;
     let state: ParsedStaff['state'] = 'new';
-    if (!full_name || (email && !EMAIL_RE.test(email)) || (!email && role === 'deputy')) state = 'invalid';
+    if (!full_name || (email && !EMAIL_RE.test(email)) || (!email && role !== 'teacher')) state = 'invalid';
     else if (seen.has(key)) state = 'duplicate';
     else seen.add(key);
     return {full_name, email, role, state};

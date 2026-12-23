@@ -2,6 +2,7 @@
 import {useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {parseStaff, type ParsedStaff, type StaffRole} from '../../../lib/staff-paste';
+import {roleLabel, STAFF_ROLES} from '../../../lib/roles';
 import {downloadCsv} from '../../../lib/csv';
 import type {Theme} from '../../../lib/theme';
 
@@ -24,12 +25,12 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
 
   const rows = useMemo(() => parseStaff(text).map((r, i) => {
     const role = roles[i] ?? r.role;
-    // تغيير الدور إلى وكيل لصف بلا بريد يجعله غير صالح (الوكيل يحتاج بريدًا).
-    return {...r, role, state: r.state === 'new' && !r.email && role === 'deputy' ? 'invalid' as const : r.state};
+    // تغيير الدور إلى وكيل أو مرشد لصف بلا بريد يجعله غير صالح (كلاهما يحتاج بريدًا).
+    return {...r, role, state: r.state === 'new' && !r.email && role !== 'teacher' ? 'invalid' as const : r.state};
   }), [text, roles]);
   const valid = rows.filter(r => r.state === 'new');
   const created = (results ?? []).filter(r => r.status === 'created');
-  const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : (girls ? 'معلمة' : 'معلم');
+  const roleWord = (r: string) => roleLabel(r, girls);
 
   async function submit() {
     if (!valid.length) return;
@@ -44,9 +45,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
       out.push(...namesOnly.map(r => ({email: '', full_name: r.full_name, role: 'teacher', status: 'named'})));
     }
     if (withEmail.length) {
-      const {data, error} = await supabase().functions.invoke('bulk-create-staff', {
-        body: {staff: withEmail.map(({full_name, email, role}) => ({full_name, email, role}))},
-      });
+      const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: withEmail.map(({full_name, email, role}) => ({full_name, email, role}))}});
       if (error || !data?.results) {
         let msg = 'تعذر الاتصال بدالة الإنشاء. تأكد من نشر bulk-create-staff في Supabase.';
         try { const body = await (error as {context?: Response})?.context?.json(); if (body?.error) msg = body.error; } catch {}
@@ -109,7 +108,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
             placeholder={'الاسم\tالبريد الإلكتروني (اختياري)\tالدور\nمحمد أحمد\t\tمعلم\nسعد علي\ts.ali@example.com\tوكيل'}
             style={{width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 15}}/>
         </label>
-        <small style={{color: '#4a6072'}}>يكفي عمود الأسماء (اسم في كل سطر). البريد اختياري: من ليس له بريد يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. الوكيل يحتاج بريدًا.</small>
+        <small style={{color: '#4a6072'}}>يكفي عمود الأسماء (اسم في كل سطر). البريد اختياري: من ليس له بريد يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. الوكيل والمرشد الطلابي يحتاجان بريدًا.</small>
         {rows.length > 0 && <>
           <small>جديد: {valid.length} · غير صالح: {rows.filter(r => r.state === 'invalid').length} · مكرر: {rows.filter(r => r.state === 'duplicate').length}</small>
           <div style={{overflowX: 'auto', maxHeight: 360}}>
@@ -120,7 +119,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
                   <td style={cell}>{r.full_name || '—'}</td>
                   <td style={{...cell, direction: 'ltr'}}>{r.email || '—'}</td>
                   <td style={cell}><select value={r.role} disabled={r.state !== 'new'} onChange={e => setRoles({...roles, [i]: e.target.value as StaffRole})} style={{fontFamily: 'inherit', padding: 4}}>
-                    <option value="teacher">{roleWord('teacher')}</option><option value="deputy">{roleWord('deputy')}</option></select></td>
+                    {STAFF_ROLES.map(x => <option key={x} value={x}>{roleWord(x)}</option>)}</select></td>
                   <td style={{...cell, color: STATE_LABEL[r.state][1], fontWeight: 700}}>{STATE_LABEL[r.state][0]}</td>
                 </tr>
               ))}</tbody>

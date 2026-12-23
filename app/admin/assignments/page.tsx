@@ -25,6 +25,7 @@ export default function Assignments() {
   const [busy, setBusy] = useState(false);
   const [names, setNames] = useState(''); // معلمون بالاسم فقط، اسم في كل سطر
   const [msg, setMsg] = useState('');
+  const [invited, setInvited] = useState<string[]>([]); // أسماء أصحاب رموز الدعوة الذين لم ينضموا
 
   async function load() {
     const db = supabase();
@@ -39,6 +40,11 @@ export default function Assignments() {
     setClasses(c.data ?? []);
     setSubjects(s.data ?? []);
     setAssignments(a.data ?? []);
+    // من أُضيف برمز دعوة ولم ينضم بعد، وليس له اسم في التوزيع: نعرض زرًا لإضافته بالاسم.
+    const inv = await db.from('teacher_invites').select('full_name,role').is('used_by', null);
+    const norm = (n: string) => n.trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    const have = new Set((m.data ?? []).map(x => norm(x.full_name)));
+    setInvited([...new Set((inv.data ?? []).filter(x => (x.role ?? 'teacher') === 'teacher').map(x => x.full_name.trim()))].filter(n => n && !have.has(norm(n))));
   }
   useEffect(() => { if (ready) load(); }, [ready]);
 
@@ -74,14 +80,14 @@ export default function Assignments() {
     if (error) setError('تعذر الإسناد'); else { setPick(x => ({...x, [teacherId]: {class_id: p.class_id, subject_id: ''}})); load(); }
   }
 
-  async function addNames() {
-    const list = names.split(/\r?\n|،|,/).map(n => n.trim()).filter(Boolean);
+  async function addNames(given?: string[]) {
+    const list = given ?? names.split(/\r?\n|،|,/).map(n => n.trim()).filter(Boolean);
     if (list.length === 0) { setError('اكتب اسمًا واحدًا على الأقل'); return; }
     setBusy(true); setError(''); setMsg('');
     const {data, error} = await supabase().rpc('add_teacher_records', {p_names: list});
     setBusy(false);
     if (error) { setError(/add_teacher_records|function/i.test(error.message) ? 'نفّذ ملف 041 في Supabase أولًا (ضمن madar-principal-all.sql).' : error.message); return; }
-    setNames('');
+    if (!given) setNames('');
     setMsg(data ? `أُضيف ${data} ${girls ? 'معلمة' : 'معلم'}` : 'الأسماء موجودة من قبل');
     load();
   }
@@ -138,11 +144,18 @@ export default function Assignments() {
 
       <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>{girls ? 'المعلمات' : 'المعلمون'}</h2>
       {classes.length === 0 && <p style={{color: '#4a6072'}}>أضف الفصول أولًا من صفحة <Link href="/classes" style={{color: t.primary}}>الفصول والطلاب</Link>.</p>}
+      {invited.length > 0 && (
+        <section style={{...card, padding: 16, display: 'grid', gap: 10, marginBottom: 12, border: `2px solid ${t.primary}`}}>
+          <b>{invited.length} {girls ? 'معلمة أُضيفت' : 'معلم أُضيفوا'} برمز دعوة ولم {girls ? 'ينضممن' : 'ينضموا'} بعد</b>
+          <small style={{color: '#4a6072'}}>{invited.join('، ')}</small>
+          <button type="button" disabled={busy} onClick={() => addNames(invited)} style={{...smallBtn, justifySelf: 'start', border: 0, background: t.primary, color: 'white'}}>أضفهم للتوزيع والجدول الآن</button>
+        </section>
+      )}
       <section style={{...card, padding: 16, display: 'grid', gap: 10, marginBottom: 12}}>
         <b>إضافة {girls ? 'معلمات' : 'معلمين'} بالاسم فقط</b>
         <small style={{color: '#4a6072'}}>بدون حساب ولا رمز دعوة، لبناء التوزيع والجدول الآن. اكتب اسمًا في كل سطر. وحين {girls ? 'تنضم المعلمة' : 'ينضم المعلم'} لاحقًا بالاسم نفسه ينتقل إليه إسناده وجدوله تلقائيًا.</small>
         <textarea rows={4} placeholder={'مثال:\nسالم زبران الحارثي\nبريك محمد بريك القرني'} value={names} onChange={e => setNames(e.target.value)} style={{...input, resize: 'vertical'}}/>
-        <button type="button" disabled={busy} onClick={addNames} style={{...smallBtn, justifySelf: 'start', border: 0, background: t.primary, color: 'white'}}>إضافة الأسماء</button>
+        <button type="button" disabled={busy} onClick={() => addNames()} style={{...smallBtn, justifySelf: 'start', border: 0, background: t.primary, color: 'white'}}>إضافة الأسماء</button>
       </section>
       {teachers.length === 0 && <p style={{color: '#4a6072'}}>لا يوجد {girls ? 'معلمات' : 'معلمون'} بعد. اكتب الأسماء في المربع أعلاه، أو أضف الحسابات من صفحة <Link href="/admin/teachers" style={{color: t.primary}}>{girls ? 'المعلمات' : 'المعلمون'}</Link>.</p>}
       <div style={{display: 'grid', gap: 12}}>

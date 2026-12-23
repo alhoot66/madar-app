@@ -95,6 +95,10 @@ export default function Teachers() {
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
+      <Link href="/principal/share" style={{...card, display: 'block', marginTop: 18, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
+        الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا رمز ولا بريد ←
+      </Link>
+
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>إضافة {teacherWord}</b>
         <small style={{color: '#4a6072'}}>يُنشأ الحساب مباشرة بكلمة مرور مؤقتة، تظهر لك مرة واحدة لترسلها. يُطلب تغييرها عند أول دخول.</small>

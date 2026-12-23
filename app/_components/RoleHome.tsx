@@ -27,6 +27,14 @@ const ICONS: Record<string, string> = {
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */
 export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, groups = [], children}: Props) {
   const router = useRouter();
+  async function signOut() {
+    const db = supabase();
+    const {data: {session}} = await db.auth.getSession();
+    // من دخل برابط المدرسة ليس له بريد يعود به: الخروج يحتاج موافقة المدير من جديد.
+    if (session?.user.is_anonymous && !confirm('إذا خرجت ستحتاج إلى اختيار اسمك وموافقة المدير مرة أخرى. هل تريد الخروج؟')) return;
+    await db.auth.signOut();
+    router.replace('/login');
+  }
   return (
     <main style={{maxWidth: 950, margin: 'auto', padding: 30}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '22px 24px'}}>
@@ -68,7 +76,7 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
             : <div key={m.label} style={{...box, opacity: .55}}>{inner}</div>;
         })}
       </div>
-      <button style={{marginTop: 28}} onClick={async () => { await supabase().auth.signOut(); router.replace('/login'); }}>تسجيل الخروج</button>
+      <button style={{marginTop: 28}} onClick={signOut}>تسجيل الخروج</button>
       {APP_VERSION && <p style={{marginTop: 18, fontSize: 12, opacity: .6}}>الإصدار {APP_VERSION}</p>}
     </main>
   );

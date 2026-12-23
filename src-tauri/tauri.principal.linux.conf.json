@@ -1,0 +1,13 @@
+{
+  "productName": "madar-principal",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/principal.desktop"
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    }
+  }
+}

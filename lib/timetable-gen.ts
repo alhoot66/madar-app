@@ -145,3 +145,31 @@ export function generateTimetable(assignments: GenAssignment[], days: number, pe
   });
   return {placements, unplaced: unplacedBy, penalty: best?.penalty ?? 0};
 }
+
+type SwapAssignment = {id: string; teacher_id: string; class_id: string};
+export type SwapSlot = {d: number; p: number};
+export type SwapPlan = {grid: Record<string, string>; classes: string[]} | {blockedTeacher: string; at: SwapSlot};
+
+// تبديل خانتين في فصل. إن كان المعلم مشغولًا في فصل آخر في الوقت الجديد، تُبدَّل الخانتان نفسهما
+// في ذلك الفصل أيضًا، وهكذا حتى لا يبقى تعارض. لا يمنع التبديل إلا وقت محجوز لمعلم.
+export function planSwap(grid: Record<string, string>, byId: Map<string, SwapAssignment>, classId: string, from: SwapSlot, to: SwapSlot, blocked: Set<string>): SwapPlan {
+  const key = (c: string, s: SwapSlot) => `${c}|${s.d}|${s.p}`;
+  const teacherIn = (c: string, s: SwapSlot) => byId.get(grid[key(c, s)])?.teacher_id;
+  const classIds = [...new Set(Object.keys(grid).map(k => k.split('|')[0]))];
+  const classes = [classId];
+  for (let i = 0; i < classes.length; i++) {
+    for (const [a, b] of [[from, to], [to, from]]) {
+      const teacher = teacherIn(classes[i], a);
+      if (!teacher) continue;
+      if (blocked.has(`${teacher}|${b.d}|${b.p}`)) return {blockedTeacher: teacher, at: b};
+      for (const c of classIds) if (!classes.includes(c) && teacherIn(c, b) === teacher) classes.push(c);
+    }
+  }
+  const next = {...grid};
+  for (const c of classes) {
+    const x = grid[key(c, from)], y = grid[key(c, to)];
+    if (y) next[key(c, from)] = y; else delete next[key(c, from)];
+    if (x) next[key(c, to)] = x; else delete next[key(c, to)];
+  }
+  return {grid: next, classes};
+}

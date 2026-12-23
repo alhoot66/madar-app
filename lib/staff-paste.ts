@@ -10,6 +10,8 @@ const ROLE_HEADERS = ['الدور', 'الوظيفة', 'العمل الحالي',
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const matches = (cell: string, list: string[]) => { const c = norm(cell); return list.some(h => c === h || c.includes(h)); };
+// للعناوين فقط: مطابقة كاملة أو بداية الخلية، حتى لا يُحسب اسم مثل «قاسم» عنوانًا.
+const isHeader = (cell: string, list: string[]) => { const c = norm(cell); return list.some(h => c === h || c.startsWith(h + ' ') || c.startsWith(h + '(')); };
 
 export function roleFromText(s: string): StaffRole {
   return /وكيل|deputy|vice/i.test(s) ? 'deputy' : 'teacher';
@@ -37,7 +39,7 @@ export function parseStaff(text: string): ParsedStaff[] {
   // أعمدة الاسم والبريد والدور: من صف العناوين إن وجد، وإلا بالتخمين.
   let nameCol = -1, emailCol = -1, roleCol = -1;
   const head = rows[0];
-  if (head.some(c => matches(c, EMAIL_HEADERS) || matches(c, NAME_HEADERS)) && !head.some(c => EMAIL_RE.test(c))) {
+  if (head.some(c => isHeader(c, EMAIL_HEADERS) || isHeader(c, NAME_HEADERS)) && !head.some(c => EMAIL_RE.test(c))) {
     emailCol = head.findIndex(c => matches(c, EMAIL_HEADERS));
     nameCol = head.findIndex((c, i) => i !== emailCol && matches(c, NAME_HEADERS));
     roleCol = head.findIndex((c, i) => i !== emailCol && i !== nameCol && matches(c, ROLE_HEADERS));
@@ -65,10 +67,12 @@ export function parseStaff(text: string): ParsedStaff[] {
     const full_name = (nameCol >= 0 ? r[nameCol] : '')?.replace(/\s+/g, ' ').trim() ?? '';
     const email = (emailCol >= 0 ? r[emailCol] : '')?.trim().toLowerCase() ?? '';
     const role = roleCol >= 0 ? roleFromText(r[roleCol] ?? '') : roleFromText(r.filter((_, i) => i !== nameCol && i !== emailCol).join(' '));
+    // بلا بريد: يُضاف المعلم بالاسم فقط (يدخل لاحقًا برابط المدرسة). الوكيل يحتاج بريدًا.
+    const key = email || `name:${full_name}`;
     let state: ParsedStaff['state'] = 'new';
-    if (!full_name || !EMAIL_RE.test(email)) state = 'invalid';
-    else if (seen.has(email)) state = 'duplicate';
-    else seen.add(email);
+    if (!full_name || (email && !EMAIL_RE.test(email)) || (!email && role === 'deputy')) state = 'invalid';
+    else if (seen.has(key)) state = 'duplicate';
+    else seen.add(key);
     return {full_name, email, role, state};
   });
 }

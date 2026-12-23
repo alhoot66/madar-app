@@ -10,7 +10,7 @@ type Result = {email: string; full_name: string; role: string; status: string; t
 const STATE_LABEL: Record<ParsedStaff['state'], [string, string]> = {
   new: ['جديد', '#1f6b45'], invalid: ['غير صالح', '#a12222'], duplicate: ['مكرر', '#b26a00'],
 };
-const STATUS_LABEL: Record<string, string> = {created: 'أُنشئ', exists: 'مسجّل مسبقًا', invalid: 'غير صالح', duplicate: 'مكرر', error: 'خطأ'};
+const STATUS_LABEL: Record<string, string> = {named: 'أُضيف بالاسم', created: 'أُنشئ', exists: 'مسجّل مسبقًا', invalid: 'غير صالح', duplicate: 'مكرر', error: 'خطأ'};
 
 /** إضافة جماعية: لصق قائمة من Excel أو نور أو مدرستي وإنشاء الحسابات دفعة واحدة. */
 export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boolean; onDone: () => void}) {
@@ -22,7 +22,11 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
   const [results, setResults] = useState<Result[] | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const rows = useMemo(() => parseStaff(text).map((r, i) => ({...r, role: roles[i] ?? r.role})), [text, roles]);
+  const rows = useMemo(() => parseStaff(text).map((r, i) => {
+    const role = roles[i] ?? r.role;
+    // تغيير الدور إلى وكيل لصف بلا بريد يجعله غير صالح (الوكيل يحتاج بريدًا).
+    return {...r, role, state: r.state === 'new' && !r.email && role === 'deputy' ? 'invalid' as const : r.state};
+  }), [text, roles]);
   const valid = rows.filter(r => r.state === 'new');
   const created = (results ?? []).filter(r => r.status === 'created');
   const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : (girls ? 'معلمة' : 'معلم');
@@ -31,16 +35,27 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
     if (!valid.length) return;
     if (valid.length > 200) { setError('الحد 200 حساب في المرة الواحدة'); return; }
     setBusy(true); setError('');
-    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {
-      body: {staff: valid.map(({full_name, email, role}) => ({full_name, email, role}))},
-    });
-    setBusy(false);
-    if (error || !data?.results) {
-      let msg = 'تعذر الاتصال بدالة الإنشاء. تأكد من نشر bulk-create-staff في Supabase.';
-      try { const body = await (error as {context?: Response})?.context?.json(); if (body?.error) msg = body.error; } catch {}
-      setError(msg); return;
+    const withEmail = valid.filter(r => r.email), namesOnly = valid.filter(r => !r.email);
+    const out: Result[] = [];
+    // بلا بريد: أسماء فقط، تظهر في التوزيع والجدول ورابط المدرسة.
+    if (namesOnly.length) {
+      const {error} = await supabase().rpc('add_teacher_records', {p_names: namesOnly.map(r => r.full_name)});
+      if (error) { setBusy(false); setError(/add_teacher_records|function/i.test(error.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : error.message); return; }
+      out.push(...namesOnly.map(r => ({email: '', full_name: r.full_name, role: 'teacher', status: 'named'})));
     }
-    setResults(data.results as Result[]);
+    if (withEmail.length) {
+      const {data, error} = await supabase().functions.invoke('bulk-create-staff', {
+        body: {staff: withEmail.map(({full_name, email, role}) => ({full_name, email, role}))},
+      });
+      if (error || !data?.results) {
+        let msg = 'تعذر الاتصال بدالة الإنشاء. تأكد من نشر bulk-create-staff في Supabase.';
+        try { const body = await (error as {context?: Response})?.context?.json(); if (body?.error) msg = body.error; } catch {}
+        setBusy(false); setError(out.length ? `أُضيفت الأسماء بلا بريد (${out.length})، لكن ${msg}` : msg); setResults(out.length ? out : null); onDone(); return;
+      }
+      out.push(...(data.results as Result[]));
+    }
+    setBusy(false);
+    setResults(out);
     setText(''); setRoles({});
     onDone();
   }
@@ -69,7 +84,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
       </div>
 
       {results ? <>
-        <p style={{margin: 0}}>أُنشئ {created.length} حساب من {results.length}.</p>
+        <p style={{margin: 0}}>تمت إضافة {results.filter(r => r.status === 'created' || r.status === 'named').length} من {results.length}.{results.some(r => r.status === 'named') ? ' من أُضيف بالاسم يدخل لاحقًا برابط المدرسة.' : ''}</p>
         {created.length > 0 && <p role="alert" style={{margin: 0, padding: 10, borderRadius: 10, background: '#fff4e0', color: '#7a4a00'}}>
           كلمات المرور المؤقتة تظهر <b>مرة واحدة فقط</b>. انسخها أو نزّلها الآن وسلّمها لأصحابها. سيُطلب من كل واحد تغييرها عند أول دخول.
         </p>}
@@ -78,7 +93,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
             <thead><tr><th style={cell}>الاسم</th><th style={cell}>البريد</th><th style={cell}>الحالة</th><th style={cell}>كلمة المرور المؤقتة</th></tr></thead>
             <tbody>{results.map((r, i) => (
               <tr key={i}><td style={cell}>{r.full_name}</td><td style={{...cell, direction: 'ltr'}}>{r.email}</td>
-                <td style={{...cell, color: r.status === 'created' ? '#1f6b45' : r.status === 'exists' ? '#b26a00' : '#a12222'}}>{STATUS_LABEL[r.status] ?? r.status}{r.status === 'error' && r.message ? ` — ${r.message}` : ''}</td>
+                <td style={{...cell, color: r.status === 'created' || r.status === 'named' ? '#1f6b45' : r.status === 'exists' ? '#b26a00' : '#a12222'}}>{STATUS_LABEL[r.status] ?? r.status}{r.status === 'error' && r.message ? ` — ${r.message}` : ''}</td>
                 <td style={{...cell, direction: 'ltr', fontFamily: 'monospace', fontSize: 16}}>{r.temp_password ?? ''}</td></tr>
             ))}</tbody>
           </table>
@@ -91,10 +106,10 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
       </> : <>
         <label>الصق من Excel أو نور أو مدرستي
           <textarea value={text} onChange={e => { setText(e.target.value); setRoles({}); }} rows={7}
-            placeholder={'الاسم\tالبريد الإلكتروني\tالدور\nمحمد أحمد\tm.ahmad@example.com\tمعلم'}
+            placeholder={'الاسم\tالبريد الإلكتروني (اختياري)\tالدور\nمحمد أحمد\t\tمعلم\nسعد علي\ts.ali@example.com\tوكيل'}
             style={{width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 15}}/>
         </label>
-        <small style={{color: '#4a6072'}}>انسخ الأعمدة من الجدول (الاسم والبريد على الأقل، ويمكن إضافة عمود الدور: معلم أو وكيل) والصقها هنا. يُتعرّف على العناوين بالعربية أو الإنجليزية.</small>
+        <small style={{color: '#4a6072'}}>يكفي عمود الأسماء (اسم في كل سطر). البريد اختياري: من ليس له بريد يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. الوكيل يحتاج بريدًا.</small>
         {rows.length > 0 && <>
           <small>جديد: {valid.length} · غير صالح: {rows.filter(r => r.state === 'invalid').length} · مكرر: {rows.filter(r => r.state === 'duplicate').length}</small>
           <div style={{overflowX: 'auto', maxHeight: 360}}>
@@ -113,7 +128,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
           </div>
         </>}
         <button type="button" disabled={busy || !valid.length} onClick={submit} style={{...btn, padding: 14, border: 0, background: valid.length ? t.primary : '#9fb0c0', color: 'white'}}>
-          {busy ? 'جارٍ الإنشاء...' : `إنشاء الحسابات${valid.length ? ` (${valid.length})` : ''}`}
+          {busy ? 'جارٍ الإضافة...' : `إضافة${valid.length ? ` (${valid.length})` : ''}`}
         </button>
       </>}
       {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}

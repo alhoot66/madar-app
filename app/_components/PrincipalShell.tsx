@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation';
 import {useSchool, type SchoolProfile} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import type {Theme} from '../../lib/theme';
+import {PrincipalName} from './PrincipalName';
 
 // تنسيق الطباعة المشترك: يخفي الأزرار والفلاتر ويطبع الجداول بالأبيض والأسود.
 export const PRINT_CSS = `
@@ -63,7 +64,7 @@ export function Signatures({girls, who = ['teacher', 'deputy', 'admin']}: {girls
   return (
     <div className="print-only" style={{marginTop: 40, color: 'black'}}>
       <div style={{display: 'flex', justifyContent: 'space-around', gap: 20}}>
-        {who.map(w => <div key={w} style={{textAlign: 'center', minWidth: 160}}><b>{label[w]}</b><div style={{marginTop: 10}}>الاسم: ..........................</div><div style={{marginTop: 10}}>التوقيع: ........................</div></div>)}
+        {who.map(w => <div key={w} style={{textAlign: 'center', minWidth: 160}}><b>{label[w]}</b><div style={{marginTop: 10}}>الاسم: {w === 'admin' ? <PrincipalName fallback=".........................."/> : '..........................'}</div><div style={{marginTop: 10}}>التوقيع: ........................</div></div>)}
       </div>
     </div>
   );

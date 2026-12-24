@@ -4,16 +4,16 @@ import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
 import {REQUEST_COLUMNS, STATUS, typeLabel, type ApprovalRequest} from '../../../lib/approvals';
 import {downloadCsv} from '../../../lib/csv';
-import {PrincipalShell, PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
+import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
 
 export default function ApprovalsPage() {
-  return <PrincipalShell title="الاعتمادات والتوقيعات">{({profile, theme}) => <Approvals theme={theme} school={profile.schools?.name}/>}</PrincipalShell>;
+  return <PrincipalShell title="الاعتمادات والتوقيعات">{({profile, theme, girls}) => <Approvals girls={girls} theme={theme} school={profile.schools?.name}/>}</PrincipalShell>;
 }
 
 const fmt = (s?: string | null) => s ? new Date(s).toLocaleString('ar-SA', {dateStyle: 'medium', timeStyle: 'short'}) : '';
 
-function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
+function Approvals({theme: t, school, girls}: {girls: boolean; theme: Theme; school?: string | null}) {
   const [tab, setTab] = useState<'pending' | 'history'>('pending');
   const [rows, setRows] = useState<ApprovalRequest[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
@@ -110,6 +110,7 @@ function Approvals({theme: t, school}: {theme: Theme; school?: string | null}) {
               <td style={cellStyle}>{r.decision_note ?? ''}</td>
             </tr>))}</tbody>
         </table>}
+      <Signatures girls={girls} who={['admin']}/>
     </section>}
   </>;
 }

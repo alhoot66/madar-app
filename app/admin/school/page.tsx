@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {principalTheme} from '../../../lib/theme';
+import {forgetPrincipalName} from '../../_components/PrincipalName';
 
 type SchoolType = 'boys' | 'girls';
 
@@ -38,7 +39,7 @@ export default function SchoolSettings() {
     setBusy(true);
     const {error} = await supabase().rpc('update_school', {p_school_name: name, p_principal_name: principal, p_phone: phone, p_email: email, p_school_type: type});
     setBusy(false);
-    if (error) setError(error.message || 'تعذر الحفظ'); else setMsg('تم حفظ بيانات المدرسة');
+    if (error) setError(error.message || 'تعذر الحفظ'); else { forgetPrincipalName(); setMsg('تم حفظ بيانات المدرسة'); }
   }
 
   if (!ready || !loaded) return <main style={{padding: 28}}>{error || 'جارٍ التحميل...'}</main>;

@@ -7,6 +7,8 @@ import {PERIODS, WEEKDAYS} from '../../../lib/schedule';
 import {activeStages, periodName, periodTime, stageIndex, useBell} from '../../../lib/bell';
 import {capacityProblems, generateTimetable, planSwap} from '../../../lib/timetable-gen';
 import {CoverLessons} from '../../_components/CoverLessons';
+import {PRINT_CSS} from '../../_components/PrincipalShell';
+import {GeneralTimetable} from '../../_components/GeneralTimetable';
 
 type Member = {user_id: string; full_name: string};
 type Row = {id: string; name: string; stage?: string | null};
@@ -37,6 +39,7 @@ export default function TimetablePage() {
       </div>
       {tab === 'timetable' ? <TimetableEditor/> : (
         <main style={{maxWidth: 980, margin: 'auto', padding: 20}}>
+          <style>{PRINT_CSS}</style>
           <CoverLessons theme={t} girls={profile.schools?.school_type === 'girls'} schoolId={profile.school_id} school={profile.schools?.name}/>
           <Link href="/admin" className="no-print" style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى قسم الإدارة</Link>
         </main>
@@ -55,7 +58,7 @@ function TimetableEditor() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({}); // خانة الفصل -> رقم الإسناد
   const [dirty, setDirty] = useState(false);
-  const [view, setView] = useState<{kind: 'class' | 'teacher'; id: string}>({kind: 'class', id: ''});
+  const [view, setView] = useState<{kind: 'class' | 'teacher' | 'all'; id: string}>({kind: 'class', id: ''});
   const [unplaced, setUnplaced] = useState<Record<string, number>>({});
   const [blocked, setBlocked] = useState<Set<string>>(new Set()); // معلم|يوم|حصة محجوزة
   const [error, setError] = useState('');
@@ -279,19 +282,22 @@ function TimetableEditor() {
       <section style={{...card, marginTop: 18, padding: 12}}>
         <div className="no-print" style={{display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8}}>
           <select aria-label="عرض حسب" value={view.kind} onChange={e => {
-            const kind = e.target.value as 'class' | 'teacher';
-            setView({kind, id: kind === 'class' ? classes[0]?.id ?? '' : teachers[0]?.user_id ?? ''});
+            const kind = e.target.value as 'class' | 'teacher' | 'all';
+            setMoving(null); setWarn('');
+            setView({kind, id: kind === 'all' ? '' : kind === 'class' ? classes[0]?.id ?? '' : teachers[0]?.user_id ?? ''});
           }} style={input}>
             <option value="class">جدول فصل</option>
             <option value="teacher">{girls ? 'جدول معلمة' : 'جدول معلم'}</option>
+            <option value="all">{girls ? 'الجدول العام (كل المعلمات)' : 'الجدول العام (كل المعلمين)'}</option>
           </select>
-          <select aria-label="اختر" value={view.id} onChange={e => setView(v => ({...v, id: e.target.value}))} style={{...input, flex: 1, minWidth: 160}}>
+          {view.kind !== 'all' && <select aria-label="اختر" value={view.id} onChange={e => setView(v => ({...v, id: e.target.value}))} style={{...input, flex: 1, minWidth: 160}}>
             {(view.kind === 'class' ? classes.map(c => ({id: c.id, name: c.name})) : teachers.map(x => ({id: x.user_id, name: `${x.full_name} (${teacherTotal(x.user_id)})`})))
               .map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          </select>}
           <button type="button" onClick={() => window.print()} style={{...btn, minHeight: 40, background: 'white', color: t.primary, border: `1px solid ${t.primary}`}}>طباعة</button>
         </div>
-        <h2 style={{fontSize: 18, margin: '4px 6px 8px'}}>{viewLabel ?? ''}</h2>
+        {view.kind === 'all' && dirty && <p className="no-print" style={{margin: '0 6px 8px', color: '#a12222', fontWeight: 700}}>في الجدول تعديلات لم تُعتمد بعد. اضغط «اعتماد الجدول» قبل الطباعة.</p>}
+        {view.kind !== 'all' && <h2 style={{fontSize: 18, margin: '4px 6px 8px'}}>{viewLabel ?? ''}</h2>}
         {view.kind === 'teacher' && <p className="no-print" style={{margin: '0 6px 8px', color: '#4a6072', fontSize: 14}}>«حجز» يمنع وضع أي حصة في هذا الوقت عند الإنشاء التلقائي أو النقل. «احجز الفارغ» تحت اليوم يحجز كل الحصص الفارغة فيه.</p>}
         {moving && <p className="no-print" style={{margin: '0 6px 8px', fontWeight: 700}}>اختر الخانة الجديدة. إذا كان {girls ? 'المعلمة مشغولة' : 'المعلم مشغولًا'} في فصل آخر، يُعدَّل الفصل الآخر تلقائيًا. الأحمر وقت محجوز.</p>}
         {warn && <p role="alert" className="no-print" style={{margin: '0 6px 8px', color: '#a12222', fontWeight: 700}}>{warn}</p>}
@@ -301,7 +307,7 @@ function TimetableEditor() {
             {conflicts.map(c => <div key={`${c.teacher}${c.d}${c.p}`}>{teacherName.get(c.teacher)}: {c.classes.map(x => className.get(x)).join(' و')} — {WEEKDAYS[c.d]}، الحصة {c.p}</div>)}
           </div>
         )}
-        <div style={{overflowX: 'auto'}}>
+        {view.kind === 'all' ? <GeneralTimetable teachers={teachers} classes={classes} teacherAt={teacherAtAll} schoolId={profile!.school_id} school={profile!.schools?.name} girls={girls}/> : <div style={{overflowX: 'auto'}}>
           <table style={{borderCollapse: 'separate', borderSpacing: 4, width: '100%', minWidth: 640}}>
             <thead><tr><th style={th}>الحصة</th>{WEEKDAYS.map((d, di) => <th key={d} style={th}>{d}
               {view.kind === 'teacher' && view.id && <button type="button" className="no-print" onClick={() => blockRestOfDay(view.id, di)} title="يحجز كل الحصص الفارغة في هذا اليوم"
@@ -372,7 +378,7 @@ function TimetableEditor() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </section>
 
       {missingList.length > 0 && Object.keys(draft).length > 0 && (

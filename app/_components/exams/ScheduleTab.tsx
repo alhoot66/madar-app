@@ -38,6 +38,7 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
   }
 
   async function remove(s: Session) {
+    if (!window.confirm(`حذف اختبار «${s.subject_name}» لـ${s.grade} يوم ${formatDay(s.day)}؟`)) return;
     const {error} = await supabase().from('exam_sessions').delete().eq('id', s.id);
     if (error) d.setError(`تعذر الحذف: ${error.message}`); else d.loadTerm();
   }

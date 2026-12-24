@@ -29,6 +29,14 @@ const TABLES: {name: string; label: string}[] = [
   {name: 'approval_requests', label: 'طلبات الاعتماد'},
   {name: 'approvals', label: 'الاعتمادات'},
   {name: 'teacher_invites', label: 'دعوات المعلمين'},
+  {name: 'student_merits', label: 'السلوك المتميز'},
+  {name: 'exam_terms', label: 'فترات الاختبارات'},
+  {name: 'exam_sessions', label: 'جدول الاختبارات'},
+  {name: 'exam_rooms', label: 'لجان الاختبارات'},
+  {name: 'exam_seats', label: 'أرقام الجلوس'},
+  {name: 'exam_invigilators', label: 'ملاحظة الاختبارات'},
+  {name: 'exam_absences', label: 'غياب الاختبارات'},
+  // رابط انضمام المعلمين وطلباته لا تُنسخ: الرابط سرّ يُستخرج من جديد عند الحاجة.
 ];
 
 type Result = {label: string; count?: number; error?: string; missing?: boolean};

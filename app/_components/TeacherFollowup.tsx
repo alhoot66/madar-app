@@ -94,7 +94,10 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
         await addNote({teacher_id: teacherId, kind: 'absent', day: today, at_time: null, details: null});
         await db.from('teacher_absences').upsert({school_id: schoolId, teacher_id: teacherId, day: today}, {onConflict: 'teacher_id,day'});
       } else {
-        await db.from('teacher_absences').delete().eq('teacher_id', teacherId).eq('day', today);
+        // حضر المعلم: تعود حصصه إليه، فلا يبقى انتظارها عند غيره.
+        const c = await db.from('cover_lessons').delete().eq('absent_teacher_id', teacherId).eq('day', today);
+        const a = await db.from('teacher_absences').delete().eq('teacher_id', teacherId).eq('day', today);
+        if (c.error || a.error) throw new Error('تعذر إلغاء الغياب وحصص الانتظار. حاول مرة أخرى.');
         if (status === 'late') await addNote({teacher_id: teacherId, kind: 'late_start', day: today, at_time: nowHHMM(), details: null});
       }
       await loadToday();
@@ -108,7 +111,9 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
       const db = supabase();
       const {error} = await db.from('teacher_notes').delete().eq('day', today).in('kind', ['absent', 'late_start']);
       if (error) throw new Error(MISSING);
-      await db.from('teacher_absences').delete().eq('school_id', schoolId).eq('day', today);
+      const c = await db.from('cover_lessons').delete().eq('school_id', schoolId).eq('day', today);
+      const a = await db.from('teacher_absences').delete().eq('school_id', schoolId).eq('day', today);
+      if (c.error || a.error) throw new Error('تعذر إلغاء الغياب وحصص الانتظار. حاول مرة أخرى.');
       await loadToday();
       setMsg('سُجّل كل المعلمين حاضرين اليوم.');
     } catch (e) { setError(e instanceof Error ? e.message : MISSING); }

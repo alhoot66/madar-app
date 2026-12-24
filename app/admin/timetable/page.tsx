@@ -7,6 +7,7 @@ import {PERIODS, WEEKDAYS} from '../../../lib/schedule';
 import {activeStages, periodName, periodTime, stageIndex, useBell} from '../../../lib/bell';
 import {capacityProblems, generateTimetable, planSwap} from '../../../lib/timetable-gen';
 import {CoverLessons} from '../../_components/CoverLessons';
+import {PRINT_CSS} from '../../_components/PrincipalShell';
 import {GeneralTimetable} from '../../_components/GeneralTimetable';
 
 type Member = {user_id: string; full_name: string};
@@ -38,6 +39,7 @@ export default function TimetablePage() {
       </div>
       {tab === 'timetable' ? <TimetableEditor/> : (
         <main style={{maxWidth: 980, margin: 'auto', padding: 20}}>
+          <style>{PRINT_CSS}</style>
           <CoverLessons theme={t} girls={profile.schools?.school_type === 'girls'} schoolId={profile.school_id} school={profile.schools?.name}/>
           <Link href="/admin" className="no-print" style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى قسم الإدارة</Link>
         </main>

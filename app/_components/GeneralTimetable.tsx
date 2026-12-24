@@ -3,6 +3,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {PERIODS, WEEKDAYS} from '../../lib/schedule';
 import {classCodes} from '../../lib/class-code';
+import {PrincipalSign} from './PrincipalName';
 
 type Props = {
   teachers: {user_id: string; full_name: string}[];
@@ -75,7 +76,7 @@ export function GeneralTimetable({teachers, classes, teacherAt, schoolId, school
         {legend.length > 0 && <div style={{marginTop: 5, fontSize: 10, lineHeight: 1.5}}><b>رموز الفصول: </b>{legend.map((c, i) => <span key={c.id} style={{display: 'inline-block', marginInlineEnd: 10}}><b>{codes.get(c.id)}</b> = {c.name}{i < legend.length - 1 ? '،' : ''}</span>)}</div>}
         <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 6, padding: '0 60px', textAlign: 'center', breakInside: 'avoid'}}>
           <div><b>{girls ? 'وكيلة المدرسة' : 'وكيل المدرسة'}</b><br/>..............................</div>
-          <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</div>
+          <div><PrincipalSign girls={girls}/></div>
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ import {
 } from '../../lib/violations';
 import {CommitmentForm, MeritForm, ReferralForm, RulesView} from './BehaviorForms';
 import {PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from './PrincipalShell';
+import {PrincipalName} from './PrincipalName';
 
 // «السلوك والمواظبة» كما في نسخة مدار السابقة: الرئيسية، الطلاب، تسجيل مخالفة (مع المساعد الإجرائي)،
 // التقارير، والنسخ الاحتياطي. الطلاب والفصول من بيانات المدرسة نفسها. المخالفات في student_violations (ملف 029).
@@ -420,7 +421,7 @@ function ViolationCard({theme: t, v, s, c, school, girls, onBack, onReferral, on
       <div style={box}><b>الجهة المسؤولة عن الإجراء:</b> {responsible(v.degree, v.occurrence)}</div>
       <div style={box}><b>الحسم لهذه المرة:</b> {v.deduction} درجة</div>
       <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, marginTop: 30, lineHeight: 2.2}}>
-        <div>مدير المدرسة<br/>الاسم: ......................<br/>التوقيع: ....................</div>
+        <div>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/>الاسم: <PrincipalName fallback="......................"/><br/>التوقيع: ....................</div>
         <div>ولي الأمر<br/>الاسم: ......................<br/>التوقيع: ....................</div>
       </div>
     </section>

@@ -66,7 +66,11 @@ function AdminFollowup({theme: t, school, girls}: {theme: Theme; school?: string
           db.from('classes').select('id,name'),
           db.from('subjects').select('id,name'),
           fetchAll<Student>((x, y) => db.from('students').select('id,class_id').range(x, y)),
-          fetchAll<AttToday>((x, y) => db.from('attendance').select('*').eq('day', today).range(x, y)),
+          Promise.all([
+            fetchAll<AttToday>((x, y) => db.from('attendance').select('*').eq('day', today).order('id').range(x, y)),
+            // من رصد حصة ولم يتغير بها الغياب اليومي يُحسب راصدًا أيضًا.
+            fetchAll<AttToday>((x, y) => db.from('period_attendance').select('student_id,recorded_by').eq('day', today).order('id').range(x, y)).catch(() => []),
+          ]).then(x => x.flat()),
           // آخر نشاط: الغياب (recorded_by بعد ملف 022) والسلوك وطلبات الاعتماد.
           fetchAll<Record<string, string>>((x, y) => db.from('attendance').select('*').gte('day', since).not('recorded_by', 'is', null).order('day', {ascending: false}).range(x, y)).catch(() => []),
           fetchAll<{recorded_by: string; created_at: string}>((x, y) => db.from('behavior').select('recorded_by,created_at').gte('created_at', dayStartIso(since)).order('created_at', {ascending: false}).range(x, y)).catch(() => []),

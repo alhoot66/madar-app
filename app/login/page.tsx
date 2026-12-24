@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {authError} from '../../lib/auth-error';
 import {readSchoolLink} from '../../lib/school-link';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
@@ -29,7 +30,7 @@ export default function Login() {
       const {error} = await supabase().auth.signInWithPassword({email, password});
       if (error) throw error;
       router.push('/dashboard');
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر الدخول'); }
+    } catch (err) { setError(authError(err, 'تعذر الدخول. حاول مرة أخرى.')); }
     finally { setBusy(false); }
   }
 
@@ -62,6 +63,7 @@ export default function Login() {
             </button>
             {error && <p role="alert" style={{color: '#b91c1c', margin: '12px 0 0'}}>{error}</p>}
           </form>
+          <p style={{textAlign: 'center', margin: '16px 0 0', fontSize: 14}}><Link href="/forgot-password" style={{color: C.main, fontWeight: 700}}>نسيت كلمة المرور؟</Link></p>
           <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text}}>
             {IS_TEACHER_APP
               ? hasLink

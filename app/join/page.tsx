@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {authError} from '../../lib/auth-error';
 import {principalTheme, teacherTheme} from '../../lib/theme';
 import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
@@ -62,7 +63,7 @@ export default function Join() {
       if (rpcError) throw rpcError;
       router.replace('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر الانضمام');
+      setError(authError(err, 'تعذر الانضمام. حاول مرة أخرى.'));
     } finally {
       setBusy(false);
     }

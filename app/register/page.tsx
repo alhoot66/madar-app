@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {authError} from '../../lib/auth-error';
 import {principalTheme} from '../../lib/theme';
 
 type SchoolType = 'boys' | 'girls';
@@ -43,7 +44,7 @@ export default function Register() {
       if (rpcError) throw rpcError;
       router.replace('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر التسجيل');
+      setError(authError(err, 'تعذر التسجيل. حاول مرة أخرى.'));
     } finally {
       setBusy(false);
     }

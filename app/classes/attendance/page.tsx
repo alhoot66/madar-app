@@ -4,9 +4,11 @@ import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
+import {currentUserId} from '../../../lib/session';
+import {savePeriods} from '../../../lib/attendance';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
 import {parentMessage, waLink} from '../../../lib/messages';
-import {cacheClass, enqueue, enqueuePeriods, flush, flushPeriods, isOffline, pendingCount, queuedPeriods, readClass, type AttRow, type PeriodRow} from '../../../lib/offline';
+import {cacheClass, enqueuePeriods, flush, flushPeriods, isOffline, pendingCount, queuedPeriods, readClass, type PeriodRow} from '../../../lib/offline';
 import {normalizePhone} from '../../../lib/phone';
 import {activeStages, normalizeBell, periodName, stageIndex, stagePeriods, toMin, type Period} from '../../../lib/bell';
 
@@ -33,6 +35,8 @@ function Attendance() {
   const [day, setDay] = useState(todayLocal());
   // marks[طالب][حصة]
   const [marks, setMarks] = useState<Record<string, Record<number, Status>>>({});
+  // ما سجّلته الإدارة لليوم كله ويختلف عن الحصص (غياب، انصراف مبكر...)
+  const [office, setOffice] = useState<Record<string, string>>({});
   const [savedCols, setSavedCols] = useState<Set<number>>(new Set());
   const [dirty, setDirty] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -48,10 +52,11 @@ function Attendance() {
   // رفع ما حُفظ دون اتصال متى عادت الشبكة.
   const sync = useCallback(async () => {
     if (!profile || countPending() === 0) { setPending(countPending()); return; }
-    const {data: {session}} = await supabase().auth.getSession();
-    if (!session) return;
-    const a = await flushPeriods(session.user.id, rows => supabase().from('period_attendance').upsert(rows, {onConflict: 'student_id,day,period'}));
-    const b = await flush(session.user.id, rows => supabase().from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
+    const userId = await currentUserId(supabase());
+    if (!userId) return;
+    const a = await flushPeriods(userId, rows => savePeriods(supabase(), rows));
+    // طابور النسخ القديمة: نضيف الأيام الناقصة فقط، ولا نكتب فوق ما سُجّل بعدها.
+    const b = await flush(userId, rows => supabase().from('attendance').upsert(rows, {onConflict: 'student_id,day', ignoreDuplicates: true}));
     setPending(a.left + b.left);
     if (a.sent + b.sent > 0) setMsg('تم رفع سجلات الغياب التي كانت بانتظار الاتصال');
   }, [profile]);
@@ -68,6 +73,13 @@ function Attendance() {
   useEffect(() => {
     if (!ready || !id) return;
     (async () => {
+      // دون اتصال: نفتح آخر نسخة محفوظة من الفصل.
+      const cached = readClass(id);
+      const useCached = () => {
+        if (!cached) return false;
+        setClassName(cached.name); setStudents(cached.students); setOffline(true); return true;
+      };
+      if (isOffline() && useCached()) return;
       const db = supabase();
       const [c, s, b] = await Promise.all([
         db.from('classes').select('name,stage').eq('id', id).single(),
@@ -80,10 +92,8 @@ function Attendance() {
         if (ps.length) { setPeriods(ps); setTimed(true); }
       }
       if (c.error || s.error) {
-        // دون اتصال: نفتح آخر نسخة محفوظة من الفصل.
-        const cached = readClass(id);
-        if (cached) { setClassName(cached.name); setStudents(cached.students); setOffline(true); return; }
-        setError('تعذر تحميل الفصل'); return;
+        if (!useCached()) setError('تعذر تحميل الفصل');
+        return;
       }
       setClassName(c.data.name); setStudents(s.data ?? []);
       cacheClass(id, {name: c.data.name, students: s.data ?? []});
@@ -96,15 +106,28 @@ function Attendance() {
     setMsg(''); setError(''); setDirty(new Set());
     const m: Record<string, Record<number, Status>> = {};
     for (const s of students) m[s.id] = {};
-    const {data, error} = await supabase().from('period_attendance').select('student_id,period,status').eq('day', day).in('student_id', students.map(s => s.id));
+    const ids = students.map(s => s.id);
+    const cols = new Set<number>();
+    // ما حُفظ على الجهاز ولم يُرفع بعد يظهر كما تركه المعلم.
+    const addQueued = () => {
+      for (const r of queuedPeriods()) if (r.day === day && m[r.student_id]) { m[r.student_id][r.period] = r.status as Status; cols.add(r.period); }
+    };
+    if (isOffline()) { addQueued(); setMarks(m); setSavedCols(cols); return; }
+    const [{data, error}, daily] = await Promise.all([
+      supabase().from('period_attendance').select('student_id,period,status').eq('day', day).in('student_id', ids),
+      supabase().from('attendance').select('student_id,status,reason').eq('day', day).in('student_id', ids),
+    ]);
     if (error) {
       if (!isOffline() && !/period_attendance/.test(error.message)) setError('تعذر تحميل غياب هذا اليوم');
       if (/period_attendance/.test(error.message)) setError('شغّل ملف madar-principal-all.sql في Supabase لتفعيل الغياب بالحصة');
-      setMarks(m); setSavedCols(new Set()); return;
+      addQueued(); setMarks(m); setSavedCols(cols); return;
     }
-    const cols = new Set<number>();
     for (const r of data ?? []) { (m[r.student_id] ??= {})[r.period] = r.status as Status; cols.add(r.period); }
-    setMarks(m); setSavedCols(cols);
+    const first = cols.size ? Math.min(...cols) : 0;
+    setOffice(Object.fromEntries((daily.data ?? [])
+      .filter(r => r.reason || r.status !== ((first && m[r.student_id]?.[first]) || 'present'))
+      .map(r => [r.student_id, r.reason || STATUS_LABEL[r.status as Status]])));
+    addQueued(); setMarks(m); setSavedCols(cols);
   }, [students, day]);
   useEffect(() => { load(); }, [load]);
 
@@ -136,23 +159,17 @@ function Attendance() {
     [students, periods, savedCols, marks]);
 
   async function save() {
-    const {data: {session}} = await supabase().auth.getSession();
-    const user = session?.user;
+    if (dirty.size === 0) return;
+    const userId = await currentUserId(supabase());
     const schoolId = profile?.school_id;
-    if (!user || !schoolId || dirty.size === 0) return;
+    if (!userId || !schoolId) { setError('انتهت جلسة الدخول. سجّل الدخول ثم أعد الحفظ.'); return; }
     setBusy(true); setError(''); setMsg('');
     const cols = [...dirty].sort((a, b) => a - b);
-    const rows: PeriodRow[] = students.flatMap(s => cols.map(n => ({school_id: schoolId, student_id: s.id, day, period: n, status: statusOf(s.id, n), recorded_by: user.id})));
-    // الغياب اليومي (للتقارير ورسائل أولياء الأمور) = حالة الطالب في أول حصة مرصودة اليوم.
-    const all = new Set([...savedCols, ...cols]);
-    const first = Math.min(...all);
-    const daily: AttRow[] = students.map(s => ({school_id: schoolId, student_id: s.id, day, status: statusOf(s.id, first), recorded_by: user.id, reason: null}));
+    const rows: PeriodRow[] = students.flatMap(s => cols.map(n => ({school_id: schoolId, student_id: s.id, day, period: n, status: statusOf(s.id, n), recorded_by: userId})));
     let failed = false, network = false;
     if (isOffline()) { failed = true; network = true; }
     else {
-      const a = await supabase().from('period_attendance').upsert(rows, {onConflict: 'student_id,day,period'});
-      const b = a.error ? a : await supabase().from('attendance').upsert(daily, {onConflict: 'student_id,day'});
-      const e = a.error ?? b.error;
+      const {error: e} = await savePeriods(supabase(), rows);
       failed = !!e;
       network = !!e && /fetch|network|failed to|timeout/i.test(e.message);
       if (e && /period_attendance/.test(e.message)) { setBusy(false); setError('شغّل ملف madar-principal-all.sql في Supabase لتفعيل الغياب بالحصة'); return; }
@@ -161,10 +178,13 @@ function Attendance() {
     const names = cols.map(n => `الحصة ${periodName(n)}`).join('، ');
     if (failed && !network) { setError('تعذر حفظ الغياب. حاول مرة أخرى.'); return; }
     if (failed) {
-      enqueuePeriods(rows); enqueue(daily); setPending(countPending());
+      enqueuePeriods(rows); setPending(countPending());
       setMsg(`حُفظ غياب ${names} على جهازك، وسيُرفع تلقائيًا عند عودة الاتصال`);
-    } else setMsg(`تم حفظ غياب ${names}`);
-    setSavedCols(all); setDirty(new Set());
+      setSavedCols(new Set([...savedCols, ...cols])); setDirty(new Set());
+      return;
+    }
+    await load(); // يظهر ما رصده غيرنا في هذه الأثناء
+    setMsg(`تم حفظ غياب ${names}`);
   }
 
   async function savePhone(s: Student) {
@@ -227,7 +247,7 @@ function Attendance() {
             <tbody>
               {students.map(s => (
                 <tr key={s.id}>
-                  <td style={{...cell, textAlign: 'right', padding: '8px 12px', fontWeight: 700, position: 'sticky', right: 0, background: 'white'}}>{s.full_name}</td>
+                  <td style={{...cell, textAlign: 'right', padding: '8px 12px', fontWeight: 700, position: 'sticky', right: 0, background: 'white'}}>{s.full_name}{office[s.id] && <small style={{display: 'block', fontWeight: 400, color: COLOR.absent}}>سجّلت الإدارة: {office[s.id]}</small>}</td>
                   {periods.map(p => {
                     if (locked(p)) return <td key={p.n} style={cell}><small style={{color: '#b0bcc8'}}>🔒</small></td>;
                     const st = statusOf(s.id, p.n);

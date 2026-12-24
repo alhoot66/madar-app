@@ -16,10 +16,34 @@ type Grid = string[][];
 const NONE = -1;
 const clean = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 
-function parseCsv(text: string): Grid {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
-  const sep = [';', '\t', ','].sort((a, b) => (lines[0]?.split(b).length ?? 0) - (lines[0]?.split(a).length ?? 0))[0];
-  return lines.map(l => l.split(sep).map(c => clean(c.replace(/^"|"$/g, ''))));
+/** ملفات CSV المحفوظة من Excel العربي تكون غالبًا بترميز Windows-1256 لا UTF-8. */
+function decodeCsv(buf: ArrayBuffer): string {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf);
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch { return new TextDecoder('windows-1256').decode(buf); }
+}
+
+/** يقرأ CSV مع احترام علامات التنصيص: الفاصلة وبداية السطر داخلها جزء من الخانة. */
+function parseCsv(raw: string): Grid {
+  const text = raw.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/).find(l => l.trim())?.replace(/"[^"]*"/g, '') ?? '';
+  const sep = [';', '\t', ','].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const grid: Grid = [];
+  let row: string[] = [], cell = '', quoted = false;
+  const endCell = () => { row.push(clean(cell)); cell = ''; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; }
+    else if (c === sep) endCell();
+    else if (c === '\n') { endCell(); grid.push(row); row = []; }
+    else cell += c;
+  }
+  if (cell || row.length) { endCell(); grid.push(row); }
+  return grid;
 }
 
 /** يبحث عن صف العناوين ويخمّن أعمدة الاسم والصف والفصل والجوال. */
@@ -54,7 +78,7 @@ function Importer({theme: t, schoolId, girls}: {theme: Theme; schoolId: string; 
     setError(''); setMsg(''); setFile(f.name);
     try {
       let g: Grid;
-      if (/\.csv$/i.test(f.name)) g = parseCsv(await f.text());
+      if (/\.csv$/i.test(f.name)) g = parseCsv(decodeCsv(await f.arrayBuffer()));
       else {
         const {default: readExcel} = await import('read-excel-file/universal-single-thread');
         const sheets = await readExcel(await f.arrayBuffer());

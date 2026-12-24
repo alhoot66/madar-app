@@ -36,6 +36,7 @@ export function AbsencesTab({d, t, girls, school}: TabProps) {
     if (error) d.setError(`تعذر الحفظ: ${error.message}`); else d.loadTerm();
   }
   async function remove(a: Absence) {
+    if (!window.confirm(`حذف غياب ${d.studentById.get(a.student_id)?.full_name ?? 'هذا الطالب'} عن الاختبار؟`)) return;
     const {error} = await supabase().from('exam_absences').delete().eq('id', a.id);
     if (error) d.setError(`تعذر الحذف: ${error.message}`); else d.loadTerm();
   }

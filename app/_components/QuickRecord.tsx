@@ -22,6 +22,7 @@ export function QuickRecord({schoolId, girls}: {schoolId: string; girls: boolean
   const [classes, setClasses] = useState<Klass[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [classId, setClassId] = useState('');
+  const [picked, setPicked] = useState(false); // اختار المستخدم الفصل بنفسه، لا البرنامج من اسم الطالب
   const [name, setName] = useState('');
   const [kind, setKind] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -52,7 +53,7 @@ export function QuickRecord({schoolId, girls}: {schoolId: string; girls: boolean
     setBusy(false);
     if (error) { setError('تعذر الحفظ. حاول مرة أخرى.'); return; }
     setMsg(`حُفظ: ${match.full_name} — ${st.label}`);
-    setName('');
+    setName(''); if (!picked) setClassId('');
   }
 
   return (
@@ -61,12 +62,12 @@ export function QuickRecord({schoolId, girls}: {schoolId: string; girls: boolean
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 15, marginBottom: 20}}>
         <div>
           <label htmlFor="qr-name" style={lbl}>اسم {word}</label>
-          <input id="qr-name" list="qr-students" value={name} onChange={e => { setName(e.target.value); const s = students.find(x => x.full_name === e.target.value); if (s && !classId) setClassId(s.class_id); }} placeholder={`أدخل اسم ${word}`} style={field}/>
+          <input id="qr-name" list="qr-students" value={name} onChange={e => { setName(e.target.value); const s = students.find(x => x.full_name === e.target.value); if (!picked) setClassId(s?.class_id ?? ''); }} placeholder={`أدخل اسم ${word}`} style={field}/>
           <datalist id="qr-students">{list.map(s => <option key={s.id} value={s.full_name}/>)}</datalist>
         </div>
         <div>
           <label htmlFor="qr-class" style={lbl}>الصف / الفصل</label>
-          <select id="qr-class" value={classId} onChange={e => setClassId(e.target.value)} style={field}>
+          <select id="qr-class" value={classId} onChange={e => { setClassId(e.target.value); setPicked(!!e.target.value); }} style={field}>
             <option value="">كل الفصول</option>
             {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>

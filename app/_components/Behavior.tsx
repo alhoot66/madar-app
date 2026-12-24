@@ -70,6 +70,7 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     setAddingMerit(false); await loadMerits();
   }
   async function removeMerit(id: string) {
+    if (!confirm('حذف هذا السلوك المتميز؟')) return;
     const {error} = await supabase().from('student_merits').delete().eq('id', id);
     if (error) setError(MERITS_MISSING); else setMerits(ms => ms.filter(x => x.id !== id));
   }
@@ -107,6 +108,7 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     if (error) setError(MISSING); else setViolations(vs => vs.map(x => x.id === v.id ? {...x, notified: true} : x));
   }
   async function remove(v: Violation) {
+    if (!confirm(`حذف مخالفة «${v.violation}»؟ لا يمكن التراجع.`)) return;
     const {error} = await supabase().from('student_violations').delete().eq('id', v.id);
     if (error) setError(MISSING); else { setViolations(vs => vs.filter(x => x.id !== v.id)); setOpenViolation(''); }
   }
@@ -267,13 +269,15 @@ function Students({theme: t, schoolId, onAdded, students, classes, cls, violatio
   const [msg, setMsg] = useState('');
   async function add() {
     if (!nName.trim() || !nClass) return;
+    const phone = nPhone.trim() ? normalizePhone(nPhone) : null;
+    if (nPhone.trim() && !phone) { setMsg('رقم الجوال غير صحيح. مثال: 0501234567'); return; }
     setBusy(true); setMsg('');
     const db = supabase();
     const {data, error} = await db.from('students').insert({school_id: schoolId, class_id: nClass, full_name: nName.trim()}).select('id').single();
     if (error || !data) { setBusy(false); setMsg(error?.code === '23505' ? 'هذا الاسم موجود في الفصل نفسه.' : 'تعذر حفظ الطالب.'); return; }
-    if (nPhone.trim()) await db.rpc('set_guardian_phone', {p_student_id: data.id, p_phone: nPhone.trim()});
+    const saved = phone ? await db.rpc('set_guardian_phone', {p_student_id: data.id, p_phone: phone}) : null;
     await onAdded();
-    setBusy(false); setNName(''); setNPhone(''); setMsg(`أُضيف ${studentWord}، ويظهر الآن عند المعلمين.`);
+    setBusy(false); setNName(''); setNPhone(''); setMsg(`أُضيف ${studentWord}، ويظهر الآن عند المعلمين.${saved?.error ? ' لكن تعذر حفظ رقم الجوال، أضفه من صفحة الفصل.' : ''}`);
   }
   return (
     <section style={cardStyle}>

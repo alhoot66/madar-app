@@ -76,7 +76,7 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
           </table>
           <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 30, textAlign: 'center'}}>
             <div><b>{girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات'}</b><br/>..............................</div>
-            <div><b>{girls ? 'قائدة المدرسة' : 'قائد المدرسة'}</b><br/>..............................</div>
+            <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</div>
           </div>
         </div>
       </section>

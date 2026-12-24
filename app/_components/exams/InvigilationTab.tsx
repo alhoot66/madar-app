@@ -81,7 +81,7 @@ export function InvigilationTab({d, t, girls, school}: TabProps) {
             </table>
             <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 30, textAlign: 'center'}}>
               <div><b>{girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات'}</b><br/>..............................</div>
-              <div><b>{girls ? 'قائدة المدرسة' : 'قائد المدرسة'}</b><br/>..............................</div>
+              <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</div>
             </div>
           </div>
         )}
@@ -102,7 +102,7 @@ export function InvigilationTab({d, t, girls, school}: TabProps) {
               </table>
               <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 24}}>
                 <span>توقيع {T} بالعلم: ....................</span>
-                <span style={{textAlign: 'center'}}><b>{girls ? 'قائدة المدرسة' : 'قائد المدرسة'}</b><br/>..............................</span>
+                <span style={{textAlign: 'center'}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</span>
               </div>
             </div>
           );

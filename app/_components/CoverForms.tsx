@@ -54,7 +54,7 @@ export function DailyCoverForm({teacher, weekday, day, rows, periods, reason, sc
       <div style={{display: 'flex', justifyContent: 'space-between', gap: 20}}><span>اسم {T}: ..............................................</span><span>التوقيع: ....................</span></div>
       <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 24, textAlign: 'center'}}>
         <div><b>{girls ? 'وكيلة المدرسة' : 'وكيل المدرسة'}</b><br/>..............................</div>
-        <div><b>{girls ? 'قائدة المدرسة' : 'قائد المدرسة'}</b><br/>..............................</div>
+        <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</div>
       </div>
     </div>
   );

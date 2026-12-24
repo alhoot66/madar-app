@@ -6,6 +6,7 @@ import {formatDay} from '../../../lib/dates';
 import {SLOT_NAMES} from '../../../lib/exams';
 import {hijri} from '../CoverForms';
 import {OfficialHeader} from '../BehaviorForms';
+import {PrincipalSign} from '../PrincipalName';
 import {btnStyle, cardStyle, cellStyle, inputStyle, tableStyle} from '../PrincipalShell';
 import type {TabProps} from './ExamsPage';
 import type {Session} from './data';
@@ -76,7 +77,7 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
           </table>
           <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 30, textAlign: 'center'}}>
             <div><b>{girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات'}</b><br/>..............................</div>
-            <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</div>
+            <div><PrincipalSign girls={girls}/></div>
           </div>
         </div>
       </section>

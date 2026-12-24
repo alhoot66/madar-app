@@ -4,7 +4,7 @@ import {useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {formatDay} from '../../../lib/dates';
 import {SLOT_NAMES} from '../../../lib/exams';
-import {btnStyle, cardStyle, cellStyle, inputStyle, tableStyle} from '../PrincipalShell';
+import {Signatures, btnStyle, cardStyle, cellStyle, inputStyle, tableStyle} from '../PrincipalShell';
 import {ExamAbsenceForm} from './ExamForms';
 import type {TabProps} from './ExamsPage';
 import type {Absence} from './data';
@@ -119,6 +119,7 @@ export function AbsencesTab({d, t, girls, school}: TabProps) {
             </table>
           </div>
         )}
+        {list.length > 0 && <Signatures girls={girls} who={['admin']}/>}
       </section>
     </>
   );

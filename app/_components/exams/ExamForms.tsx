@@ -1,6 +1,7 @@
 'use client';
 // نماذج الاختبارات للطباعة: محضر استلام وتسليم أوراق الإجابة، محضر غياب طالب عن اختبار، محضر حالة غش.
 import {OfficialHeader} from '../BehaviorForms';
+import {PrincipalName} from '../PrincipalName';
 import {hijri} from '../CoverForms';
 import {formatDay} from '../../../lib/dates';
 
@@ -12,10 +13,12 @@ const dots = '..............................';
 const dayName = (day?: string) => day ? formatDay(day).split('،')[0] : '............';
 const dayHijri = (day?: string) => day ? hijri(day) : '....../....../......هـ';
 
-function Sign({items}: {items: string[]}) {
+/** خانات التوقيع، وآخرها دائمًا مدير المدرسة واسمه يُكتب تلقائيًا. */
+function Sign({items, girls}: {items: string[]; girls: boolean}) {
   return (
     <div style={{display: 'flex', justifyContent: 'space-between', gap: 16, marginTop: 26, textAlign: 'center', flexWrap: 'wrap'}}>
       {items.map(x => <div key={x}><b>{x}</b><br/>الاسم: {dots}<br/>التوقيع: {dots}</div>)}
+      <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>الاسم: <PrincipalName fallback={dots}/><br/>التوقيع: {dots}</div>
     </div>
   );
 }
@@ -70,7 +73,7 @@ export function ExamAbsenceForm({school, eduOffice, term, girls, student, classN
       </p>
       <div>سبب الغياب (إن وُجد): <b>{reason || '................................................................'}</b></div>
       <div>العذر: ○ مقبول (يُعاد له الاختبار) &nbsp;&nbsp; ○ غير مقبول</div>
-      <Sign items={[girls ? 'الملاحظة' : 'الملاحظ', girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات', girls ? 'مديرة المدرسة' : 'مدير المدرسة']}/>
+      <Sign items={[girls ? 'الملاحظة' : 'الملاحظ', girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات']} girls={girls}/>
     </div>
   );
 }
@@ -93,7 +96,7 @@ export function CheatingForm({school, eduOffice, term, girls, student, className
       <div style={{marginTop: 8}}>أقوال {S}: ................................................................................................</div>
       <div>توقيع {S}: ....................</div>
       <div>الإجراء المتخذ حسب قواعد السلوك والمواظبة وتنظيم الاختبارات: ..............................................................</div>
-      <Sign items={[girls ? 'الملاحظة' : 'الملاحظ', girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات', girls ? 'مديرة المدرسة' : 'مدير المدرسة']}/>
+      <Sign items={[girls ? 'الملاحظة' : 'الملاحظ', girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات']} girls={girls}/>
     </div>
   );
 }

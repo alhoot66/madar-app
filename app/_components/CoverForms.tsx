@@ -2,6 +2,7 @@
 // نموذجا المدرسة للانتظار: «جدول الانتظار اليومي لمعلم غائب» و«استمارة تأمين حصص» (خروج قبل نهاية الدوام).
 // يُعبَّآن من جدول الحصص المعتمد وحصص الانتظار المسندة.
 import {OfficialHeader} from './BehaviorForms';
+import {PrincipalName, PrincipalSign} from './PrincipalName';
 
 export const PERIOD_NAMES = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة'];
 
@@ -54,7 +55,7 @@ export function DailyCoverForm({teacher, weekday, day, rows, periods, reason, sc
       <div style={{display: 'flex', justifyContent: 'space-between', gap: 20}}><span>اسم {T}: ..............................................</span><span>التوقيع: ....................</span></div>
       <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 24, textAlign: 'center'}}>
         <div><b>{girls ? 'وكيلة المدرسة' : 'وكيل المدرسة'}</b><br/>..............................</div>
-        <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................</div>
+        <div><PrincipalSign girls={girls}/></div>
       </div>
     </div>
   );
@@ -67,7 +68,7 @@ export function LeaveCoverForm({teacher, weekday, day, rows, periods, school, ed
     <div style={sheet}>
       <OfficialHeader school={school} eduOffice={eduOffice}/>
       <h2 style={{textAlign: 'center', margin: '4px 0 10px'}}>استمارة تأمين حصص</h2>
-      <p style={{margin: 0}}>المكرم {girls ? 'مديرة المدرسة' : 'مدير المدرسة'} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;وفقه الله</p>
+      <p style={{margin: 0}}>المكرم {girls ? 'مديرة المدرسة' : 'مدير المدرسة'} <b><PrincipalName/></b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;وفقه الله</p>
       <p style={{margin: 0}}>السلام عليكم ورحمة الله وبركاته وبعد،</p>
       <p style={{margin: '6px 0'}}>نظرًا للظروف التي تستلزم خروجي من المدرسة قبل نهاية الدوام فإنني آمل منكم السماح لي بالخروج من المدرسة اليوم (<b> {weekday} </b>) الموافق <b>{hijri(day)}</b> علمًا بأن لدي عدد (<b> {n} </b>) من الحصص قمت بتأمينها لبعض الزملاء حسب الجدول المرفق:</p>
       <PeriodTable rows={rows} periods={periods} coverLabel={girls ? 'المعلمة' : 'المعلم'} notes/>
@@ -76,7 +77,7 @@ export function LeaveCoverForm({teacher, weekday, day, rows, periods, school, ed
       </div>
       <div style={{marginTop: 24, marginInlineStart: 'auto', width: 280, textAlign: 'center'}}>
         <div style={{display: 'flex', justifyContent: 'center', gap: 30}}><span>○ يسمح</span><span>○ لا يسمح</span></div>
-        <b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>..............................
+        <PrincipalSign girls={girls}/>
       </div>
     </div>
   );

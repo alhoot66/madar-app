@@ -9,7 +9,7 @@ import {WEEKDAYS, schoolWeekday} from '../../lib/schedule';
 import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import type {Theme} from '../../lib/theme';
 import {DailyCoverForm, LeaveCoverForm} from './CoverForms';
-import {PrintHeader, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from './PrincipalShell';
+import {PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from './PrincipalShell';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Row = {id: string; name: string; stage?: string | null};
@@ -254,6 +254,7 @@ export function CoverLessons({theme: t, girls, schoolId, school}: {theme: Theme;
               </table>
             </div>
           )}
+          <Signatures girls={girls} who={['deputy', 'admin']}/>
         </section>
       )}
 

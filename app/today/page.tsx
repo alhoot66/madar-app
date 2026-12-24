@@ -10,7 +10,8 @@ import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} 
 import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT, type AbsentRow} from '../../lib/alerts';
 import {currentPeriod, schoolWeekday} from '../../lib/schedule';
 import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
-import {flush, pendingCount} from '../../lib/offline';
+import {flush, flushPeriods, pendingCount, queuedPeriods} from '../../lib/offline';
+import {savePeriods} from '../../lib/attendance';
 
 type Cls = {id: string; name: string; stage?: string | null};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
@@ -54,8 +55,9 @@ export default function Today() {
       const wd = schoolWeekday(new Date(y, m - 1, d));
       const {data: {session}} = await db.auth.getSession();
       // ما حُفظ دون اتصال يُرفع أولًا حتى تظهر الأرقام صحيحة.
-      if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
-      setPending(pendingCount());
+      if (session && queuedPeriods().length > 0) await flushPeriods(session.user.id, rows => savePeriods(db, rows));
+      if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day', ignoreDuplicates: true}));
+      setPending(pendingCount() + queuedPeriods().length);
       const [c, s, a, b, h, tt] = await Promise.all([
         fetchAll<Cls>((f, e) => db.from('classes').select('id,name,stage').order('name').order('id').range(f, e)),
         fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').order('id').range(f, e)),

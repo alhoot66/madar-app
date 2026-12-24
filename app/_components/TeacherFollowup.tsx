@@ -59,14 +59,15 @@ export function TeacherFollowup({theme: t, schoolId, school, girls}: {theme: The
       setMembers(((data ?? []) as Member[]).filter(m => m.active !== false && m.role === 'teacher'));
       // التخصص = المواد المسندة للمعلم، والسجلات = هل رصد غياب طلابه اليوم.
       const db = supabase();
-      const [a, r] = await Promise.all([
+      const [a, r, pr] = await Promise.all([
         db.from('teacher_assignments').select('teacher_id,subjects(name)'),
         db.from('attendance').select('recorded_by').eq('day', today).not('recorded_by', 'is', null).limit(5000),
+        fetchAll<{recorded_by: string | null}>((x, y) => db.from('period_attendance').select('recorded_by').eq('day', today).order('id').range(x, y)).catch(() => []),
       ]);
       const sm = new Map<string, Set<string>>();
       for (const x of (a.data ?? []) as unknown as {teacher_id: string; subjects: {name: string} | null}[]) if (x.subjects?.name) (sm.get(x.teacher_id) ?? sm.set(x.teacher_id, new Set()).get(x.teacher_id)!).add(x.subjects.name);
       setSubjects(new Map([...sm].map(([k, v]) => [k, [...v].join('، ')])));
-      setRecorded(new Set(((r.data ?? []) as {recorded_by: string}[]).map(x => x.recorded_by)));
+      setRecorded(new Set([...((r.data ?? []) as {recorded_by: string}[]), ...pr].map(x => x.recorded_by).filter(Boolean) as string[]));
       await loadToday();
     })();
   }, [loadToday, today]);

@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
+import {authError} from '../../lib/auth-error';
 import {APP_TITLE, IS_PRINCIPAL_APP} from '../../lib/variant';
 import {principalTheme, teacherTheme} from '../../lib/theme';
 
@@ -18,7 +19,8 @@ export default function ChangePassword() {
 
   useEffect(() => {
     (async () => {
-      const {data: {user}} = await supabase().auth.getUser();
+      const {data: {session}} = await supabase().auth.getSession(); // من الجهاز، فلا يُخرجه ضعف الشبكة
+      const user = session?.user;
       if (!user) { router.replace('/login'); return; }
       setForced(Boolean(user.user_metadata?.must_change_password));
       setReady(true);
@@ -33,7 +35,7 @@ export default function ChangePassword() {
     setBusy(true);
     const {error} = await supabase().auth.updateUser({password: pw, data: {must_change_password: false}});
     setBusy(false);
-    if (error) { setError(/same|different/i.test(error.message) ? 'اختر كلمة مرور مختلفة عن المؤقتة' : 'تعذر تغيير كلمة المرور. حاول مرة أخرى.'); return; }
+    if (error) { setError(/same|different/i.test(error.message) ? 'اختر كلمة مرور مختلفة عن المؤقتة' : authError(error, 'تعذر تغيير كلمة المرور. حاول مرة أخرى.')); return; }
     router.replace('/dashboard');
   }
 

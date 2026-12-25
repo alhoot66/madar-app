@@ -64,12 +64,13 @@ export default function Login() {
             {error && <p role="alert" style={{color: '#b91c1c', margin: '12px 0 0'}}>{error}</p>}
           </form>
           <p style={{textAlign: 'center', margin: '16px 0 0', fontSize: 14}}><Link href="/forgot-password" style={{color: C.main, fontWeight: 700}}>نسيت كلمة المرور؟</Link></p>
-          <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text}}>
+          <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text, lineHeight: 2}}>
             {IS_TEACHER_APP
               ? hasLink
                 ? <>بلا بريد ولا كلمة مرور: <Link href="/s" style={{color: C.main, fontWeight: 700}}>ادخل باختيار اسمك</Link></>
                 : 'ليس لديك بريد؟ افتح رابط مدرستك الذي أرسلته لك الإدارة، واختر اسمك.'
-              : <>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}
+              : <>وكيل أو مرشد؟ <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>سجّل حسابك</Link>
+                <br/>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}
           </p>
         </div>
 

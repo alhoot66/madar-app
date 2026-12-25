@@ -18,6 +18,10 @@ export default function Teachers() {
   const {ready, profile, theme: t} = useAdmin();
   const [members, setMembers] = useState<Member[]>([]);
   const [phones, setPhones] = useState<Map<string, string>>(new Map()); // للمدير فقط (ملف 055)
+  const [emails, setEmails] = useState<Map<string, string> | null>(null); // للمدير فقط (ملف 058)، وقبل تنفيذه لا تظهر أزرار البريد
+  const [editing, setEditing] = useState<{id: string; email: string} | null>(null);
+  const [notice, setNotice] = useState<{id: string; text: string; ok: boolean} | null>(null);
+  const [login, setLogin] = useState<{id: string; full_name: string; email: string; password: string; isNew: boolean} | null>(null);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -48,7 +52,8 @@ export default function Teachers() {
     if (m.error || i.error) { setError('تعذر تحميل المعلمين. تأكد من تنفيذ ملفي 004 و005 في Supabase.'); return; }
     setMembers((m.data ?? []).filter(x => x.role !== 'admin'));
     setInvites(i.data ?? []);
-    const {data: ph} = await db.rpc('staff_phones');
+    const [{data: ph}, em] = await Promise.all([db.rpc('staff_phones'), db.rpc('staff_emails')]);
+    setEmails(em.error ? null : new Map(((em.data ?? []) as {user_id: string; email: string}[]).map(x => [x.user_id, x.email])));
     setPhones(new Map(((ph ?? []) as {user_id: string; phone: string}[]).map(x => [x.user_id, x.phone])));
   }
   useEffect(() => { if (ready) load(); }, [ready]);
@@ -104,13 +109,45 @@ export default function Teachers() {
     if (error) setError(/function|schema/i.test(error.message) ? 'شغّل ملف madar-principal-all.sql في Supabase أولًا' : error.message || 'تعذر الحذف'); else load();
   }
 
+  // كلمة مرور جديدة، أو إضافة البريد وتعديله (الدالة نفسها، وتتحقق أن المتصل مدير المدرسة).
+  async function account(m: Member, body: {action: 'reset_password'} | {action: 'set_email'; email: string}) {
+    setBusy(true); setNotice(null); setLogin(null);
+    const isNew = !emails?.has(m.user_id);
+    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {...body, user_id: m.user_id}});
+    setBusy(false);
+    if (error || !data?.email) {
+      let text = 'تعذر الاتصال. حاول مرة أخرى.';
+      try { const b = await (error as {context?: Response})?.context?.json(); if (b?.error) text = b.error; } catch {}
+      setNotice({id: m.user_id, text, ok: false}); return;
+    }
+    setEditing(null);
+    if (data.temp_password) setLogin({id: m.user_id, full_name: m.full_name, email: data.email, password: data.temp_password, isNew});
+    else setNotice({id: m.user_id, text: 'تم تعديل البريد. كلمة المرور لم تتغير.', ok: true});
+    load();
+  }
+  function resetPassword(m: Member) {
+    if (!confirm(`كلمة مرور جديدة لـ ${m.full_name}؟ تتوقف كلمة المرور القديمة، وتظهر لك كلمة مؤقتة ترسلها له.`)) return;
+    account(m, {action: 'reset_password'});
+  }
+  function saveEmail(e: React.FormEvent, m: Member) {
+    e.preventDefault();
+    const next = editing!.email.trim().toLowerCase();
+    const old = emails?.get(m.user_id);
+    if (next === old) { setEditing(null); return; }
+    if (!confirm(`${m.full_name}\nالبريد: ${next}\n\n${old ? 'سيدخل بالبريد الجديد وكلمة مروره الحالية.' : 'سيصبح دخوله بهذا البريد وكلمة مرور مؤقتة تظهر لك.'} هل البريد صحيح؟`)) return;
+    account(m, {action: 'set_email', email: next});
+  }
+
   // رسالة الحساب الجديد: بلا روابط، لأن رابط برنامج سطح المكتب (tauri://) لا يفتح عند المعلم.
   function accountText(c: {full_name: string; email: string; password: string}) {
     return `السلام عليكم ${c.full_name}\nأُنشئ لك حساب في ${profile?.schools?.name ?? 'المدرسة'} على تطبيق مدار.\nالبريد: ${c.email}\nكلمة المرور المؤقتة: ${c.password}\nادخل بهما من شاشة الدخول في تطبيق مدار، وسيُطلب منك اختيار كلمة مرور جديدة.`;
   }
-  async function copyAccount() {
-    if (!created) return;
-    try { await navigator.clipboard.writeText(accountText(created)); setCopied('new'); setTimeout(() => setCopied(''), 2500); }
+  function loginText(l: {full_name: string; email: string; password: string; isNew: boolean}) {
+    if (l.isNew) return accountText(l);
+    return `السلام عليكم ${l.full_name}\nهذه كلمة مرور جديدة لحسابك في تطبيق مدار.\nالبريد: ${l.email}\nكلمة المرور المؤقتة: ${l.password}\nادخل بهما من شاشة الدخول، وسيُطلب منك اختيار كلمة مرور جديدة.`;
+  }
+  async function copyText(text: string, key: string) {
+    try { await navigator.clipboard.writeText(text); setCopied(key); setTimeout(() => setCopied(''), 2500); }
     catch { setError('تعذر النسخ. انسخ البيانات يدويًا.'); }
   }
 
@@ -147,7 +184,7 @@ export default function Teachers() {
         <span>البريد: <span dir="ltr">{created.email}</span></span>
         <span>كلمة المرور المؤقتة: <b dir="ltr" style={{fontFamily: 'monospace', fontSize: 18}}>{created.password}</b></span>
         <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
-        <button type="button" onClick={copyAccount} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
+        <button type="button" onClick={() => copyText(accountText(created), 'new')} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
       </div>}
       <ExcelImport theme={t} girls={girls} schoolId={profile!.school_id} schoolName={profile?.schools?.name} onDone={load}/>
       <BulkStaff theme={t} girls={girls} onDone={load}/>
@@ -171,12 +208,28 @@ export default function Teachers() {
       <div style={{display: 'grid', gap: 10}}>
         {members.length === 0 && <p style={{color: '#4a6072', margin: 0}}>لم ينضم أحد بعد.</p>}
         {members.map(m => (
-          <div key={m.user_id} style={{...card, padding: 14, display: 'flex', alignItems: 'center', gap: 10, opacity: m.active ? 1 : 0.65}}>
-            <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(m.role, girls, m.staff_stage, m.staff_duty)})</small><br/>
+          <div key={m.user_id} style={{...card, padding: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, opacity: m.active ? 1 : 0.65}}>
+            <span style={{flex: 1, minWidth: 200}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(m.role, girls, m.staff_stage, m.staff_duty)})</small><br/>
               <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small>
-              {phones.has(m.user_id) && <a href={`tel:+${phones.get(m.user_id)}`} dir="ltr" style={{marginRight: 10, fontSize: 14, color: t.primary}}>{showPhone(phones.get(m.user_id)!)}</a>}</span>
+              {phones.has(m.user_id) && <a href={`tel:+${phones.get(m.user_id)}`} dir="ltr" style={{marginRight: 10, fontSize: 14, color: t.primary}}>{showPhone(phones.get(m.user_id)!)}</a>}
+              {emails && <><br/>{emails.has(m.user_id)
+                ? <small dir="ltr" style={{wordBreak: 'break-all'}}>{emails.get(m.user_id)}</small>
+                : <small style={{color: '#4a6072'}}>بلا بريد</small>}</>}</span>
+            {emails && <button type="button" disabled={busy} onClick={() => { setNotice(null); setEditing({id: m.user_id, email: emails.get(m.user_id) ?? ''}); }} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: t.primary}}>{emails.has(m.user_id) ? 'تعديل البريد' : 'إضافة بريد'}</button>}
+            {emails?.has(m.user_id) && <button type="button" disabled={busy} onClick={() => resetPassword(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: t.primary}}>كلمة مرور جديدة</button>}
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
             <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>
+            {editing?.id === m.user_id && <form onSubmit={e => saveEmail(e, m)} style={{flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center'}}>
+              <input type="email" dir="ltr" required autoFocus aria-label={`بريد ${m.full_name}`} value={editing.email} onChange={e => setEditing({id: m.user_id, email: e.target.value})} style={{...input, marginTop: 0, flex: 1, minWidth: 200}}/>
+              <button disabled={busy} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{busy ? 'جارٍ الحفظ' : 'حفظ'}</button>
+              <button type="button" onClick={() => setEditing(null)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: '#4a6072'}}>إلغاء</button>
+            </form>}
+            {notice?.id === m.user_id && <p role={notice.ok ? 'status' : 'alert'} style={{flexBasis: '100%', margin: 0, color: notice.ok ? '#1d6b3a' : '#a12222'}}>{notice.text}</p>}
+            {login?.id === m.user_id && <div role="status" style={{flexBasis: '100%', display: 'grid', gap: 8}}>
+              <span>كلمة المرور المؤقتة: <b dir="ltr" style={{fontFamily: 'monospace', fontSize: 18}}>{login.password}</b></span>
+              <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
+              <button type="button" onClick={() => copyText(loginText(login), 'login')} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'login' ? 'تم النسخ' : 'نسخ الرسالة'}</button>
+            </div>}
           </div>
         ))}
       </div>

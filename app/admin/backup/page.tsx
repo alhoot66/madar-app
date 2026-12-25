@@ -66,7 +66,9 @@ export default function Backup() {
         if (tb.name === 'profiles') {
           const {data: ids} = await db.rpc('teacher_national_ids');
           const map = new Map(((ids ?? []) as {user_id: string; national_id: string}[]).map(x => [x.user_id, x.national_id]));
-          data[tb.name] = rows.map(r => ({...r, national_id: map.get(String(r.user_id)) ?? null}));
+          const {data: ph} = await db.rpc('staff_phones');
+          const phones = new Map(((ph ?? []) as {user_id: string; phone: string}[]).map(x => [x.user_id, x.phone]));
+          data[tb.name] = rows.map(r => ({...r, national_id: map.get(String(r.user_id)) ?? null, phone: phones.get(String(r.user_id)) ?? null}));
         } else data[tb.name] = rows;
         out.push({label: tb.label, count: rows.length});
       } catch (e) {

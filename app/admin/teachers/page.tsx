@@ -7,7 +7,7 @@ import {BulkStaff} from './BulkStaff';
 import {ExcelImport} from './ExcelImport';
 import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
 
-type Member = {user_id: string; full_name: string; role: string; active: boolean; staff_stage?: string | null};
+type Member = {user_id: string; full_name: string; role: string; active: boolean; staff_stage?: string | null; staff_duty?: string | null};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
 
 const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
@@ -29,10 +29,10 @@ export default function Teachers() {
   const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
   const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
 
-  // staff_stage يضيفه ملف 050؛ قبل تنفيذه تُقرأ القائمة بدونه.
+  // staff_stage من ملف 050 وstaff_duty من 052؛ قبل تنفيذهما تُقرأ القائمة بدونهما.
   async function loadMembers(): Promise<{data: Member[] | null; error: unknown}> {
     const db = supabase();
-    const r = await db.from('profiles').select('user_id,full_name,role,active,staff_stage').order('full_name');
+    const r = await db.from('profiles').select('user_id,full_name,role,active,staff_stage,staff_duty').order('full_name');
     return r.error ? db.from('profiles').select('user_id,full_name,role,active').order('full_name') : r;
   }
 
@@ -160,7 +160,7 @@ export default function Teachers() {
         {members.length === 0 && <p style={{color: '#4a6072', margin: 0}}>لم ينضم أحد بعد.</p>}
         {members.map(m => (
           <div key={m.user_id} style={{...card, padding: 14, display: 'flex', alignItems: 'center', gap: 10, opacity: m.active ? 1 : 0.65}}>
-            <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(m.role, girls, m.staff_stage)})</small><br/>
+            <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(m.role, girls, m.staff_stage, m.staff_duty)})</small><br/>
               <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small></span>
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
             <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>

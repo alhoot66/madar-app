@@ -16,7 +16,7 @@ export type Screen =
   | {name: 'classes'}
   | {name: 'class'; classId: string; className: string}
   | {name: 'pick'; target: 'attendance' | 'behavior' | 'report'}
-  | {name: 'attendance'; classId: string; className: string}
+  | {name: 'attendance'; classId: string; className: string; period?: number}
   | {name: 'behavior'; classId: string; className: string}
   | {name: 'report'; classId: string; className: string}
   | {name: 'notes'; classId: string; className: string; studentId: string; studentName: string}

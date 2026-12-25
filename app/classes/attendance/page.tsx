@@ -4,6 +4,8 @@ import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
+import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
 import {currentUserId} from '../../../lib/session';
 import {savePeriods} from '../../../lib/attendance';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
@@ -26,7 +28,9 @@ export default function AttendancePage() {
 }
 
 function Attendance() {
-  const id = useSearchParams().get('id') ?? '';
+  const params = useSearchParams();
+  const id = params.get('id') ?? '';
+  const focusPeriod = Number(params.get('period') || 0);
   const {ready, profile, theme: t} = useSchool();
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
@@ -81,6 +85,10 @@ function Attendance() {
       };
       if (isOffline() && useCached()) return;
       const db = supabase();
+      const {data: {user}} = await db.auth.getUser();
+      if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: isManager(profile.role), teacherId: user?.id, classId: id})) {
+        setError('هذا الفصل ليس من فصولك'); return;
+      }
       const [c, s, b] = await Promise.all([
         db.from('classes').select('name,stage').eq('id', id).single(),
         db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
@@ -221,6 +229,7 @@ function Attendance() {
         <small style={{color: '#4a6072'}}>اضغط على الخانة لتغيير الحالة: حاضر ← غائب ← متأخر ← بعذر</small>
       </div>
 
+      {focusPeriod > 0 && <p role="status" style={{fontWeight: 700}}>الحصة المحددة للتحضير: {periodName(focusPeriod)}</p>}
       {students.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل بعد. أضفهم من صفحة الفصل.</p>}
       {students.length > 0 && (
         <div style={{overflowX: 'auto', background: 'white', borderRadius: 16}}>
@@ -229,7 +238,7 @@ function Attendance() {
               <tr style={{background: t.soft}}>
                 <th style={{...cell, textAlign: 'right', padding: '10px 12px', position: 'sticky', right: 0, background: t.soft}}>{girls ? 'الطالبة' : 'الطالب'}</th>
                 {periods.map(p => (
-                  <th key={p.n} style={{...cell, minWidth: 96, background: current === p.n ? t.accent : undefined}}>
+                    <th key={p.n} style={{...cell, minWidth: 96, background: focusPeriod === p.n || current === p.n ? t.accent : undefined}}>
                     <div>الحصة {periodName(p.n)}</div>
                     {timed && <small style={{fontWeight: 400, color: '#4a6072'}}>{p.start}</small>}
                     <div style={{marginTop: 4}}>

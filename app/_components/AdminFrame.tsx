@@ -38,6 +38,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
   const items: Item[] = [
     {href: '/principal', label: 'الرئيسية'},
     {href: '/principal/admin-followup', label: g ? 'المتابعة الإدارية للمعلمات' : 'المتابعة الإدارية للمعلمين'},
+    {href: '/principal/period-attendance', label: 'رصد الغياب من الجدول'},
     {href: '/principal/followup', label: 'السلوك والمواظبة'},
     {href: '/principal/approvals', label: 'الاعتماد الإلكتروني'},
     {href: '/classes', label: g ? 'الفصول والطالبات' : 'الفصول والطلاب', match: ['/classes', '/principal/import-students']},

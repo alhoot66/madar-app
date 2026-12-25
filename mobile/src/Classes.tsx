@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, Alert, Pressable, Text, View} from 'react-native';
 import {supabase} from './supabase';
-import {classLoadError, loadClasses, loadClassStudents} from './classesApi';
+import {classLoadError, loadClasses, loadClassStudents, teacherOwnsClass} from './classesApi';
 import {Back, Button, Card, ErrorText, Field, Heading, Muted, OkText, Row} from './ui';
 import {DANGER, isManager} from './theme';
 import type {ClassRow, Profile, Screen, Student} from './types';
@@ -18,7 +18,13 @@ export function Classes({profile, onBack, go}: {profile: Profile; onBack: () => 
   async function load() {
     setError('');
     try {
-      setRows(await loadClasses(profile.school_id));
+      const {data: {user}} = await supabase.auth.getUser();
+      const list = await loadClasses(profile.school_id, {manager, teacherId: user?.id});
+      if (!manager && list.length === 1) {
+        go({name: 'class', classId: list[0].id, className: list[0].name});
+        return;
+      }
+      setRows(list);
     } catch (e) {
       setRows(null);
       setError(classLoadError(e));
@@ -71,6 +77,7 @@ export function ClassHome({profile, classId, className, onBack, go}: {
   async function load() {
     setError('');
     try {
+      if (!await teacherOwnsClass(profile, classId)) { setStudents([]); setError('هذا الفصل ليس من فصولك'); return; }
       setStudents(await loadClassStudents(classId));
     } catch {
       setStudents(null);

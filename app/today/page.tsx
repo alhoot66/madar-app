@@ -12,6 +12,8 @@ import {currentPeriod, schoolWeekday} from '../../lib/schedule';
 import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import {flush, flushPeriods, pendingCount, queuedPeriods} from '../../lib/offline';
 import {savePeriods} from '../../lib/attendance';
+import {subscribeTeacherTimetable} from '../../lib/timetable-live';
+import {loadVisibleClasses} from '../../lib/my-classes';
 
 type Cls = {id: string; name: string; stage?: string | null};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
@@ -64,15 +66,33 @@ export default function Today() {
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
         fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(f, e)),
         fetchAll<AbsentRow>((f, e) => db.from('attendance').select('student_id,day').eq('status', 'absent').gte('day', sinceDay).order('day').order('id').range(f, e)),
-        wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]), // الجدول اختياري: لا يعطّل الشاشة إن لم تُنفَّذ migration 011
+        wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]),
       ]);
       // حصص الانتظار اختيارية: لا تعطّل الشاشة إن لم تُنفَّذ migration 025
       const cv = await db.rpc('my_cover_lessons', {p_day: day});
       setCovers(cv.error ? [] : (cv.data ?? []) as CoverSlot[]);
-      setClasses(c); setStudents(s); setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
+      if (!isManager(profile?.role) && session) {
+        const mine = await loadVisibleClasses(db, {schoolId: profile!.school_id, manager: false, teacherId: session.user.id});
+        const ids = new Set(mine.map(x => x.id));
+        setClasses(c.filter(x => ids.has(x.id)));
+        setStudents(s.filter(x => ids.has(x.class_id)));
+      } else {
+        setClasses(c); setStudents(s);
+      }
+      setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
   }, [day]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
+  useEffect(() => {
+    if (!ready || isManager(profile?.role)) return;
+    const db = supabase();
+    let stop = () => {};
+    db.auth.getUser().then(({data: {user}}) => {
+      if (!user) return;
+      stop = subscribeTeacherTimetable(db, user.id, load);
+    });
+    return () => stop();
+  }, [ready, profile?.role, load]);
 
   const summary: Summary = useMemo(() => {
     const status = new Map(att.map(r => [r.student_id, r.status]));
@@ -261,7 +281,7 @@ export default function Today() {
 
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
-          <Link href="/timetable" style={btn}>جدول حصصي</Link>
+          <Link href="/my-timetable" style={btn}>جدولي</Link>
           <Link href="/dashboard?menu=1" style={btn}>كل الأقسام</Link>
         </div>
       </>}

@@ -18,6 +18,8 @@ export function Report({profile, classId, className, onBack}: {profile: Profile;
   useEffect(() => {
     (async () => {
       setError(''); setLines(null);
+      const {teacherOwnsClass} = await import('./classesApi');
+      if (!await teacherOwnsClass(profile, classId)) { setError('هذا الفصل ليس من فصولك'); setLines([]); return; }
       const [c, s] = await Promise.all([
         supabase.from('classes').select('name').eq('id', classId).single(),
         supabase.from('students').select('id,full_name').eq('class_id', classId).order('full_name'),

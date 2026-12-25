@@ -19,9 +19,9 @@ type Props = {
 
 // أيقونة لكل قسم في الصفحة الرئيسية.
 const ICONS: Record<string, string> = {
-  '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔',
+  '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/my-timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔',
   '/principal/admin-followup': '📋', '/principal/followup': '⚖️', '/principal/approvals': '✅', '/principal/reports': '🖨️',
-  '/requests': '✍️', '/principal/exams': '📝', '/my-exams': '📝', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
+  '/requests': '✍️', '/classroom': '🪑', '/principal/exams': '📝', '/my-exams': '📝', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
 };
 
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */

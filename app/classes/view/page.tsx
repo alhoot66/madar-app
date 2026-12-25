@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
 import {parseNames, splitNew} from '../../../lib/names';
 import {StudentComment} from './StudentComment';
 import {normalizePhone, showPhone} from '../../../lib/phone';
@@ -40,6 +41,10 @@ function ClassStudents() {
 
   async function load() {
     const db = supabase();
+    const {data: {user}} = await db.auth.getUser();
+    if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: canManage, teacherId: user?.id, classId: id})) {
+      setError('هذا الفصل ليس من فصولك'); return;
+    }
     const [c, s] = await Promise.all([
       db.from('classes').select('name').eq('id', id).single(),
       db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),

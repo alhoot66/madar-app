@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {ActivityIndicator} from 'react-native';
+import {supabase} from './supabase';
 import {classLoadError, loadClasses} from './classesApi';
 import {Back, Button, ErrorText, Heading, Muted, Row} from './ui';
 import type {ClassRow, Screen} from './types';
@@ -10,20 +11,26 @@ const TITLES = {
   report: {title: 'التقارير', hint: 'اختر الفصل لعرض تقرير الغياب الشهري'},
 } as const;
 
-export function PickClass({schoolId, target, onBack, go}: {schoolId: string; target: 'attendance' | 'behavior' | 'report'; onBack: () => void; go: (s: Screen) => void}) {
+export function PickClass({schoolId, manager, target, onBack, go}: {schoolId: string; manager: boolean; target: 'attendance' | 'behavior' | 'report'; onBack: () => void; go: (s: Screen) => void}) {
   const [rows, setRows] = useState<ClassRow[] | null>(null);
   const [error, setError] = useState('');
 
   async function load() {
     setError('');
     try {
-      setRows(await loadClasses(schoolId));
+      const {data: {user}} = await supabase.auth.getUser();
+      const list = await loadClasses(schoolId, {manager, teacherId: user?.id});
+      if (!manager && list.length === 1) {
+        go({name: target, classId: list[0].id, className: list[0].name});
+        return;
+      }
+      setRows(list);
     } catch (e) {
       setRows(null);
       setError(classLoadError(e));
     }
   }
-  useEffect(() => { load(); }, [schoolId]);
+  useEffect(() => { load(); }, [schoolId, manager]);
 
   return (
     <>

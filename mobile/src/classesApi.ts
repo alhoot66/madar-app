@@ -13,11 +13,23 @@ async function fetchPages<T>(build: (from: number, to: number) => PromiseLike<{d
   }
 }
 
-/** فصول مدرسة المستخدم. التصفية بالمدرسة احتياط فوق RLS، والجلب على دفعات حتى لا تُقطع القائمة. */
-export async function loadClasses(schoolId: string): Promise<ClassRow[]> {
-  return fetchPages<ClassRow>((from, to) =>
-    supabase.from('classes').select('id,name,stage').eq('school_id', schoolId).order('stage').order('name').range(from, to),
-  );
+/** الإدارة ترى كل فصول المدرسة. المعلم يرى فصوله المسندة أو الموجودة في جدوله المعتمد فقط. */
+export async function loadClasses(schoolId: string, opts?: {manager?: boolean; teacherId?: string}): Promise<ClassRow[]> {
+  if (opts?.manager !== false) {
+    return fetchPages<ClassRow>((from, to) =>
+      supabase.from('classes').select('id,name,stage').eq('school_id', schoolId).order('stage').order('name').range(from, to),
+    );
+  }
+  const teacherId = opts.teacherId ?? '';
+  const [assigned, scheduled] = await Promise.all([
+    supabase.from('teacher_assignments').select('class_id').eq('teacher_id', teacherId),
+    supabase.from('timetable').select('class_id').eq('teacher_id', teacherId),
+  ]);
+  const ids = [...new Set([...(assigned.data ?? []), ...(scheduled.data ?? [])].map(r => r.class_id).filter(Boolean))];
+  if (!ids.length) return [];
+  const {data, error} = await supabase.from('classes').select('id,name,stage').in('id', ids).order('stage').order('name');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ClassRow[];
 }
 
 /** طلاب فصل واحد. إن تعذر عمود جوال ولي الأمر نعيد المحاولة بدونه حتى لا تختفي القائمة. */
@@ -33,6 +45,14 @@ export async function loadClassStudents(classId: string): Promise<Student[]> {
       supabase.from('students').select('id,full_name').eq('class_id', classId).order('full_name').range(from, to),
     );
   }
+}
+
+/** المعلم يفتح فقط فصلًا مسندًا إليه أو موجودًا في جدوله المعتمد. */
+export async function teacherOwnsClass(profile: {role: string; school_id: string}, classId: string): Promise<boolean> {
+  if (profile.role === 'admin' || profile.role === 'deputy' || profile.role === 'counselor') return true;
+  const {data: {user}} = await supabase.auth.getUser();
+  const mine = await loadClasses(profile.school_id, {manager: false, teacherId: user?.id});
+  return mine.some(c => c.id === classId);
 }
 
 export function classLoadError(err: unknown): string {

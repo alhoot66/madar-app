@@ -710,3 +710,9 @@ begin
 end $$;
 revoke all on function public.delete_class(uuid, boolean) from public;
 grant execute on function public.delete_class(uuid, boolean) to authenticated;
+
+-- ===== 046_classes_read_fix.sql =====
+-- قراءة الفصول: الشرط مباشر على مدرسة المستخدم، بلا إعادة قراءة جدول classes داخل السياسة.
+drop policy if exists classes_read on public.classes;
+create policy classes_read on public.classes for select to authenticated
+  using (school_id = (select public.my_school_id()));

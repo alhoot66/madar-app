@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {ActivityIndicator} from 'react-native';
-import {supabase} from './supabase';
-import {Back, ErrorText, Heading, Muted, Row} from './ui';
+import {classLoadError, loadClasses} from './classesApi';
+import {Back, Button, ErrorText, Heading, Muted, Row} from './ui';
 import type {ClassRow, Screen} from './types';
 
 const TITLES = {
@@ -10,27 +10,32 @@ const TITLES = {
   report: {title: 'التقارير', hint: 'اختر الفصل لعرض تقرير الغياب الشهري'},
 } as const;
 
-export function PickClass({target, onBack, go}: {target: 'attendance' | 'behavior' | 'report'; onBack: () => void; go: (s: Screen) => void}) {
+export function PickClass({schoolId, target, onBack, go}: {schoolId: string; target: 'attendance' | 'behavior' | 'report'; onBack: () => void; go: (s: Screen) => void}) {
   const [rows, setRows] = useState<ClassRow[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => {
-    supabase.from('classes').select('id,name,stage').order('name').then(({data, error: e}) => {
-      if (e) { setError('تعذر تحميل الفصول'); setRows([]); }
-      else setRows(data ?? []);
-    });
-  }, []);
+
+  async function load() {
+    setError('');
+    try {
+      setRows(await loadClasses(schoolId));
+    } catch (e) {
+      setRows(null);
+      setError(classLoadError(e));
+    }
+  }
+  useEffect(() => { load(); }, [schoolId]);
 
   return (
     <>
       <Back onPress={onBack}/>
       <Heading>{TITLES[target].title}</Heading>
       <Muted>{TITLES[target].hint}</Muted>
-      <ErrorText>{error}</ErrorText>
-      {rows === null ? <ActivityIndicator/> : rows.length === 0
-        ? <Muted>لا توجد فصول بعد.</Muted>
-        : rows.map(c => (
-          <Row key={c.id} title={c.name} subtitle={c.stage ?? ''} onPress={() => go({name: target, classId: c.id, className: c.name})}/>
-        ))}
+      {error ? <><ErrorText>{error}</ErrorText><Button label="حاول مرة أخرى" onPress={load}/></> : null}
+      {rows === null && !error ? <ActivityIndicator/> : null}
+      {rows && rows.length === 0 ? <Muted>لا توجد فصول بعد.</Muted> : null}
+      {rows?.map(c => (
+        <Row key={c.id} title={c.name} subtitle={c.stage ?? ''} onPress={() => go({name: target, classId: c.id, className: c.name})}/>
+      ))}
     </>
   );
 }

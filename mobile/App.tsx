@@ -80,7 +80,7 @@ export default function App() {
   else if (screen.name === 'home') body = <Home profile={profile} go={go}/>;
   else if (screen.name === 'classes') body = <Classes profile={profile} onBack={home} go={go}/>;
   else if (screen.name === 'class') body = <ClassHome profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'classes'})} go={go}/>;
-  else if (screen.name === 'pick') body = <PickClass target={screen.target} onBack={home} go={go}/>;
+  else if (screen.name === 'pick') body = <PickClass schoolId={profile.school_id} target={screen.target} onBack={home} go={go}/>;
   else if (screen.name === 'attendance') body = <Attendance profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
   else if (screen.name === 'behavior') body = <Behavior profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
   else if (screen.name === 'report') body = <Report profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;

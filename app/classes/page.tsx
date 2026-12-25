@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {fetchAll} from '../../lib/fetch-all';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 
@@ -20,9 +21,15 @@ export default function Classes() {
 
   async function load() {
     const db = supabase();
-    const {data, error} = await db.from('classes').select('id,name,stage').order('name');
-    if (error) { setError('تعذر تحميل الفصول'); return; }
-    setClasses(data ?? []);
+    try {
+      const data = await fetchAll<ClassRow>((from, to) =>
+        db.from('classes').select('id,name,stage').eq('school_id', profile!.school_id).order('stage').order('name').range(from, to));
+      setClasses(data);
+      setError('');
+    } catch {
+      setError('تعذر تحميل الفصول');
+      return;
+    }
     if (!canManage) {
       // المعلم: نعرض تحت كل فصل المواد التي يدرّسها فيه.
       const {data: {user}} = await db.auth.getUser();
@@ -34,7 +41,7 @@ export default function Classes() {
       setMySubjects(map);
     }
   }
-  useEffect(() => { if (ready) load(); }, [ready]);
+  useEffect(() => { if (ready && profile) load(); }, [ready, profile]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();

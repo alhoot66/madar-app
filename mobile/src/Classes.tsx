@@ -1,13 +1,13 @@
 import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, Alert, Pressable, Text, View} from 'react-native';
 import {supabase} from './supabase';
+import {classLoadError, loadClasses, loadClassStudents} from './classesApi';
 import {Back, Button, Card, ErrorText, Field, Heading, Muted, OkText, Row} from './ui';
 import {DANGER, isManager} from './theme';
 import type {ClassRow, Profile, Screen, Student} from './types';
 
 export function Classes({profile, onBack, go}: {profile: Profile; onBack: () => void; go: (s: Screen) => void}) {
   const manager = isManager(profile.role);
-  const girls = profile.schools?.school_type === 'girls';
   const [rows, setRows] = useState<ClassRow[] | null>(null);
   const [name, setName] = useState('');
   const [stage, setStage] = useState('');
@@ -16,11 +16,15 @@ export function Classes({profile, onBack, go}: {profile: Profile; onBack: () => 
   const [msg, setMsg] = useState('');
 
   async function load() {
-    const {data, error: e} = await supabase.from('classes').select('id,name,stage').order('name');
-    if (e) { setError('تعذر تحميل الفصول'); setRows([]); return; }
-    setRows(data ?? []);
+    setError('');
+    try {
+      setRows(await loadClasses(profile.school_id));
+    } catch (e) {
+      setRows(null);
+      setError(classLoadError(e));
+    }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [profile.school_id]);
 
   async function add() {
     if (!name.trim() || !stage.trim()) return;
@@ -35,10 +39,12 @@ export function Classes({profile, onBack, go}: {profile: Profile; onBack: () => 
     <>
       <Back onPress={onBack}/>
       <Heading>{manager ? 'الفصول' : 'فصولي'}</Heading>
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      {rows === null ? <ActivityIndicator/> : rows.length === 0
-        ? <Muted>{manager ? 'لا توجد فصول بعد. أضف أول فصل من الأسفل.' : `لم تُسند ${girls ? 'إليكِ' : 'إليك'} فصول بعد.`}</Muted>
-        : rows.map(c => <Row key={c.id} title={c.name} subtitle={c.stage ?? ''} onPress={() => go({name: 'class', classId: c.id, className: c.name})}/>)}
+      {error ? <><ErrorText>{error}</ErrorText><Button label="حاول مرة أخرى" onPress={load}/></> : null}
+      {rows === null && !error ? <ActivityIndicator/> : null}
+      {rows && rows.length === 0
+        ? <Muted>{manager ? 'لا توجد فصول بعد. أضف أول فصل من الأسفل.' : `لا توجد فصول في المدرسة بعد.`}</Muted>
+        : null}
+      {rows?.map(c => <Row key={c.id} title={c.name} subtitle={c.stage ?? ''} onPress={() => go({name: 'class', classId: c.id, className: c.name})}/>)}
       {manager && (
         <Card>
           <Heading>إضافة فصل</Heading>
@@ -63,9 +69,13 @@ export function ClassHome({profile, classId, className, onBack, go}: {
   const [msg, setMsg] = useState('');
 
   async function load() {
-    const {data, error: e} = await supabase.from('students').select('id,full_name,guardian_phone').eq('class_id', classId).order('full_name');
-    if (e) { setError('تعذر تحميل الطلاب'); setStudents([]); return; }
-    setStudents(data ?? []);
+    setError('');
+    try {
+      setStudents(await loadClassStudents(classId));
+    } catch {
+      setStudents(null);
+      setError('تعذر تحميل طلاب الفصل');
+    }
   }
   useEffect(() => { load(); }, [classId]);
 
@@ -120,11 +130,12 @@ export function ClassHome({profile, classId, className, onBack, go}: {
         </Card>
       )}
       <OkText>{msg}</OkText>
-      <ErrorText>{error}</ErrorText>
+      {error ? <><ErrorText>{error}</ErrorText><Button label="حاول مرة أخرى" onPress={load}/></> : null}
       <Heading>الطلاب</Heading>
-      {students === null ? <ActivityIndicator/> : students.length === 0
+      {students === null && !error ? <ActivityIndicator/> : null}
+      {students && students.length === 0
         ? <Muted>لا يوجد طلاب في هذا الفصل بعد.</Muted>
-        : students.map(s => (
+        : students?.map(s => (
           <View key={s.id} style={{gap: 6}}>
             <Row title={s.full_name} subtitle="ملاحظة بمساعدة الذكاء الاصطناعي" onPress={() => go({name: 'notes', classId, className, studentId: s.id, studentName: s.full_name})}/>
             {manager && (

@@ -3,6 +3,7 @@ import {Suspense, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import {supabase} from '../../../lib/supabase';
+import {fetchAll} from '../../../lib/fetch-all';
 import {useSchool} from '../../../lib/useSchool';
 import {isManager} from '../../../lib/roles';
 
@@ -26,12 +27,12 @@ function Pick() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!ready) return;
-    // كل معلم يرى كل فصول مدرسته (032).
-    supabase().from('classes').select('id,name,stage').order('stage').order('name').then(({data, error}) => {
-      if (error) setError('تعذر تحميل الفصول'); else setClasses(data ?? []);
-    });
-  }, [ready]);
+    if (!ready || !profile) return;
+    // كل معلم يرى كل فصول مدرسته (032). الجلب على دفعات حتى لا تُقطع القائمة عند 1000 صف.
+    fetchAll<{id: string; name: string; stage: string | null}>((from, to) =>
+      supabase().from('classes').select('id,name,stage').eq('school_id', profile.school_id).order('stage').order('name').range(from, to),
+    ).then(setClasses, () => setError('تعذر تحميل الفصول'));
+  }, [ready, profile]);
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const girls = profile?.schools?.school_type === 'girls';

@@ -9,6 +9,7 @@ import {
   type ParsedTeacherRow, type SchoolClass, type SchoolSubject, type SchoolTeacher,
 } from '../../../lib/teacher-import';
 import {choiceLabel, roleLabel, splitChoice, type StaffChoice} from '../../../lib/roles';
+import {addStaffByName} from '../../../lib/staff-records';
 import {showPhone} from '../../../lib/phone';
 import type {Theme} from '../../../lib/theme';
 
@@ -113,13 +114,12 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
         if (e1) throw new Error(/add_teacher_records|function/i.test(e1.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : e1.message);
       }
 
-      // الوكيل والمرشد بلا بريد: بالاسم فقط، ويدخلان لاحقًا برابط الإدارة بعد موافقة المدير.
+      // الوكيل والمرشد بلا بريد: بالاسم فقط، ويدخلان لاحقًا برابط الوكلاء والمرشدين بعد موافقة المدير.
       const staffOnly = [...groups.values()].filter(g => !g[0].email && !g[0].existing_id && g[0].role !== 'teacher');
       const staffResult = new Map<string, {status: string; message?: string}>();
       if (staffOnly.length) {
-        const {data, error: e2} = await supabase().rpc('add_staff_records', {p_staff: staffOnly.map(g => ({full_name: g[0].full_name, ...splitChoice(g[0].role)}))});
-        if (e2) throw new Error(/add_staff_records/i.test(e2.message) ? 'إضافة الوكيل والمرشد بلا بريد غير مفعّلة في Supabase بعد.' : e2.message);
-        const list = (data ?? []) as {status: string; role: string}[];
+        const {results: list, error: e2} = await addStaffByName(supabase(), staffOnly.map(g => ({full_name: g[0].full_name, role: g[0].role})));
+        if (e2) throw new Error(e2);
         staffOnly.forEach((g, i) => {
           const r = list[i];
           staffResult.set(normalize(g[0].full_name), !r ? {status: 'error', message: 'تعذرت الإضافة'}
@@ -251,7 +251,7 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
         <ol style={{margin: '6px 0 0', paddingInlineStart: 22}}>
           <li><b>الاسم الكامل</b> — مطلوب</li>
           <li><b>نوع الحساب</b> — {girls ? 'معلمة أو وكيلة أو موجهة' : 'معلم أو وكيل أو مرشد'}، ويمكن إضافة المرحلة مثل «{girls ? 'وكيلة ثانوي' : 'وكيل ثانوي'}». إن تُرك فارغًا فهو {girls ? 'معلمة' : 'معلم'}</li>
-          <li><b>البريد الإلكتروني</b> — اختياري. بدونه يُضاف الاسم ويدخل صاحبه لاحقًا برابط المدرسة، {girls ? 'والوكيلة والموجهة' : 'والوكيل والمرشد'} برابط الإدارة</li>
+          <li><b>البريد الإلكتروني</b> — اختياري. بدونه يُضاف الاسم ويدخل صاحبه لاحقًا برابط المدرسة، {girls ? 'والوكيلة والموجهة' : 'والوكيل والمرشد'} برابط الوكلاء والمرشدين</li>
           <li><b>كلمة المرور</b> — اختيارية. إن تُركت فارغة مع وجود بريد تُنشأ كلمة مؤقتة تظهر مرة واحدة</li>
           <li><b>الفصل المسند</b> — اختياري، ويجب أن يطابق اسم فصل موجود في المدرسة</li>
           <li><b>المادة</b> — اختيارية، ويجب أن تطابق مادة موجودة. الفصل والمادة يُكتبان معًا، {girls ? 'للمعلمة' : 'للمعلم'} فقط</li>

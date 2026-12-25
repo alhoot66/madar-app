@@ -2,7 +2,7 @@
 // بيانات المدرسة تأتي من Supabase (موقع آخر) ولا تُحفظ هنا أبدًا.
 const CACHE = 'madar-shell-v3';
 // الصفحات التي يحتاجها المعلم دون إنترنت، نحفظها مع ملفاتها من أول زيارة.
-const PAGES = ['/', '/dashboard', '/login', '/teacher', '/principal', '/today', '/classes', '/classes/view', '/classes/attendance'];
+const PAGES = ['/', '/dashboard', '/login', '/teacher', '/principal', '/today', '/classes', '/classes/view', '/classes/attendance', '/classroom'];
 const OFFLINE = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>مدار</title><body style="font-family:system-ui;text-align:center;padding:15vh 24px"><h1>لا يوجد اتصال</h1><p>هذه الصفحة تحتاج إلى الإنترنت.</p><p><a href="/dashboard">العودة إلى الرئيسية</a></p></body></html>';
 
 async function precache() {

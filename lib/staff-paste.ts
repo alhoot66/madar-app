@@ -16,6 +16,10 @@ const isHeader = (cell: string, list: string[]) => { const c = norm(cell); retur
 export function roleFromText(s: string): StaffChoice {
   const role = /مرشد|موجه|counsel/i.test(s) ? 'counselor' : /وكيل|deputy|vice/i.test(s) ? 'deputy' : null;
   if (!role) return 'teacher';
+  if (role === 'deputy' && /ش[ؤئ]ون/.test(s)) {
+    if (/طلاب|طالب/.test(s)) return 'deputy:students';
+    if (/معلم/.test(s)) return 'deputy:teachers';
+  }
   if (/ابتدائ/.test(s)) return `${role}:ابتدائي`;
   if (/متوسط/.test(s)) return `${role}:متوسط`;
   if (/ثانو/.test(s)) return `${role}:ثانوي`;

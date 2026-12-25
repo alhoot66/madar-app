@@ -6,6 +6,7 @@ import {APP_TITLE, IS_PRINCIPAL_APP, IS_ROLE_APP, IS_TEACHER_APP} from '../lib/v
 // نسخة المعلمين تستخدم أيقونة النجمة الذهبية (للجوال عند الإضافة للشاشة الرئيسية).
 const ICONS = IS_TEACHER_APP ? '/teacher' : '';
 import {Splash} from './_components/Splash';
+import {AndroidLinks} from './_components/AndroidLinks';
 import {AdminFrame} from './_components/AdminFrame';
 import {DESIGN_BOOT, DESIGN_CSS} from '../lib/designTheme';
 
@@ -37,6 +38,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
       </head>
       <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : teacherTheme.soft, fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary}}>
         <PwaRegister />
+        <AndroidLinks />
         {IS_ROLE_APP && <Splash />}
         <AdminFrame>{children}</AdminFrame>
       </body>

@@ -876,3 +876,21 @@ begin
 end $$;
 revoke all on function public.save_school_timetable(jsonb) from public;
 grant execute on function public.save_school_timetable(jsonb) to authenticated;
+
+-- مرحلة الوكيل والمرشد الطلابي: وكيل ابتدائي، مرشد متوسط، وهكذا. آمن للتكرار.
+-- الدور يبقى deputy أو counselor، والمرحلة في عمود مستقل.
+-- الفارغ يعني كل المراحل، فلا يتغير أي حساب موجود.
+alter table public.profiles add column if not exists staff_stage text;
+alter table public.profiles drop constraint if exists profiles_staff_stage_check;
+alter table public.profiles add constraint profiles_staff_stage_check
+  check (staff_stage is null or (role in ('deputy', 'counselor') and staff_stage in ('ابتدائي', 'متوسط', 'ثانوي')));
+
+-- تكملة 038: requester_name عمود قديم إلزامي، والمشغّل approval_requester_stamp يضع فيه NULL
+-- لأن التطبيق يرسل requested_by لا requester_id، فيُرفض كل طلب. آمن للتكرار.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'approval_requests' and column_name = 'requester_name') then
+    alter table public.approval_requests alter column requester_name drop not null;
+  end if;
+end $$;

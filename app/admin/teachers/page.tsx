@@ -5,9 +5,9 @@ import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
 import {ExcelImport} from './ExcelImport';
-import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
+import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
 
-type Member = {user_id: string; full_name: string; role: string; active: boolean};
+type Member = {user_id: string; full_name: string; role: string; active: boolean; staff_stage?: string | null};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
 
 const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
@@ -19,21 +19,27 @@ export default function Teachers() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
-  const [role, setRole] = useState<StaffRole>('teacher');
+  const [role, setRole] = useState<StaffChoice>('teacher');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
   const [added, setAdded] = useState('');
   const girls = profile?.schools?.school_type === 'girls';
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
-  const roleWord = (r: string) => roleLabel(r, girls);
   const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
   const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
+
+  // staff_stage يضيفه ملف 050؛ قبل تنفيذه تُقرأ القائمة بدونه.
+  async function loadMembers(): Promise<{data: Member[] | null; error: unknown}> {
+    const db = supabase();
+    const r = await db.from('profiles').select('user_id,full_name,role,active,staff_stage').order('full_name');
+    return r.error ? db.from('profiles').select('user_id,full_name,role,active').order('full_name') : r;
+  }
 
   async function load() {
     const db = supabase();
     const [m, i] = await Promise.all([
-      db.from('profiles').select('user_id,full_name,role,active').order('full_name'),
+      loadMembers(),
       db.from('teacher_invites').select('id,full_name,code,created_at,expires_at,role').is('used_by', null).order('created_at', {ascending: false}),
     ]);
     if (m.error || i.error) { setError('تعذر تحميل المعلمين. تأكد من تنفيذ ملفي 004 و005 في Supabase.'); return; }
@@ -48,14 +54,14 @@ export default function Teachers() {
     setBusy(true); setError(''); setCreated(null); setAdded('');
     if (!email.trim()) {
       // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
-      if (role !== 'teacher') { setBusy(false); setError(`حساب ${roleWord(role)} يحتاج بريدًا إلكترونيًا`); return; }
+      if (role !== 'teacher') { setBusy(false); setError(`حساب ${choiceLabel(role, girls)} يحتاج بريدًا إلكترونيًا`); return; }
       const {data: n, error: e1} = await supabase().rpc('add_teacher_records', {p_names: [name.trim()]});
       setBusy(false);
       if (e1) { setError(/add_teacher_records|function/i.test(e1.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : e1.message); return; }
       setAdded(n ? `أُضيف ${name.trim()}. ${girls ? 'تدخل' : 'يدخل'} لاحقًا برابط المدرسة.` : `${name.trim()} موجود من قبل.`);
       setName(''); load(); return;
     }
-    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), role}]}});
+    const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), ...splitChoice(role)}]}});
     setBusy(false);
     const r = (data?.results ?? [])[0] as {status: string; temp_password?: string; message?: string} | undefined;
     if (error || !r) {
@@ -117,8 +123,8 @@ export default function Teachers() {
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
         <label>البريد الإلكتروني {role === 'teacher' ? '(اختياري)' : '(مطلوب)'}<input type="email" required={role !== 'teacher'} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
-          <select value={role} onChange={e => setRole(e.target.value as StaffRole)} style={input}>
-            {STAFF_ROLES.map(r => <option key={r} value={r}>{roleWord(r)}</option>)}
+          <select value={role} onChange={e => setRole(e.target.value as StaffChoice)} style={input}>
+            {STAFF_CHOICES.map(r => <option key={r} value={r}>{choiceLabel(r, girls)}</option>)}
           </select>
         </label>
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإضافة' : 'إضافة'}</button>
@@ -140,7 +146,7 @@ export default function Teachers() {
         <div style={{display: 'grid', gap: 10}}>
           {invites.map(inv => (
             <div key={inv.id} style={{...card, padding: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10}}>
-              <span style={{flex: 1, minWidth: 140}}><b>{inv.full_name}</b> <small style={{color: '#4a6072'}}>({roleWord(inv.role)})</small><br/>
+              <span style={{flex: 1, minWidth: 140}}><b>{inv.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(inv.role, girls)})</small><br/>
                 <span style={{direction: 'ltr', display: 'inline-block', fontSize: 22, letterSpacing: 4, fontWeight: 700, color: expired(inv) ? '#9fb0c0' : t.primary, textDecoration: expired(inv) ? 'line-through' : 'none'}}>{inv.code}</span><br/>
                 <small style={{color: expired(inv) ? '#a12222' : '#4a6072'}}>{expiryText(inv)}</small></span>
               <button type="button" onClick={() => removeInvite(inv.id)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: '#a12222'}}>حذف</button>
@@ -154,7 +160,7 @@ export default function Teachers() {
         {members.length === 0 && <p style={{color: '#4a6072', margin: 0}}>لم ينضم أحد بعد.</p>}
         {members.map(m => (
           <div key={m.user_id} style={{...card, padding: 14, display: 'flex', alignItems: 'center', gap: 10, opacity: m.active ? 1 : 0.65}}>
-            <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleWord(m.role)})</small><br/>
+            <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(m.role, girls, m.staff_stage)})</small><br/>
               <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small></span>
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
             <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>

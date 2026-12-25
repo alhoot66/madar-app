@@ -1,12 +1,12 @@
 'use client';
 import {useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
-import {parseStaff, type ParsedStaff, type StaffRole} from '../../../lib/staff-paste';
-import {roleLabel, STAFF_ROLES} from '../../../lib/roles';
+import {parseStaff, type ParsedStaff} from '../../../lib/staff-paste';
+import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
 import {downloadCsv} from '../../../lib/csv';
 import type {Theme} from '../../../lib/theme';
 
-type Result = {email: string; full_name: string; role: string; status: string; temp_password?: string; message?: string};
+type Result = {email: string; full_name: string; role: string; stage?: string; status: string; temp_password?: string; message?: string};
 
 const STATE_LABEL: Record<ParsedStaff['state'], [string, string]> = {
   new: ['جديد', '#1f6b45'], invalid: ['غير صالح', '#a12222'], duplicate: ['مكرر', '#b26a00'],
@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<string, string> = {named: 'أُضيف بالاسم', 
 export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boolean; onDone: () => void}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  const [roles, setRoles] = useState<Record<number, StaffRole>>({});
+  const [roles, setRoles] = useState<Record<number, StaffChoice>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [results, setResults] = useState<Result[] | null>(null);
@@ -30,7 +30,6 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
   }), [text, roles]);
   const valid = rows.filter(r => r.state === 'new');
   const created = (results ?? []).filter(r => r.status === 'created');
-  const roleWord = (r: string) => roleLabel(r, girls);
 
   async function submit() {
     if (!valid.length) return;
@@ -45,7 +44,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
       out.push(...namesOnly.map(r => ({email: '', full_name: r.full_name, role: 'teacher', status: 'named'})));
     }
     if (withEmail.length) {
-      const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: withEmail.map(({full_name, email, role}) => ({full_name, email, role}))}});
+      const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: withEmail.map(({full_name, email, role}) => ({full_name, email, ...splitChoice(role)}))}});
       if (error || !data?.results) {
         let msg = 'تعذر الاتصال بدالة الإنشاء. تأكد من نشر bulk-create-staff في Supabase.';
         try { const body = await (error as {context?: Response})?.context?.json(); if (body?.error) msg = body.error; } catch {}
@@ -65,7 +64,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
     catch { setError('تعذر النسخ. استخدم «تنزيل CSV».'); }
   }
   function csv() {
-    downloadCsv('madar-staff-passwords.csv', [['الاسم', 'البريد', 'الدور', 'كلمة المرور المؤقتة'], ...created.map(r => [r.full_name, r.email, roleWord(r.role), r.temp_password])]);
+    downloadCsv('madar-staff-passwords.csv', [['الاسم', 'البريد', 'الدور', 'كلمة المرور المؤقتة'], ...created.map(r => [r.full_name, r.email, roleLabel(r.role, girls, r.stage), r.temp_password])]);
   }
 
   const btn: React.CSSProperties = {minHeight: 42, padding: '0 16px', borderRadius: 10, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'};
@@ -118,8 +117,8 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
                 <tr key={i} style={{opacity: r.state === 'new' ? 1 : 0.7}}>
                   <td style={cell}>{r.full_name || '—'}</td>
                   <td style={{...cell, direction: 'ltr'}}>{r.email || '—'}</td>
-                  <td style={cell}><select value={r.role} disabled={r.state !== 'new'} onChange={e => setRoles({...roles, [i]: e.target.value as StaffRole})} style={{fontFamily: 'inherit', padding: 4}}>
-                    {STAFF_ROLES.map(x => <option key={x} value={x}>{roleWord(x)}</option>)}</select></td>
+                  <td style={cell}><select value={r.role} disabled={r.state !== 'new'} onChange={e => setRoles({...roles, [i]: e.target.value as StaffChoice})} style={{fontFamily: 'inherit', padding: 4}}>
+                    {STAFF_CHOICES.map(x => <option key={x} value={x}>{choiceLabel(x, girls)}</option>)}</select></td>
                   <td style={{...cell, color: STATE_LABEL[r.state][1], fontWeight: 700}}>{STATE_LABEL[r.state][0]}</td>
                 </tr>
               ))}</tbody>

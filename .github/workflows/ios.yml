@@ -1,0 +1,99 @@
+# يبني تطبيق الآيفون «مدار للمعلمين»: نفس برنامج المعلمين (نفس الصفحات والبيانات) مغلّفًا بـ Tauri لـ iOS.
+#
+# بدون حساب Apple: يبني نسخة للمحاكي فقط للتأكد أن المشروع سليم (لا تُثبَّت على جوال حقيقي).
+# مع حساب Apple Developer: يبني نسخة موقّعة ويرفعها إلى TestFlight، فيثبّتها المعلمون من تطبيق TestFlight.
+# لذلك أضف في Settings > Secrets and variables > Actions:
+#   APPLE_TEAM_ID       رقم الفريق (Team ID) من developer.apple.com > Membership
+#   APPLE_API_ISSUER    Issuer ID من App Store Connect > Users and Access > Integrations > App Store Connect API
+#   APPLE_API_KEY_ID    Key ID لمفتاح بصلاحية Admin من الصفحة نفسها
+#   APPLE_API_KEY_P8    محتوى ملف AuthKey_XXXX.p8 كاملًا
+# وسجّل التطبيق في App Store Connect بالمعرّف com.alhoot66.madar.teacher قبل أول رفع.
+# التشغيل: من تبويب Actions اختر «تطبيق الآيفون» ثم Run workflow، أو مع وسم v*.
+name: تطبيق الآيفون
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/ios.yml'
+      - 'src-tauri/icons/teacher-ios/**'
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_APP_VARIANT: teacher
+      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: التحقق من الإعدادات
+        shell: bash
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::warning::أضف NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_ANON_KEY في أسرار Actions"
+            echo "NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder-anon-key" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$APPLE_DEVELOPMENT_TEAM" ] && [ -n "$APPLE_API_ISSUER" ] && [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_KEY_P8" ]; then
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+            mkdir -p ~/.appstoreconnect/private_keys
+            key="$HOME/.appstoreconnect/private_keys/AuthKey_${APPLE_API_KEY}.p8"
+            printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
+            echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
+          else
+            echo "::notice::لا يوجد حساب Apple مربوط بعد؛ يُبنى للمحاكي فقط."
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: إنشاء مشروع iOS
+        run: |
+          npx tauri ios init --ci -c src-tauri/tauri.teacher.conf.json
+          cp src-tauri/icons/teacher-ios/*.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/
+
+      - name: بناء للمحاكي
+        if: env.SIGNED != '1'
+        run: npx tauri ios build --ci --debug --target aarch64-sim -c src-tauri/tauri.teacher.conf.json
+
+      - name: بناء نسخة موقّعة
+        if: env.SIGNED == '1'
+        run: npx tauri ios build --ci --export-method app-store-connect --build-number ${{ github.run_number }} -c src-tauri/tauri.teacher.conf.json
+
+      - name: الرفع إلى TestFlight
+        if: env.SIGNED == '1'
+        run: |
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)
+          xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: madar-teachers-ios
+          path: |
+            src-tauri/gen/apple/build/**/*.ipa
+            src-tauri/gen/apple/build/**/*.app
+          if-no-files-found: ignore

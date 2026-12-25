@@ -53,6 +53,8 @@ jobs:
             echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
           else
             echo "::notice::لا يوجد حساب Apple مربوط بعد؛ يُبنى للمحاكي فقط."
+            # Tauri يطلب رقم فريق لإنشاء المشروع؛ نسخة المحاكي لا توقَّع فيكفي رقم شكلي.
+            echo "APPLE_DEVELOPMENT_TEAM=0000000000" >> "$GITHUB_ENV"
           fi
 
       - uses: actions/setup-node@v4

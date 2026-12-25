@@ -45,7 +45,7 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
   const teachersWord = girls ? 'المعلمات' : 'المعلمين';
 
   const readyRows = useMemo(() => importable(rows ?? []), [rows]);
-  const created = (results ?? []).filter(r => r.status === 'created' && r.temp_password);
+  const created = [...new Map((results ?? []).filter(r => r.status === 'created' && r.temp_password && r.email).map(r => [r.email, r])).values()];
 
   async function loadContext() {
     const db = supabase();
@@ -186,12 +186,12 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
     full_name: r.full_name, email: r.email, national_id: r.national_id, class_name: r.class_name, subject_name: r.subject_name,
   });
 
-  function accountLines() {
-    return created.map(r => `${r.full_name}\t${r.email}\t${r.temp_password}`).join('\n');
+  function accountMessages() {
+    return created.map(r => `السلام عليكم ${r.full_name}\nأُنشئ لك حساب في ${schoolName ?? 'المدرسة'} على تطبيق مدار.\nالبريد: ${r.email}\nكلمة المرور المؤقتة: ${r.temp_password}\nادخل بهما من شاشة الدخول في تطبيق مدار، وسيُطلب منك اختيار كلمة مرور جديدة.`).join('\n\n');
   }
   async function copyAll() {
     try {
-      await navigator.clipboard.writeText(`الاسم\tالبريد\tكلمة المرور المؤقتة\n${accountLines()}`);
+      await navigator.clipboard.writeText(accountMessages());
       setCopied(true); setTimeout(() => setCopied(false), 2500);
     } catch { setError('تعذر النسخ. استخدم تنزيل النتيجة.'); }
   }

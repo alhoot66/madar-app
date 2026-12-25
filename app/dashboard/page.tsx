@@ -60,6 +60,9 @@ export default function Dashboard() {
         if (s.state === 'no-school') {
           // دخل برابط المدرسة ولم يوافق عليه المدير بعد (أو انتقل اسمه إلى جوال آخر): يعود إلى صفحة اختيار الاسم.
           if (user.is_anonymous || (IS_TEACHER_APP && readSchoolLink())) { router.replace('/s'); return; }
+          // وكيل أو مرشد سجّل من صفحة الدخول وينتظر موافقة المدير (059).
+          const {data: signup} = await db.rpc('my_staff_signup');
+          if (['pending', 'rejected'].includes((signup as {status?: string} | null)?.status ?? '')) { router.replace('/register-staff'); return; }
           // حساب بلا مدرسة: في «مدار للمعلمين» ينضم برمز الدعوة، وفي غيره يسجّل مدرسة جديدة.
           router.replace(IS_TEACHER_APP ? '/join' : '/register'); return;
         }

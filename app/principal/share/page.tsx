@@ -2,7 +2,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {PrincipalShell} from '../../_components/PrincipalShell';
-import {JoinRequests, StaffJoinRequests} from '../../_components/JoinRequests';
+import {JoinRequests, StaffJoinRequests, StaffSignupRequests} from '../../_components/JoinRequests';
 import {supabase} from '../../../lib/supabase';
 import {buildSchoolLink, buildStaffLink, linkError} from '../../../lib/school-link';
 import {waLink} from '../../../lib/messages';
@@ -64,6 +64,7 @@ function Share({girls, school}: {girls: boolean; school: string}) {
           {info && <button type="button" onClick={renew} style={{...btn, background: 'white', color: '#475569', border: '1px solid #cbd5e1'}}>تغيير الرابط</button>}
         </div>
       </div>
+      <StaffSignupRequests girls={girls}/>
       <StaffShare girls={girls} school={school}/>
       {info && <JoinRequests girls={girls} onChange={() => load()}/>}
     </>

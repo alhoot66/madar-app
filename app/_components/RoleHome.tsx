@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {APP_VERSION} from '../../lib/variant';
 import {useRouter} from 'next/navigation';
-import {supabase} from '../../lib/supabase';
+import {confirmSignOut} from '../../lib/sign-out';
 import type {Theme} from '../../lib/theme';
 
 type Props = {
@@ -28,12 +28,7 @@ const ICONS: Record<string, string> = {
 export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, groups = [], children}: Props) {
   const router = useRouter();
   async function signOut() {
-    const db = supabase();
-    const {data: {session}} = await db.auth.getSession();
-    // من دخل برابط المدرسة ليس له بريد يعود به: الخروج يحتاج موافقة المدير من جديد.
-    if (session?.user.is_anonymous && !confirm('إذا خرجت ستحتاج إلى اختيار اسمك وموافقة المدير مرة أخرى. هل تريد الخروج؟')) return;
-    await db.auth.signOut();
-    router.replace('/login');
+    if (await confirmSignOut()) router.replace('/login');
   }
   return (
     <main style={{maxWidth: 950, margin: 'auto', padding: 30}}>

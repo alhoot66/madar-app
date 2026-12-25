@@ -17,6 +17,9 @@ export const LOGO_SRC = IS_PRINCIPAL_APP ? '/brand/logo-school-admin.png' : IS_T
 /** رابط المعلمين على الإنترنت: يُبنى عليه رابط المدرسة الذي يرسله المدير. */
 export const TEACHER_WEB = (process.env.NEXT_PUBLIC_TEACHER_WEB || 'https://madar-teacher.vercel.app').replace(/\/+$/, '');
 
+/** رابط برنامج الإدارة على الإنترنت: يُبنى عليه رابط دخول الوكلاء والمرشدين. */
+export const ADMIN_WEB = (process.env.NEXT_PUBLIC_ADMIN_WEB || 'https://madar-idara.vercel.app').replace(/\/+$/, '');
+
 /** سطر حقوق التصميم. */
 export const DESIGN_CREDIT = ['تصميم الأستاذ سعيد سعدي القرني', 'بإشراف الأستاذ محمد ال قريزيح'] as const;
 

@@ -15,8 +15,8 @@ import {createClient} from 'npm:@supabase/supabase-js@2.49.0';
 const MAX_ROWS = 200;
 // مراحل الوكيل والمرشد الطلابي (profiles.staff_stage، ملف 050).
 const STAGES = ['ابتدائي', 'متوسط', 'ثانوي'];
-// اختصاص الوكيل: شؤون الطلاب أو شؤون المعلمين (profiles.staff_duty، ملف 052).
-const DUTIES = ['students', 'teachers'];
+// اختصاص الوكيل: شؤون الطلاب، أو شؤون المعلمين، أو الشؤون المدرسية والتعليمية (profiles.staff_duty، ملفا 052 و053).
+const DUTIES = ['students', 'teachers', 'school'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cors = {
@@ -99,7 +99,7 @@ Deno.serve(async req => {
     if (pErr) {
       // لا نترك حسابًا بلا ملف في المدرسة.
       await admin.auth.admin.deleteUser(created.user.id);
-      results.push({...base, status: 'error', message: /staff_stage|staff_duty/.test(pErr.message) ? 'نفّذ ملفي 050 و052 في Supabase أولًا' : 'تعذر ربط الحساب بالمدرسة'});
+      results.push({...base, status: 'error', message: /staff_stage|staff_duty/.test(pErr.message) ? 'نفّذ ملفات 050 و052 و053 في Supabase أولًا' : 'تعذر ربط الحساب بالمدرسة'});
       continue;
     }
     results.push({...base, status: 'created', temp_password: password, user_id: created.user.id});

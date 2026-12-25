@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
+import {confirmSignOut} from '../../lib/sign-out';
 import {isManager} from '../../lib/roles';
 import {APP_VERSION, IS_TEACHER_APP} from '../../lib/variant';
 import {applySchoolType} from '../../lib/designTheme';
@@ -59,7 +60,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
       <aside style={{width: 250, flex: 'none', background: D.side, color: 'white', padding: 20, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto'}}>
         <h2 style={{fontSize: 20, margin: '0 0 24px', textAlign: 'center', color: '#38bdf8'}}>نظام مدار</h2>
         {items.filter(i => !i.adminOnly || role.admin).map(i => <SideLink key={i.href} href={i.href} label={i.label} active={isActive(i)}/>)}
-        <button type="button" onClick={async () => { await supabase().auth.signOut(); setRole(null); router.replace('/login'); }}
+        <button type="button" onClick={async () => { if (!await confirmSignOut()) return; setRole(null); router.replace('/login'); }}
           style={{marginTop: 'auto', background: '#be123c', color: 'white', border: 0, padding: '12px 15px', borderRadius: 8, fontFamily: 'inherit', fontSize: 15, cursor: 'pointer'}}>تسجيل الخروج</button>
         {APP_VERSION && <small style={{textAlign: 'center', opacity: .6, marginTop: 10}}>الإصدار {APP_VERSION}</small>}
       </aside>

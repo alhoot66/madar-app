@@ -6,6 +6,7 @@ import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
 import {showPhone} from '../../../lib/phone';
 import {ExcelImport} from './ExcelImport';
+import {addStaffByName} from '../../../lib/staff-records';
 import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean; staff_stage?: string | null; staff_duty?: string | null};
@@ -58,7 +59,14 @@ export default function Teachers() {
     setBusy(true); setError(''); setCreated(null); setAdded('');
     if (!email.trim()) {
       // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
-      if (role !== 'teacher') { setBusy(false); setError(`حساب ${choiceLabel(role, girls)} يحتاج بريدًا إلكترونيًا`); return; }
+      if (role !== 'teacher') {
+        const {results, error: e2} = await addStaffByName(supabase(), [{full_name: name.trim(), role}]);
+        setBusy(false);
+        if (e2 || !results[0]) { setError(e2 || 'تعذرت الإضافة. حاول مرة أخرى.'); return; }
+        if (results[0].status === 'exists') { setError(`${name.trim()} موجود من قبل (${roleLabel(results[0].role, girls)}).`); return; }
+        setAdded(`أُضيف ${name.trim()} (${choiceLabel(role, girls)}). ${girls ? 'تدخل' : 'يدخل'} من رابط الإدارة في صفحة «مشاركة النظام»، بعد موافقتك.`);
+        setName(''); setRole('teacher'); load(); return;
+      }
       const {data: n, error: e1} = await supabase().rpc('add_teacher_records', {p_names: [name.trim()]});
       setBusy(false);
       if (e1) { setError(/add_teacher_records|function/i.test(e1.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : e1.message); return; }
@@ -123,9 +131,9 @@ export default function Teachers() {
 
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>إضافة {teacherWord}</b>
-        <small style={{color: '#4a6072'}}>البريد اختياري للمعلم: بدونه يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. ومع البريد يُنشأ حساب بكلمة مرور مؤقتة تظهر لك مرة واحدة.</small>
+        <small style={{color: '#4a6072'}}>البريد اختياري: بدونه يُضاف بالاسم ويدخل لاحقًا بالرابط من صفحة «مشاركة النظام». ومع البريد يُنشأ حساب بكلمة مرور مؤقتة تظهر لك مرة واحدة.</small>
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
-        <label>البريد الإلكتروني {role === 'teacher' ? '(اختياري)' : '(مطلوب)'}<input type="email" required={role !== 'teacher'} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
+        <label>البريد الإلكتروني (اختياري)<input type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
           <select value={role} onChange={e => setRole(e.target.value as StaffChoice)} style={input}>
             {STAFF_CHOICES.map(r => <option key={r} value={r}>{choiceLabel(r, girls)}</option>)}

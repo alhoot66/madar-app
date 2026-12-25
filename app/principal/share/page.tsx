@@ -2,9 +2,9 @@
 import {useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {PrincipalShell} from '../../_components/PrincipalShell';
-import {JoinRequests} from '../../_components/JoinRequests';
+import {JoinRequests, StaffJoinRequests} from '../../_components/JoinRequests';
 import {supabase} from '../../../lib/supabase';
-import {buildSchoolLink, linkError} from '../../../lib/school-link';
+import {buildSchoolLink, buildStaffLink, linkError} from '../../../lib/school-link';
 import {waLink} from '../../../lib/messages';
 
 // «مشاركة بوابة مدار» كما صممها المستخدم (2026-12-20): رابط النظام وزر نسخ.
@@ -64,7 +64,50 @@ function Share({girls, school}: {girls: boolean; school: string}) {
           {info && <button type="button" onClick={renew} style={{...btn, background: 'white', color: '#475569', border: '1px solid #cbd5e1'}}>تغيير الرابط</button>}
         </div>
       </div>
+      <StaffShare girls={girls} school={school}/>
       {info && <JoinRequests girls={girls} onChange={() => load()}/>}
+    </>
+  );
+}
+
+/** رابط دخول الوكلاء والمرشدين المضافين بالاسم (054). لا يظهر إلا إذا وُجد أحد منهم. */
+function StaffShare({girls, school}: {girls: boolean; school: string}) {
+  const [info, setInfo] = useState<Info | null>(null);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const load = useCallback(async (renew = false) => {
+    const {data, error} = await supabase().rpc('staff_link', {p_renew: renew});
+    if (error) { if (renew) setError(linkError(error)); return; } // قبل تنفيذ 054 لا يظهر القسم
+    setError(''); setInfo(data as Info);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!info || info.names === 0) return null;
+
+  const link = buildStaffLink(info.token);
+  const text = `السلام عليكم\nرابط دخول الإدارة في مدار، ${school}:\n${link}\n\nافتح الرابط واضغط على اسمك، ثم أخبر ${girls ? 'المديرة' : 'المدير'} برقم الطلب الذي يظهر لك.\nالرابط خاص بك، لا ترسله لأحد.`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    catch { setError('تعذر النسخ. انسخ الرابط يدويًا.'); }
+  }
+  const btn: React.CSSProperties = {background: 'var(--d-main)', color: 'white', border: 'none', padding: '12px 20px', borderRadius: 8, cursor: 'pointer', textDecoration: 'none', display: 'inline-block', fontFamily: 'inherit', fontSize: 15, fontWeight: 700};
+  return (
+    <>
+      <div style={{maxWidth: 700, margin: '16px auto 0', background: 'white', padding: 30, borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)', textAlign: 'center', boxSizing: 'border-box'}}>
+        <h2 style={{color: 'var(--d-side)', margin: '0 0 10px', fontSize: 19}}>{girls ? 'رابط الوكيلات والموجهات' : 'رابط الوكلاء والمرشدين'}</h2>
+        <p style={{color: '#64748b', fontSize: 14, margin: '0 0 20px'}}>أرسله لهم على الخاص، وليس في {girls ? 'مجموعة المعلمات' : 'مجموعة المعلمين'}. كل واحد يضغط على اسمه، ثم توافق عليه وحده.</p>
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 12}}>
+          <input readOnly value={link} onFocus={e => e.target.select()} aria-label="رابط الوكلاء والمرشدين"
+            style={{flex: 1, minWidth: 200, padding: 12, border: '1px solid #cbd5e1', borderRadius: 8, textAlign: 'left', direction: 'ltr', fontSize: 15}}/>
+          <button type="button" onClick={copy} style={btn}>نسخ</button>
+          <a href={waLink(text)} target="_blank" rel="noreferrer" style={{...btn, background: '#166534'}}>إرسال بالواتساب</a>
+        </div>
+        {copied && <p role="status" style={{color: '#166534', fontWeight: 700, margin: '0 0 12px'}}>تم نسخ الرابط مع الرسالة!</p>}
+        {error && <p role="alert" style={{color: '#a12222', margin: '0 0 12px'}}>{error}</p>}
+        <p style={{color: '#64748b', fontSize: 14, margin: '8px 0 14px'}}>الأسماء في الرابط: {info.names}، دخل منهم {info.joined}.</p>
+        <button type="button" onClick={() => { if (confirm('سيتوقف رابط الإدارة القديم وتُحذف طلباته المعلقة. من وافقت عليهم من قبل لا يتأثرون. هل تريد رابطًا جديدًا؟')) load(true); }}
+          style={{...btn, background: 'white', color: '#475569', border: '1px solid #cbd5e1'}}>تغيير الرابط</button>
+      </div>
+      <StaffJoinRequests girls={girls} onChange={() => load()}/>
     </>
   );
 }

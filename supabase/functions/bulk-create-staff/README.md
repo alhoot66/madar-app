@@ -38,7 +38,7 @@ supabase functions deploy bulk-create-staff
 
 | الحالة | المعنى |
 |---|---|
-| `created` | أُنشئ الحساب، ومعه `temp_password` |
+| `created` | أُنشئ الحساب، ومعه `temp_password` و`user_id`. إن أُرسلت `password` في الصف تُستخدم كما هي (8 خانات على الأقل) وإلا تُولَّد كلمة مؤقتة |
 | `exists` | البريد مسجّل مسبقًا، ولم يُغيَّر شيء |
 | `duplicate` | البريد مكرر داخل القائمة نفسها |
 | `invalid` | الاسم فارغ أو البريد غير صالح |

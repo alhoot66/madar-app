@@ -9,10 +9,11 @@ import {
   type ParsedTeacherRow, type SchoolClass, type SchoolSubject, type SchoolTeacher,
 } from '../../../lib/teacher-import';
 import {choiceLabel, roleLabel, splitChoice, type StaffChoice} from '../../../lib/roles';
+import {showPhone} from '../../../lib/phone';
 import type {Theme} from '../../../lib/theme';
 
 type Result = {
-  full_name: string; email: string; role: StaffChoice; class_name: string; subject_name: string;
+  full_name: string; email: string; role: StaffChoice; phone: string; class_name: string; subject_name: string;
   status: string; temp_password?: string; message?: string;
 };
 
@@ -147,13 +148,26 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
       const {data: refreshed} = await supabase().from('profiles').select('user_id,full_name,role');
       const latest = ((refreshed ?? teachers) as SchoolTeacher[]);
 
+      // رقم الجوال: لا يوقف الإضافة إن تعذر حفظه، بل يظهر السبب في النتيجة.
+      const savePhone = async (id: string | null | undefined, group: ParsedTeacherRow[]): Promise<{saved: boolean; message?: string}> => {
+        const phone = group.find(r => r.phone)?.phone;
+        if (!phone || !id) return {saved: false};
+        const {error: e} = await supabase().rpc('set_staff_phone', {p_user_id: id, p_phone: phone});
+        if (!e) return {saved: true};
+        return {saved: false, message: /set_staff_phone|function|schema/i.test(e.message) ? 'لم يُحفظ الجوال: نفّذ ملف 055 في Supabase أولًا' : `لم يُحفظ الجوال: ${e.message}`};
+      };
+
       for (const group of groups.values()) {
         const head = group[0];
         const acc = head.email ? createdByEmail.get(head.email) : undefined;
         // الوكيل والمرشد: حساب فقط، بلا إسناد فصول.
         if (head.role !== 'teacher') {
           const res = head.existing_id ? {status: 'exists', message: undefined} : acc ?? staffResult.get(normalize(head.full_name)) ?? {status: 'error', message: undefined};
-          for (const r of group) out.push({...pick(r), status: res.status, message: res.message, temp_password: acc?.password});
+          const ok = ['exists', 'named', 'created'].includes(res.status);
+          const staffId = head.existing_id ?? acc?.user_id
+            ?? (head.email ? null : latest.find(x => x.role === splitChoice(head.role).role && normalize(x.full_name) === normalize(head.full_name))?.user_id);
+          const ph = ok ? await savePhone(staffId, group) : {saved: false, message: undefined};
+          for (const r of group) out.push({...pick(r), status: res.status === 'exists' && ph.saved ? 'updated' : res.status, message: ph.message ?? res.message, temp_password: acc?.password});
           continue;
         }
         const teacherId = head.existing_id || acc?.user_id || await findTeacherId(head.full_name, head.email, latest);
@@ -167,15 +181,16 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
           for (const r of group) out.push({...pick(r), status: 'error', message: 'تعذر العثور على سجل المعلم بعد الإضافة'});
           continue;
         }
+        const ph = await savePhone(teacherId, group);
         for (const r of group) {
-          let status = baseStatus;
-          let message = acc?.message;
+          let status = baseStatus === 'exists' && ph.saved ? 'updated' : baseStatus;
+          let message = ph.message ?? acc?.message;
           if (r.class_id && r.subject_id) {
             const {error: aErr} = await supabase().from('teacher_assignments').insert({
               school_id: schoolId, teacher_id: teacherId, class_id: r.class_id, subject_id: r.subject_id,
             });
             if (aErr && !/duplicate|unique/i.test(aErr.message)) { status = 'error'; message = 'تعذر إسناد الفصل والمادة'; }
-            else if (baseStatus === 'exists') status = aErr ? 'exists' : 'assigned';
+            else if (baseStatus === 'exists' && !aErr) status = 'assigned';
           }
           out.push({...pick(r), status, message, temp_password: acc?.password});
         }
@@ -191,7 +206,7 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
   }
 
   const pick = (r: ParsedTeacherRow) => ({
-    full_name: r.full_name, email: r.email, role: r.role, class_name: r.class_name, subject_name: r.subject_name,
+    full_name: r.full_name, email: r.email, role: r.role, phone: r.phone, class_name: r.class_name, subject_name: r.subject_name,
   });
 
   function accountMessages() {
@@ -206,8 +221,8 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
   function downloadResults() {
     const list = results ?? [];
     downloadXlsx('madar-teachers-import-result.xlsx', [
-      ['الاسم', 'نوع الحساب', 'البريد', 'الفصل', 'المادة', 'الحالة', 'كلمة المرور المؤقتة', 'ملاحظة'],
-      ...list.map(r => [r.full_name, choiceLabel(r.role, girls), r.email, r.class_name, r.subject_name, STATUS_LABEL[r.status] ?? r.status, r.temp_password ?? '', r.message ?? '']),
+      ['الاسم', 'نوع الحساب', 'البريد', 'رقم الجوال', 'الفصل', 'المادة', 'الحالة', 'كلمة المرور المؤقتة', 'ملاحظة'],
+      ...list.map(r => [r.full_name, choiceLabel(r.role, girls), r.email, r.phone && showPhone(r.phone), r.class_name, r.subject_name, STATUS_LABEL[r.status] ?? r.status, r.temp_password ?? '', r.message ?? '']),
     ], 'النتيجة');
     downloadCsv('madar-teachers-import-passwords.csv', [
       ['الاسم', 'البريد', 'كلمة المرور المؤقتة'],
@@ -240,6 +255,7 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
           <li><b>كلمة المرور</b> — اختيارية. إن تُركت فارغة مع وجود بريد تُنشأ كلمة مؤقتة تظهر مرة واحدة</li>
           <li><b>الفصل المسند</b> — اختياري، ويجب أن يطابق اسم فصل موجود في المدرسة</li>
           <li><b>المادة</b> — اختيارية، ويجب أن تطابق مادة موجودة. الفصل والمادة يُكتبان معًا، {girls ? 'للمعلمة' : 'للمعلم'} فقط</li>
+          <li><b>رقم الجوال</b> — اختياري، مثل 0501234567. {girls ? 'تراه المديرة فقط' : 'يراه المدير فقط'}، ويكفي كتابته مرة واحدة لمن تكرر اسمه</li>
         </ol>
         <small style={{color: '#4a6072'}}>يمكن تكرار الاسم في أكثر من صف لإسناد أكثر من فصل. احفظ الملف xlsx أو csv. ملفات CSV من Excel العربي تُقرأ حتى لو كانت بترميز ويندوز.</small>
       </div>
@@ -254,7 +270,7 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
       {file && <p style={{margin: 0}}>الملف: <b>{file}</b></p>}
 
       {results ? <>
-        <p style={{margin: 0}}>اكتملت المعالجة: {results.filter(r => r.status === 'created' || r.status === 'named' || r.status === 'assigned' || r.status === 'exists').length} من {results.length} صف.</p>
+        <p style={{margin: 0}}>اكتملت المعالجة: {results.filter(r => r.status === 'created' || r.status === 'named' || r.status === 'assigned' || r.status === 'updated' || r.status === 'exists').length} من {results.length} صف.</p>
         {created.length > 0 && <p role="alert" style={{margin: 0, padding: 10, borderRadius: 10, background: '#fff4e0', color: '#7a4a00'}}>
           كلمات المرور المؤقتة تظهر <b>مرة واحدة فقط</b>. نزّل ورقة النتيجة أو انسخ الرسائل الآن. سيُطلب من كل {girls ? 'واحدة' : 'واحد'} تغييرها عند أول دخول إن كانت مؤقتة.
         </p>}
@@ -288,13 +304,14 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
         <div style={{overflowX: 'auto', maxHeight: 420}}>
           <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 14}}>
             <thead><tr>
-              <th style={cell}>الاسم</th><th style={cell}>نوع الحساب</th><th style={cell}>البريد</th><th style={cell}>الفصل</th><th style={cell}>المادة</th><th style={cell}>الحالة</th>
+              <th style={cell}>الاسم</th><th style={cell}>نوع الحساب</th><th style={cell}>البريد</th><th style={cell}>الجوال</th><th style={cell}>الفصل</th><th style={cell}>المادة</th><th style={cell}>الحالة</th>
             </tr></thead>
             <tbody>{rows.map((r, i) => (
               <tr key={i} style={{opacity: r.state === 'new' || r.state === 'existing' ? 1 : 0.75}}>
                 <td style={cell}>{r.full_name || '—'}</td>
                 <td style={cell}>{choiceLabel(r.role, girls)}</td>
                 <td style={{...cell, direction: 'ltr'}}>{r.email || '—'}</td>
+                <td style={{...cell, direction: 'ltr'}}>{r.phone ? showPhone(r.phone) : '—'}</td>
                 <td style={cell}>{r.class_name || '—'}</td>
                 <td style={cell}>{r.subject_name || '—'}</td>
                 <td style={{...cell, color: STATE_LABEL[r.state][1], fontWeight: 700}}>{STATE_LABEL[r.state][0]}{r.issues.length ? ` — ${r.issues.join('، ')}` : ''}</td>

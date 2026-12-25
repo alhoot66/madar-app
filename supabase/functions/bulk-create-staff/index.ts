@@ -15,6 +15,8 @@ import {createClient} from 'npm:@supabase/supabase-js@2.49.0';
 const MAX_ROWS = 200;
 // مراحل الوكيل والمرشد الطلابي (profiles.staff_stage، ملف 050).
 const STAGES = ['ابتدائي', 'متوسط', 'ثانوي'];
+// اختصاص الوكيل: شؤون الطلاب أو شؤون المعلمين (profiles.staff_duty، ملف 052).
+const DUTIES = ['students', 'teachers'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cors = {
@@ -36,7 +38,7 @@ function tempPassword(len = 10): string {
 }
 
 type Row = {full_name: string; email: string; role: 'teacher' | 'deputy' | 'counselor'};
-type Result = {email: string; full_name: string; role: string; stage?: string; status: 'created' | 'exists' | 'invalid' | 'duplicate' | 'error'; temp_password?: string; user_id?: string; message?: string};
+type Result = {email: string; full_name: string; role: string; stage?: string; duty?: string; status: 'created' | 'exists' | 'invalid' | 'duplicate' | 'error'; temp_password?: string; user_id?: string; message?: string};
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', {headers: cors});
@@ -72,7 +74,8 @@ Deno.serve(async req => {
     const role: Row['role'] = raw?.role === 'deputy' || raw?.role === 'counselor' ? raw.role : 'teacher';
     // المرحلة للوكيل والمرشد فقط، ولا تُرسل إلى الجدول إلا إذا اختيرت.
     const stage = role !== 'teacher' && STAGES.includes(raw?.stage as string) ? raw.stage as string : undefined;
-    const base = {email, full_name, role, ...(stage ? {stage} : {})};
+    const duty = role === 'deputy' && DUTIES.includes(raw?.duty as string) ? raw.duty as string : undefined;
+    const base = {email, full_name, role, ...(stage ? {stage} : {}), ...(duty ? {duty} : {})};
     if (!full_name || !EMAIL_RE.test(email)) { results.push({...base, status: 'invalid', message: 'الاسم أو البريد غير صالح'}); continue; }
     if (seen.has(email)) { results.push({...base, status: 'duplicate', message: 'مكرر في القائمة'}); continue; }
     seen.add(email);
@@ -92,11 +95,11 @@ Deno.serve(async req => {
       continue;
     }
 
-    const {error: pErr} = await admin.from('profiles').insert({user_id: created.user.id, school_id: schoolId, full_name, role, ...(stage ? {staff_stage: stage} : {})});
+    const {error: pErr} = await admin.from('profiles').insert({user_id: created.user.id, school_id: schoolId, full_name, role, ...(stage ? {staff_stage: stage} : {}), ...(duty ? {staff_duty: duty} : {})});
     if (pErr) {
       // لا نترك حسابًا بلا ملف في المدرسة.
       await admin.auth.admin.deleteUser(created.user.id);
-      results.push({...base, status: 'error', message: /staff_stage/.test(pErr.message) ? 'نفّذ ملف 050 في Supabase أولًا' : 'تعذر ربط الحساب بالمدرسة'});
+      results.push({...base, status: 'error', message: /staff_stage|staff_duty/.test(pErr.message) ? 'نفّذ ملفي 050 و052 في Supabase أولًا' : 'تعذر ربط الحساب بالمدرسة'});
       continue;
     }
     results.push({...base, status: 'created', temp_password: password, user_id: created.user.id});

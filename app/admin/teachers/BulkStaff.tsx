@@ -6,7 +6,7 @@ import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} fr
 import {downloadCsv} from '../../../lib/csv';
 import type {Theme} from '../../../lib/theme';
 
-type Result = {email: string; full_name: string; role: string; stage?: string; status: string; temp_password?: string; message?: string};
+type Result = {email: string; full_name: string; role: string; stage?: string; duty?: string; status: string; temp_password?: string; message?: string};
 
 const STATE_LABEL: Record<ParsedStaff['state'], [string, string]> = {
   new: ['جديد', '#1f6b45'], invalid: ['غير صالح', '#a12222'], duplicate: ['مكرر', '#b26a00'],
@@ -64,7 +64,7 @@ export function BulkStaff({theme: t, girls, onDone}: {theme: Theme; girls: boole
     catch { setError('تعذر النسخ. استخدم «تنزيل CSV».'); }
   }
   function csv() {
-    downloadCsv('madar-staff-passwords.csv', [['الاسم', 'البريد', 'الدور', 'كلمة المرور المؤقتة'], ...created.map(r => [r.full_name, r.email, roleLabel(r.role, girls, r.stage), r.temp_password])]);
+    downloadCsv('madar-staff-passwords.csv', [['الاسم', 'البريد', 'الدور', 'كلمة المرور المؤقتة'], ...created.map(r => [r.full_name, r.email, roleLabel(r.role, girls, r.stage, r.duty), r.temp_password])]);
   }
 
   const btn: React.CSSProperties = {minHeight: 42, padding: '0 16px', borderRadius: 10, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'};

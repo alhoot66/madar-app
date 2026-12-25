@@ -24,7 +24,7 @@ workflows:
     scripts:
       - *install
       - name: إنشاء مشروع أندرويد
-        script: cd mobile && npx expo prebuild --platform android --no-install
+        script: cd mobile && CI=1 npx expo prebuild --platform android
       - name: بناء APK
         script: cd mobile/android && ./gradlew assembleRelease
     artifacts:
@@ -39,7 +39,7 @@ workflows:
     scripts:
       - *install
       - name: إنشاء مشروع iOS
-        script: cd mobile && npx expo prebuild --platform ios
+        script: cd mobile && CI=1 npx expo prebuild --platform ios
       - name: بناء للمحاكي
         script: |
           cd mobile/ios
@@ -68,11 +68,17 @@ workflows:
     scripts:
       - *install
       - name: إنشاء مشروع iOS
-        script: cd mobile && npx expo prebuild --platform ios
+        script: cd mobile && CI=1 npx expo prebuild --platform ios
       - name: رقم البناء
         script: |
+          set -euo pipefail
           PLIST=$(ls mobile/ios/*/Info.plist | head -1)
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PLIST"
+          if [ -z "$PLIST" ]; then echo "لم يُعثر على Info.plist"; exit 1; fi
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PLIST" \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NUMBER" "$PLIST"
+          VER=$(node -p "require('./mobile/app.json').expo.version")
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" "$PLIST" || true
+          echo "CFBundleVersion=$BUILD_NUMBER في $PLIST"
       - name: تفعيل شهادات التوقيع
         script: xcode-project use-profiles
       - name: بناء IPA

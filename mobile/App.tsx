@@ -1,9 +1,111 @@
-import React,{useEffect,useState} from 'react';import {SafeAreaView,ScrollView,Text,TextInput,Pressable,View,ActivityIndicator,StyleSheet} from 'react-native';import {StatusBar} from 'expo-status-bar';import {supabase} from './src/supabase';import {ClassNotes} from './src/ClassNotes';import type {User} from '@supabase/supabase-js';// واجهة المعلم وواجهة المدير منفصلتان: كل دور يرى ما يخصه فقط.
-const teacherModules=['الحضور والغياب','الدرجات والكشوف','السلوك والمواظبة','الإدارة الصفية','التقارير والطباعة'];
-const principalModules=['المتابعة الإدارية','متابعة الطلاب والسلوك والمواظبة','الاعتمادات والتوقيعات','التقارير والطباعة'];
-const isManager=(role?:string|null)=>role==='admin'||role==='deputy'||role==='counselor';
-// هوية مدار: أخضر داكن وذهبي للواجهتين.
-const BLUE='#1b4843',GREEN='#1b4843';
-type Profile={role:string;school_id:string;schools:{name:string}|null};export default function App(){const [user,setUser]=useState<User|null>(null),[loading,setLoading]=useState(true),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[profile,setProfile]=useState<Profile|null>(null),[screen,setScreen]=useState<'home'|'classes'>('home');useEffect(()=>{let alive=true;supabase.auth.getUser().then(({data})=>{if(alive){setUser(data.user);setLoading(false)}});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(alive)setUser(session?.user??null)});return()=>{alive=false;subscription.unsubscribe()}},[]);useEffect(()=>{if(!user){setProfile(null);setScreen('home');return;}let alive=true;supabase.from('profiles').select('role,school_id,schools(name)').eq('user_id',user.id).single().then(({data,error})=>{if(alive){setProfile(error?null:data as unknown as Profile);if(error)setMessage('لا يوجد حساب مدرسي مفعّل لهذا المستخدم.')}});return()=>{alive=false}},[user]);const brand=profile&&isManager(profile.role)?GREEN:BLUE;
-async function login(){setLoading(true);setMessage('');const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setMessage(error.message);setLoading(false)}return <SafeAreaView style={s.page}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.content}><Text style={[s.title,{color:brand}]}>مَدَار</Text>{loading?<ActivityIndicator/>:!user?<View style={s.card}><Text style={s.heading}>تسجيل الدخول</Text><TextInput style={s.input} placeholder="البريد الإلكتروني" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail}/><TextInput style={s.input} placeholder="كلمة المرور" secureTextEntry value={password} onChangeText={setPassword}/><Pressable style={s.button} onPress={login}><Text style={s.buttonText}>دخول</Text></Pressable></View>:profile&&screen==='classes'?<ClassNotes onBack={()=>setScreen('home')} color={brand} title={isManager(profile.role)?'الفصول':'فصولي'}/>:<View>{profile&&<Text style={[s.heading,{color:brand}]}>{isManager(profile.role)?'مَدَار المدير':'مَدَار المعلم'}</Text>}<Text style={[s.heading,{color:brand}]}>{profile?.schools?.name||'جاري التحقق من عضوية المدرسة'}</Text><Text>{profile?.role==='admin'?'مدير':profile?.role==='deputy'?'وكيل':profile?.role==='counselor'?'مرشد طلابي':profile?.role==='teacher'?'معلم':''}</Text>{profile&&<Pressable accessibilityRole="button" style={[s.button,{backgroundColor:brand}]} onPress={()=>setScreen('classes')}><Text style={s.buttonText}>{isManager(profile.role)?'الفصول وملاحظات الطلاب':'فصولي وملاحظات الطلاب'}</Text></Pressable>}{profile&&isManager(profile.role)&&<View style={s.card}><Text style={[s.heading,{color:brand}]}>قسم الإدارة</Text><Text>بيانات المدرسة والمعلمون وتوزيع الفصول من نسخة الويب أو برنامج الكمبيوتر.</Text></View>}{profile&&(isManager(profile.role)?principalModules:teacherModules).map(m=><View key={m} style={s.card}><Text style={[s.heading,{color:brand}]}>{m}</Text><Text>قيد التطوير — لا تُدخل بيانات حقيقية بعد</Text></View>)}<Pressable style={[s.button,{backgroundColor:brand}]} onPress={()=>supabase.auth.signOut()}><Text style={s.buttonText}>تسجيل الخروج</Text></Pressable></View>}{!!message&&<Text accessibilityRole="alert" style={s.error}>{message}</Text>}<Text style={s.footer}>نظام مدرسي مستقل، ولا يمثل منصة رسمية تابعة لوزارة التعليم.
-جميع الحقوق محفوظة © الأستاذ سعيد سعدي القرني</Text></ScrollView></SafeAreaView>}const s=StyleSheet.create({page:{flex:1,backgroundColor:'#edf2ee'},content:{padding:24,gap:14},title:{fontSize:44,fontWeight:'900',textAlign:'center',color:'#173f68',marginTop:35},subtitle:{textAlign:'center',color:'#365c77',marginBottom:22},heading:{fontSize:19,fontWeight:'700',color:'#173f68',marginBottom:10},card:{backgroundColor:'white',padding:20,borderRadius:18,marginBottom:12,gap:10},input:{borderColor:'#b9cbd8',borderWidth:1,borderRadius:10,padding:13,textAlign:'right'},button:{backgroundColor:'#173f68',padding:15,borderRadius:10,alignItems:'center',marginTop:8},buttonText:{color:'white',fontWeight:'700'},error:{color:'#a12222'},footer:{textAlign:'center',color:'#64748b',fontSize:11,marginTop:40,lineHeight:20}});
+import React, {useEffect, useState} from 'react';
+import {ActivityIndicator, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {StatusBar} from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import type {User} from '@supabase/supabase-js';
+import {supabase} from './src/supabase';
+import {Login} from './src/Login';
+import {Home} from './src/Home';
+import {Classes, ClassHome} from './src/Classes';
+import {PickClass} from './src/PickClass';
+import {Attendance} from './src/Attendance';
+import {Behavior} from './src/Behavior';
+import {Report} from './src/Report';
+import {StudentNote} from './src/ClassNotes';
+import {TodayAbsences} from './src/Today';
+import {Approvals} from './src/Approvals';
+import {Account} from './src/Account';
+import {Button, ErrorText, Heading, Muted} from './src/ui';
+import {BG, BRAND, MUTED, rtlText} from './src/theme';
+import type {Profile, Screen} from './src/types';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [screen, setScreen] = useState<Screen>({name: 'home'});
+
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({data}) => {
+      if (!alive) return;
+      setUser(data.session?.user ?? null);
+      setLoading(false);
+    });
+    const {data: {subscription}} = supabase.auth.onAuthStateChange((_event, session) => {
+      if (alive) setUser(session?.user ?? null);
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!loading) SplashScreen.hideAsync().catch(() => {});
+  }, [loading]);
+
+  useEffect(() => {
+    if (!user) { setProfile(null); setProfileError(''); setScreen({name: 'home'}); return; }
+    let alive = true;
+    supabase.from('profiles').select('role,school_id,full_name,active,schools(name,school_type)').eq('user_id', user.id).single()
+      .then(({data, error}) => {
+        if (!alive) return;
+        if (error || !data) { setProfile(null); setProfileError('لا يوجد حساب مدرسي مفعّل لهذا المستخدم.'); return; }
+        setProfile(data as unknown as Profile); setProfileError('');
+      });
+    return () => { alive = false; };
+  }, [user]);
+
+  const go = (s: Screen) => setScreen(s);
+  const home = () => setScreen({name: 'home'});
+
+  let body: React.ReactNode = null;
+  if (loading) body = <ActivityIndicator color={BRAND} style={{marginTop: 40}}/>;
+  else if (!user) body = <Login/>;
+  else if (!profile) body = (
+    <View style={{gap: 12}}>
+      {profileError ? <ErrorText>{profileError}</ErrorText> : <ActivityIndicator color={BRAND}/>}
+      {!!profileError && <Muted>اطلب من إدارة المدرسة تفعيل حسابك، أو أكمل التسجيل من موقع مدار.</Muted>}
+      <Button label="تسجيل الخروج" onPress={() => supabase.auth.signOut()}/>
+    </View>
+  );
+  else if (profile.active === false) body = (
+    <View style={{gap: 12}}>
+      <Heading>الحساب موقوف</Heading>
+      <Muted>أوقفت إدارة المدرسة هذا الحساب. تواصل مع المدير لإعادة تفعيله.</Muted>
+      <Button label="تسجيل الخروج" onPress={() => supabase.auth.signOut()}/>
+    </View>
+  );
+  else if (screen.name === 'home') body = <Home profile={profile} go={go}/>;
+  else if (screen.name === 'classes') body = <Classes profile={profile} onBack={home} go={go}/>;
+  else if (screen.name === 'class') body = <ClassHome profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'classes'})} go={go}/>;
+  else if (screen.name === 'pick') body = <PickClass target={screen.target} onBack={home} go={go}/>;
+  else if (screen.name === 'attendance') body = <Attendance profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
+  else if (screen.name === 'behavior') body = <Behavior profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
+  else if (screen.name === 'report') body = <Report profile={profile} classId={screen.classId} className={screen.className} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
+  else if (screen.name === 'notes') body = <StudentNote studentId={screen.studentId} studentName={screen.studentName} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
+  else if (screen.name === 'today') body = <TodayAbsences profile={profile} onBack={home}/>;
+  else if (screen.name === 'approvals') body = <Approvals profile={profile} onBack={home}/>;
+  else if (screen.name === 'account') body = <Account profile={profile} onBack={home}/>;
+
+  return (
+    <SafeAreaView style={s.page}>
+      <StatusBar style="dark"/>
+      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          <Text style={s.title}>مَدَار</Text>
+          {body}
+          <Text style={s.footer}>نظام مدرسي مستقل، ولا يمثل منصة رسمية تابعة لوزارة التعليم.{'\n'}جميع الحقوق محفوظة © الأستاذ سعيد سعدي القرني</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  page: {flex: 1, backgroundColor: BG},
+  content: {padding: 24, gap: 14, paddingBottom: 40},
+  title: {fontSize: 40, fontWeight: '900', textAlign: 'center', color: BRAND, marginTop: 12},
+  footer: {textAlign: 'center', color: MUTED, fontSize: 11, marginTop: 28, lineHeight: 20, ...rtlText, textAlignVertical: 'center'},
+});

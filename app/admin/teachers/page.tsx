@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
+import {showPhone} from '../../../lib/phone';
 import {ExcelImport} from './ExcelImport';
 import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
 
@@ -15,6 +16,7 @@ const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxSha
 export default function Teachers() {
   const {ready, profile, theme: t} = useAdmin();
   const [members, setMembers] = useState<Member[]>([]);
+  const [phones, setPhones] = useState<Map<string, string>>(new Map()); // للمدير فقط (ملف 055)
   const [invites, setInvites] = useState<Invite[]>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -45,6 +47,8 @@ export default function Teachers() {
     if (m.error || i.error) { setError('تعذر تحميل المعلمين. تأكد من تنفيذ ملفي 004 و005 في Supabase.'); return; }
     setMembers((m.data ?? []).filter(x => x.role !== 'admin'));
     setInvites(i.data ?? []);
+    const {data: ph} = await db.rpc('staff_phones');
+    setPhones(new Map(((ph ?? []) as {user_id: string; phone: string}[]).map(x => [x.user_id, x.phone])));
   }
   useEffect(() => { if (ready) load(); }, [ready]);
 
@@ -161,7 +165,8 @@ export default function Teachers() {
         {members.map(m => (
           <div key={m.user_id} style={{...card, padding: 14, display: 'flex', alignItems: 'center', gap: 10, opacity: m.active ? 1 : 0.65}}>
             <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(m.role, girls, m.staff_stage, m.staff_duty)})</small><br/>
-              <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small></span>
+              <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small>
+              {phones.has(m.user_id) && <a href={`tel:+${phones.get(m.user_id)}`} dir="ltr" style={{marginRight: 10, fontSize: 14, color: t.primary}}>{showPhone(phones.get(m.user_id)!)}</a>}</span>
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
             <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>
           </div>

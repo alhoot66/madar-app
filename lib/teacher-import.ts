@@ -1,9 +1,10 @@
 // قراءة ملف منسوبي المدرسة (معلمون ووكلاء ومرشدون) والتحقق من كل صف قبل الإضافة.
 import {normalize} from './names';
+import {normalizePhone} from './phone';
 import {roleLabel, splitChoice, type StaffChoice} from './roles';
 import {roleFromText} from './staff-paste';
 
-export const TEACHER_TEMPLATE_HEADERS = ['الاسم الكامل', 'نوع الحساب', 'البريد الإلكتروني', 'كلمة المرور', 'الفصل المسند', 'المادة'] as const;
+export const TEACHER_TEMPLATE_HEADERS = ['الاسم الكامل', 'نوع الحساب', 'البريد الإلكتروني', 'كلمة المرور', 'الفصل المسند', 'المادة', 'رقم الجوال'] as const;
 
 export type ImportState = 'new' | 'existing' | 'invalid' | 'duplicate';
 
@@ -17,6 +18,7 @@ export type ParsedTeacherRow = {
   role: StaffChoice;
   email: string;
   password: string;
+  phone: string;
   class_name: string;
   subject_name: string;
   class_id: string | null;
@@ -32,6 +34,7 @@ const ROLE_HEADERS = ['نوع الحساب', 'الدور', 'الوظيفة', 'ا
 const EMAIL_HEADERS = ['البريد الإلكتروني', 'البريد الالكتروني', 'البريد', 'الإيميل', 'الايميل', 'ايميل', 'email', 'e-mail', 'mail'];
 const PASS_HEADERS = ['كلمة المرور', 'كلمة السر', 'password', 'pass'];
 const CLASS_HEADERS = ['الفصل المسند', 'الفصل', 'الشعبة', 'class', 'section'];
+const PHONE_HEADERS = ['رقم الجوال', 'الجوال', 'جوال', 'رقم الهاتف', 'الهاتف', 'phone', 'mobile'];
 const SUBJECT_HEADERS = ['المادة', 'المادة المسندة', 'subject'];
 
 export function latinDigits(s: string): string {
@@ -80,13 +83,13 @@ export function templateRows(girls: boolean): string[][] {
   return [
     [...TEACHER_TEMPLATE_HEADERS],
     ...(girls ? [
-      ['نورة أحمد العتيبي', 'معلمة', 'noura@example.com', '', 'الأول المتوسط / أ', 'الرياضيات'],
-      ['سارة علي الشهري', 'وكيلة', 'sara@example.com', '', '', ''],
-      ['هند محمد الزهراني', 'موجهة طلابية', 'hind@example.com', '', '', ''],
+      ['نورة أحمد العتيبي', 'معلمة', 'noura@example.com', '', 'الأول المتوسط / أ', 'الرياضيات', '0500000001'],
+      ['سارة علي الشهري', 'وكيلة', 'sara@example.com', '', '', '', ''],
+      ['هند محمد الزهراني', 'موجهة طلابية', 'hind@example.com', '', '', '', ''],
     ] : [
-      ['محمد أحمد العتيبي', 'معلم', 'mohammed@example.com', '', 'الأول المتوسط / أ', 'الرياضيات'],
-      ['سعد علي الشهري', 'وكيل', 'saad@example.com', '', '', ''],
-      ['فيصل محمد الزهراني', 'مرشد طلابي', 'faisal@example.com', '', '', ''],
+      ['محمد أحمد العتيبي', 'معلم', 'mohammed@example.com', '', 'الأول المتوسط / أ', 'الرياضيات', '0500000001'],
+      ['سعد علي الشهري', 'وكيل', 'saad@example.com', '', '', '', ''],
+      ['فيصل محمد الزهراني', 'مرشد طلابي', 'faisal@example.com', '', '', '', ''],
     ]),
   ];
 }
@@ -102,7 +105,7 @@ export function parseTeacherGrid(
   if (!grid.length) return [];
   let headerAt = findHeaderRow(grid);
   const header = headerAt >= 0 ? grid[headerAt].map(cellText) : [];
-  let nameCol = 0, roleCol = 1, emailCol = 2, passCol = 3, classCol = 4, subjectCol = 5;
+  let nameCol = 0, roleCol = 1, emailCol = 2, passCol = 3, classCol = 4, subjectCol = 5, phoneCol = 6;
   if (headerAt >= 0) {
     nameCol = colIndex(header, NAME_HEADERS);
     roleCol = colIndex(header, ROLE_HEADERS, NAME_HEADERS);
@@ -110,6 +113,7 @@ export function parseTeacherGrid(
     passCol = colIndex(header, PASS_HEADERS);
     classCol = colIndex(header, CLASS_HEADERS);
     subjectCol = colIndex(header, SUBJECT_HEADERS);
+    phoneCol = colIndex(header, PHONE_HEADERS);
   } else {
     headerAt = -1;
   }
@@ -141,7 +145,8 @@ export function parseTeacherGrid(
     const password = cellText(passCol >= 0 ? r[passCol] : '');
     const class_name = cellText(classCol >= 0 ? r[classCol] : '');
     const subject_name = cellText(subjectCol >= 0 ? r[subjectCol] : '');
-    if (!full_name && !email && !password && !class_name && !subject_name) continue;
+    const phone_text = cellText(phoneCol >= 0 ? r[phoneCol] : '');
+    if (!full_name && !phone_text && !email && !password && !class_name && !subject_name) continue;
     if (headerMatch(full_name, NAME_HEADERS)) continue;
     const nameKey = normalize(full_name);
     const known = emailsByName.get(nameKey);
@@ -156,6 +161,8 @@ export function parseTeacherGrid(
     if (role_text && !/^\d+$/.test(role_text) && role === 'teacher' && !/معلم|مدرس|teacher/i.test(role_text)) issues.push('نوع الحساب غير معروف. اكتب: معلم أو وكيل أو مرشد');
     if (email && !EMAIL_RE.test(email)) issues.push('البريد غير صالح');
     if (/@example\.com$/.test(email)) issues.push('هذا صف المثال. احذفه أو اكتب بريدًا حقيقيًا');
+    const phone = phone_text ? normalizePhone(phone_text) ?? '' : '';
+    if (phone_text && !/^9665\d{8}$/.test(phone)) issues.push('رقم الجوال غير صحيح. مثال: 0501234567');
     if (password && !email) issues.push('كلمة المرور تحتاج بريدًا');
     if (password && password.length < 8) issues.push('كلمة المرور 8 خانات على الأقل');
     if ((class_name && !subject_name) || (!class_name && subject_name)) issues.push('الفصل والمادة يُكتبان معًا');
@@ -215,7 +222,7 @@ export function parseTeacherGrid(
     seenAssign.add(assignKey);
 
     rows.push({
-      line: i + 1, full_name, role, email, password, class_name, subject_name,
+      line: i + 1, full_name, role, email, password, phone, class_name, subject_name,
       class_id, subject_id, existing_id, state, issues,
     });
   }

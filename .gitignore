@@ -8,6 +8,7 @@ mobile/ios/
 mobile/android/
 mobile/dist/
 *.tsbuildinfo
+.tmp-test/
 out/
 src-tauri/target/
 src-tauri/gen/

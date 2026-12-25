@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
+import {ExcelImport} from './ExcelImport';
 import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
@@ -100,7 +101,7 @@ export default function Teachers() {
   const smallBtn: React.CSSProperties = {minHeight: 40, padding: '0 14px', borderRadius: 10, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'};
 
   return (
-    <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+    <main style={{maxWidth: 860, margin: 'auto', padding: 20}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>{girls ? 'المعلمات' : 'المعلمون'}</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
@@ -130,6 +131,7 @@ export default function Teachers() {
         <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
         <button type="button" onClick={copyAccount} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
       </div>}
+      <ExcelImport theme={t} girls={girls} schoolId={profile!.school_id} schoolName={profile?.schools?.name} onDone={load}/>
       <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 

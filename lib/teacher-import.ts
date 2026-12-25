@@ -1,0 +1,209 @@
+// قراءة ملف معلمي المدرسة والتحقق من كل صف قبل الإضافة.
+import {normalize} from './names';
+
+export const TEACHER_TEMPLATE_HEADERS = ['الاسم الكامل', 'رقم الهوية', 'البريد الإلكتروني', 'كلمة المرور', 'الفصل المسند', 'المادة'] as const;
+
+export type ImportState = 'new' | 'existing' | 'invalid' | 'duplicate';
+
+export type SchoolClass = {id: string; name: string};
+export type SchoolSubject = {id: string; name: string};
+export type SchoolTeacher = {user_id: string; full_name: string; role: string};
+
+export type ParsedTeacherRow = {
+  line: number;
+  full_name: string;
+  national_id: string;
+  email: string;
+  password: string;
+  class_name: string;
+  subject_name: string;
+  class_id: string | null;
+  subject_id: string | null;
+  existing_id: string | null;
+  state: ImportState;
+  issues: string[];
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NAME_HEADERS = ['الاسم الكامل', 'الاسم', 'اسم المعلم', 'اسم المعلمة', 'اسم الموظف', 'name', 'full name', 'full_name'];
+const ID_HEADERS = ['رقم الهوية', 'الهوية', 'السجل المدني', 'رقم السجل', 'national id', 'national_id', 'id'];
+const EMAIL_HEADERS = ['البريد الإلكتروني', 'البريد الالكتروني', 'البريد', 'الإيميل', 'الايميل', 'ايميل', 'email', 'e-mail', 'mail'];
+const PASS_HEADERS = ['كلمة المرور', 'كلمة السر', 'password', 'pass'];
+const CLASS_HEADERS = ['الفصل المسند', 'الفصل', 'الشعبة', 'class', 'section'];
+const SUBJECT_HEADERS = ['المادة', 'المادة المسندة', 'subject'];
+
+export function latinDigits(s: string): string {
+  return s.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+}
+
+export function cellText(v: unknown): string {
+  if (v == null || v === '') return '';
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    // رقم الهوية في Excel قد يأتي رقمًا؛ نتجنّب الصيغة العلمية.
+    if (Math.abs(v) >= 1e9 && Math.abs(v) < 1e12) return String(Math.round(v));
+    return String(v);
+  }
+  if (v instanceof Date) return '';
+  return latinDigits(String(v)).replace(/\s+/g, ' ').trim();
+}
+
+const normHeader = (s: string) => latinDigits(s).trim().toLowerCase().replace(/\s+/g, ' ');
+const headerMatch = (cell: string, list: string[]) => {
+  const c = normHeader(cell);
+  return list.some(h => c === h || c.startsWith(h + ' ') || c.startsWith(h + '('));
+};
+
+export function findHeaderRow(grid: unknown[][]): number {
+  const top = grid.slice(0, 15);
+  return top.findIndex(r => r.some(c => headerMatch(cellText(c), NAME_HEADERS) || headerMatch(cellText(c), ID_HEADERS)));
+}
+
+function colIndex(header: string[], list: string[], not?: string[]): number {
+  return header.findIndex(c => headerMatch(c, list) && !(not && headerMatch(c, not)));
+}
+
+function matchNamed(name: string, items: {id: string; name: string}[]): {id: string; name: string} | 'ambiguous' | null {
+  const raw = latinDigits(name).replace(/\s+/g, ' ').trim();
+  if (!raw) return null;
+  const exact = items.filter(x => x.name.trim() === raw);
+  if (exact.length === 1) return exact[0];
+  const n = normalize(raw);
+  const loose = items.filter(x => normalize(latinDigits(x.name)) === n);
+  if (loose.length === 1) return loose[0];
+  if (loose.length > 1) return 'ambiguous';
+  return null;
+}
+
+export function templateRows(girls: boolean): string[][] {
+  return [
+    [...TEACHER_TEMPLATE_HEADERS],
+    girls
+      ? ['نورة أحمد العتيبي', '1098765432', 'noura@example.com', '', 'الأول المتوسط / أ', 'الرياضيات']
+      : ['محمد أحمد العتيبي', '1098765432', 'mohammed@example.com', '', 'الأول المتوسط / أ', 'الرياضيات'],
+  ];
+}
+
+export function parseTeacherGrid(
+  grid: unknown[][],
+  ctx: {
+    teachers: SchoolTeacher[];
+    classes: SchoolClass[];
+    subjects: SchoolSubject[];
+    nationalIds: Map<string, string>;
+  },
+): ParsedTeacherRow[] {
+  if (!grid.length) return [];
+  let headerAt = findHeaderRow(grid);
+  const header = headerAt >= 0 ? grid[headerAt].map(cellText) : [];
+  let nameCol = 0, idCol = 1, emailCol = 2, passCol = 3, classCol = 4, subjectCol = 5;
+  if (headerAt >= 0) {
+    nameCol = colIndex(header, NAME_HEADERS);
+    idCol = colIndex(header, ID_HEADERS, NAME_HEADERS);
+    emailCol = colIndex(header, EMAIL_HEADERS);
+    passCol = colIndex(header, PASS_HEADERS);
+    classCol = colIndex(header, CLASS_HEADERS);
+    subjectCol = colIndex(header, SUBJECT_HEADERS);
+  } else {
+    headerAt = -1;
+  }
+
+  const teachersByName = new Map<string, SchoolTeacher[]>();
+  for (const t of ctx.teachers) {
+    const k = normalize(t.full_name);
+    teachersByName.set(k, [...(teachersByName.get(k) ?? []), t]);
+  }
+
+  const seenEmail = new Map<string, number>();
+  const seenId = new Map<string, number>();
+  const seenAssign = new Set<string>();
+  const seenNameOnly = new Map<string, number>();
+
+  const rows: ParsedTeacherRow[] = [];
+  for (let i = headerAt + 1; i < grid.length; i++) {
+    const r = grid[i] ?? [];
+    const full_name = cellText(nameCol >= 0 ? r[nameCol] : '');
+    const national_id = latinDigits(cellText(idCol >= 0 ? r[idCol] : '')).replace(/\D/g, '');
+    const email = cellText(emailCol >= 0 ? r[emailCol] : '').toLowerCase();
+    const password = cellText(passCol >= 0 ? r[passCol] : '');
+    const class_name = cellText(classCol >= 0 ? r[classCol] : '');
+    const subject_name = cellText(subjectCol >= 0 ? r[subjectCol] : '');
+    if (!full_name && !national_id && !email && !password && !class_name && !subject_name) continue;
+    if (headerMatch(full_name, NAME_HEADERS)) continue;
+
+    const issues: string[] = [];
+    if (!full_name || full_name.length < 3) issues.push('الاسم ناقص');
+    if (full_name.length > 120) issues.push('الاسم أطول من المسموح');
+    if (national_id && !/^[12]\d{9}$/.test(national_id)) issues.push('رقم الهوية يجب أن يكون 10 أرقام ويبدأ بـ 1 أو 2');
+    if (email && !EMAIL_RE.test(email)) issues.push('البريد غير صالح');
+    if (password && !email) issues.push('كلمة المرور تحتاج بريدًا');
+    if (password && password.length < 8) issues.push('كلمة المرور 8 خانات على الأقل');
+    if ((class_name && !subject_name) || (!class_name && subject_name)) issues.push('الفصل والمادة يُكتبان معًا');
+
+    let class_id: string | null = null, subject_id: string | null = null;
+    if (class_name) {
+      const m = matchNamed(class_name, ctx.classes);
+      if (m === 'ambiguous') issues.push('اسم الفصل يطابق أكثر من فصل');
+      else if (!m) issues.push('الفصل غير موجود في المدرسة');
+      else class_id = m.id;
+    }
+    if (subject_name) {
+      const m = matchNamed(subject_name, ctx.subjects);
+      if (m === 'ambiguous') issues.push('اسم المادة يطابق أكثر من مادة');
+      else if (!m) issues.push('المادة غير موجودة في المدرسة');
+      else subject_id = m.id;
+    }
+
+    const nameKey = normalize(full_name);
+    const named = teachersByName.get(nameKey) ?? [];
+    const teachersOnly = named.filter(t => t.role === 'teacher');
+    let existing_id: string | null = teachersOnly.length === 1 ? teachersOnly[0].user_id : named.length === 1 ? named[0].user_id : null;
+    if (named.length > 1 && teachersOnly.length !== 1) issues.push('الاسم يطابق أكثر من حساب في المدرسة');
+
+    if (national_id) {
+      const owner = ctx.nationalIds.get(national_id);
+      if (owner && existing_id && owner !== existing_id) issues.push('رقم الهوية مسجّل لمعلم آخر');
+      if (owner && !existing_id) {
+        existing_id = owner;
+      }
+    }
+
+    const assignKey = `${email || nameKey}|${class_id ?? class_name}|${subject_id ?? subject_name}`;
+    let state: ImportState = issues.length ? 'invalid' : existing_id ? 'existing' : 'new';
+
+    if (state !== 'invalid') {
+      if (email && seenEmail.has(email) && seenEmail.get(email) !== i) {
+        // نفس المعلم في صف لاحق لإسناد فصل آخر: ليس تكرارًا إن اختلف الفصل/المادة.
+        const first = rows.find(x => x.email === email);
+        if (first && normalize(first.full_name) !== nameKey) { state = 'duplicate'; issues.push('البريد مكرر لاسم مختلف'); }
+      }
+      if (national_id && seenId.has(national_id)) {
+        const firstLine = seenId.get(national_id)!;
+        const first = rows.find(x => x.line === firstLine);
+        if (first && normalize(first.full_name) !== nameKey) { state = 'duplicate'; issues.push('رقم الهوية مكرر لاسم مختلف'); }
+      }
+      if (!email && !national_id && seenNameOnly.has(nameKey) && !class_id) {
+        state = 'duplicate'; issues.push('الاسم مكرر في الملف');
+      }
+      if (seenAssign.has(assignKey) && (class_id || subject_id || (!email && !class_id))) {
+        if (class_id || (!email && seenNameOnly.has(nameKey))) {
+          state = 'duplicate'; issues.push(class_id ? 'الإسناد مكرر في الملف' : 'الصف مكرر في الملف');
+        }
+      }
+    }
+
+    if (email) seenEmail.set(email, i);
+    if (national_id && !seenId.has(national_id)) seenId.set(national_id, i + 1);
+    if (!email) seenNameOnly.set(nameKey, i);
+    seenAssign.add(assignKey);
+
+    rows.push({
+      line: i + 1, full_name, national_id, email, password, class_name, subject_name,
+      class_id, subject_id, existing_id, state, issues,
+    });
+  }
+  return rows;
+}
+
+export function importable(rows: ParsedTeacherRow[]) {
+  return rows.filter(r => r.state === 'new' || r.state === 'existing');
+}

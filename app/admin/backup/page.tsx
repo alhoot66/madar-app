@@ -63,7 +63,11 @@ export default function Backup() {
           const q = db.from(tb.name).select('*');
           return (tb.name === 'schools' ? q.eq('id', profile.school_id) : q).range(from, to);
         });
-        data[tb.name] = rows;
+        if (tb.name === 'profiles') {
+          const {data: ids} = await db.rpc('teacher_national_ids');
+          const map = new Map(((ids ?? []) as {user_id: string; national_id: string}[]).map(x => [x.user_id, x.national_id]));
+          data[tb.name] = rows.map(r => ({...r, national_id: map.get(String(r.user_id)) ?? null}));
+        } else data[tb.name] = rows;
         out.push({label: tb.label, count: rows.length});
       } catch (e) {
         // جدول لم يُنشأ بعد (ملف SQL لم يُنفَّذ) أو لا صلاحية عليه: نكمل البقية.

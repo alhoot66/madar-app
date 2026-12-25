@@ -884,3 +884,13 @@ alter table public.profiles add column if not exists staff_stage text;
 alter table public.profiles drop constraint if exists profiles_staff_stage_check;
 alter table public.profiles add constraint profiles_staff_stage_check
   check (staff_stage is null or (role in ('deputy', 'counselor') and staff_stage in ('ابتدائي', 'متوسط', 'ثانوي')));
+
+-- تكملة 038: requester_name عمود قديم إلزامي، والمشغّل approval_requester_stamp يضع فيه NULL
+-- لأن التطبيق يرسل requested_by لا requester_id، فيُرفض كل طلب. آمن للتكرار.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'approval_requests' and column_name = 'requester_name') then
+    alter table public.approval_requests alter column requester_name drop not null;
+  end if;
+end $$;

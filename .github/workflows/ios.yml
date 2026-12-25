@@ -30,10 +30,11 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       NEXT_PUBLIC_APP_VARIANT: teacher
-      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      # بأسماء مختلفة عمدًا: Tauri يرفض البناء إن وُجدت متغيرات APPLE_API_* فارغة، فنصدّرها فقط عند اكتمالها.
+      S_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      S_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      S_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      S_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,12 +46,17 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co" >> "$GITHUB_ENV"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder-anon-key" >> "$GITHUB_ENV"
           fi
-          if [ -n "$APPLE_DEVELOPMENT_TEAM" ] && [ -n "$APPLE_API_ISSUER" ] && [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_KEY_P8" ]; then
-            echo "SIGNED=1" >> "$GITHUB_ENV"
+          if [ -n "$S_TEAM" ] && [ -n "$S_ISSUER" ] && [ -n "$S_KEY_ID" ] && [ -n "$S_KEY_P8" ]; then
             mkdir -p ~/.appstoreconnect/private_keys
-            key="$HOME/.appstoreconnect/private_keys/AuthKey_${APPLE_API_KEY}.p8"
-            printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
-            echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
+            key="$HOME/.appstoreconnect/private_keys/AuthKey_${S_KEY_ID}.p8"
+            printf '%s\n' "$S_KEY_P8" > "$key"
+            {
+              echo "SIGNED=1"
+              echo "APPLE_DEVELOPMENT_TEAM=$S_TEAM"
+              echo "APPLE_API_ISSUER=$S_ISSUER"
+              echo "APPLE_API_KEY=$S_KEY_ID"
+              echo "APPLE_API_KEY_PATH=$key"
+            } >> "$GITHUB_ENV"
           else
             echo "::notice::لا يوجد حساب Apple مربوط بعد؛ يُبنى للمحاكي فقط."
             # Tauri يطلب رقم فريق لإنشاء المشروع؛ نسخة المحاكي لا توقَّع فيكفي رقم شكلي.
@@ -79,7 +85,7 @@ jobs:
 
       - name: بناء للمحاكي
         if: env.SIGNED != '1'
-        run: npx tauri ios build --ci --debug --target aarch64-sim -c src-tauri/tauri.teacher.conf.json
+        run: npx tauri ios build --ci --debug --no-sign --target aarch64-sim -c src-tauri/tauri.teacher.conf.json
 
       - name: بناء نسخة موقّعة
         if: env.SIGNED == '1'

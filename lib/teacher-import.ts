@@ -180,10 +180,7 @@ export function parseTeacherGrid(
     if (sameRole.length > 1) issues.push('الاسم يطابق أكثر من حساب في المدرسة');
     else if (!sameRole.length && named.length) issues.push(`الاسم مسجّل في المدرسة بنوع حساب آخر (${roleLabel(named[0].role, false)})`);
 
-    if (base !== 'teacher') {
-      if (!email && !existing_id) issues.push('الوكيل والمرشد يحتاجان بريدًا');
-      if (class_name || subject_name) issues.push('الفصل والمادة للمعلم فقط. اتركهما فارغين');
-    }
+    if (base !== 'teacher' && (class_name || subject_name)) issues.push('الفصل والمادة للمعلم فقط. اتركهما فارغين');
     const personKey = email || nameKey;
     if (seenRole.has(personKey) && seenRole.get(personKey) !== role) issues.push('نوع الحساب مختلف عن صف سابق لنفس الشخص');
 

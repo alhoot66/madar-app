@@ -18,6 +18,7 @@ const TABLES: {name: string; label: string}[] = [
   {name: 'attendance', label: 'الحضور والغياب'},
   {name: 'behavior', label: 'السلوك والملاحظات'},
   {name: 'student_violations', label: 'المخالفات السلوكية'},
+  {name: 'grade_sheets', label: 'توزيع الدرجات'},
   {name: 'grades', label: 'الدرجات'},
   {name: 'timetable', label: 'جدول الحصص'},
   {name: 'teacher_blocked_periods', label: 'الحصص المحجوزة'},

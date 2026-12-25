@@ -23,8 +23,9 @@
     "android": {
       "package": "com.alhoot66.madar",
       "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0d2f2c"
       },
       "blockedPermissions": [

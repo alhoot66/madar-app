@@ -1,13 +1,16 @@
 'use client';
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
+import {loadVisibleClasses} from '../../lib/my-classes';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 
 type ClassRow = {id: string; name: string; stage: string};
 
 export default function Classes() {
+  const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [name, setName] = useState('');
@@ -20,9 +23,19 @@ export default function Classes() {
 
   async function load() {
     const db = supabase();
-    const {data, error} = await db.from('classes').select('id,name,stage').order('name');
-    if (error) { setError('تعذر تحميل الفصول'); return; }
-    setClasses(data ?? []);
+    try {
+      const {data: {user}} = await db.auth.getUser();
+      const data = await loadVisibleClasses(db, {schoolId: profile!.school_id, manager: canManage, teacherId: user?.id});
+      if (!canManage && data.length === 1) {
+        router.replace(`/classes/view?id=${encodeURIComponent(data[0].id)}`);
+        return;
+      }
+      setClasses(data as ClassRow[]);
+      setError('');
+    } catch {
+      setError('تعذر تحميل الفصول');
+      return;
+    }
     if (!canManage) {
       // المعلم: نعرض تحت كل فصل المواد التي يدرّسها فيه.
       const {data: {user}} = await db.auth.getUser();
@@ -34,7 +47,7 @@ export default function Classes() {
       setMySubjects(map);
     }
   }
-  useEffect(() => { if (ready) load(); }, [ready]);
+  useEffect(() => { if (ready && profile) load(); }, [ready, profile]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();

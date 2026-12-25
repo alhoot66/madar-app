@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
 
 type Student = {id: string; full_name: string};
 type Row = {id: string; student_id: string; category: 'positive' | 'negative'; points: number; notes: string | null; created_at: string; recorded_by: string};
@@ -32,6 +33,10 @@ function Behavior() {
 
   async function load() {
     const db = supabase();
+    const {data: {user: who}} = await db.auth.getUser();
+    if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: isManager(profile.role), teacherId: who?.id, classId: id})) {
+      setError('هذا الفصل ليس من فصولك'); return;
+    }
     const [c, s, {data: {user}}] = await Promise.all([
       db.from('classes').select('name').eq('id', id).single(),
       db.from('students').select('id,full_name').eq('class_id', id).order('full_name'),

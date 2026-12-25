@@ -9,6 +9,8 @@ import {capacityProblems, generateTimetable, planSwap} from '../../../lib/timeta
 import {CoverLessons} from '../../_components/CoverLessons';
 import {PRINT_CSS} from '../../_components/PrincipalShell';
 import {GeneralTimetable} from '../../_components/GeneralTimetable';
+import {TimetableSlotLabel} from '../../_components/TeacherWeekGrid';
+import {ClassTimetablePrint} from '../../_components/ClassTimetablePrint';
 
 type Member = {user_id: string; full_name: string};
 type Row = {id: string; name: string; stage?: string | null};
@@ -218,7 +220,7 @@ function TimetableEditor() {
     setBusy(false);
     if (error) { setError(`تعذر اعتماد الجدول: ${error.message}`); return; }
     setDirty(false);
-    setMsg(`اعتُمد الجدول (${rows.length} حصة). يظهر الآن ${girls ? 'لكل معلمة' : 'لكل معلم'} في «جدول حصصي» وشاشة «اليوم».`);
+    setMsg(`اعتُمد الجدول (${rows.length} حصة). يظهر الآن مباشرة ${girls ? 'لكل معلمة' : 'لكل معلم'} في «جدولي» وشاشة «اليوم».`);
   }
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
@@ -294,10 +296,21 @@ function TimetableEditor() {
             {(view.kind === 'class' ? classes.map(c => ({id: c.id, name: c.name})) : teachers.map(x => ({id: x.user_id, name: `${x.full_name} (${teacherTotal(x.user_id)})`})))
               .map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>}
-          <button type="button" onClick={() => window.print()} style={{...btn, minHeight: 40, background: 'white', color: t.primary, border: `1px solid ${t.primary}`}}>طباعة</button>
+          <button type="button" onClick={() => window.print()} style={{...btn, minHeight: 40, background: view.kind === 'class' ? t.primary : 'white', color: view.kind === 'class' ? 'white' : t.primary, border: `1px solid ${t.primary}`}}>{view.kind === 'class' ? 'طباعة جدول الفصل' : 'طباعة'}</button>
         </div>
         {view.kind === 'all' && dirty && <p className="no-print" style={{margin: '0 6px 8px', color: '#a12222', fontWeight: 700}}>في الجدول تعديلات لم تُعتمد بعد. اضغط «اعتماد الجدول» قبل الطباعة.</p>}
-        {view.kind !== 'all' && <h2 style={{fontSize: 18, margin: '4px 6px 8px'}}>{viewLabel ?? ''}</h2>}
+        {view.kind !== 'all' && <h2 className={view.kind === 'class' ? 'no-print' : undefined} style={{fontSize: 18, margin: '4px 6px 8px'}}>{viewLabel ?? ''}</h2>}
+        {view.kind === 'class' && view.id && <ClassTimetablePrint
+          school={profile?.schools?.name ?? ''}
+          className={className.get(view.id) ?? ''}
+          stage={classes.find(c => c.id === view.id)?.stage}
+          girls={!!girls}
+          periods={PERIODS.map(p => p.n)}
+          cells={Object.fromEntries(WEEKDAYS.flatMap((_, di) => PERIODS.map(p => {
+            const a = byId.get(draft[cell(view.id, di, p.n)] ?? '');
+            return [`${di}-${p.n}`, a ? {subject: subjectName.get(a.subject_id) ?? '', teacher: teacherName.get(a.teacher_id) ?? ''} : null];
+          })))}
+        />}
         {view.kind === 'teacher' && <p className="no-print" style={{margin: '0 6px 8px', color: '#4a6072', fontSize: 14}}>«حجز» يمنع وضع أي حصة في هذا الوقت عند الإنشاء التلقائي أو النقل. «احجز الفارغ» تحت اليوم يحجز كل الحصص الفارغة فيه.</p>}
         {moving && <p className="no-print" style={{margin: '0 6px 8px', fontWeight: 700}}>اختر الخانة الجديدة. إذا كان {girls ? 'المعلمة مشغولة' : 'المعلم مشغولًا'} في فصل آخر، يُعدَّل الفصل الآخر تلقائيًا. الأحمر وقت محجوز.</p>}
         {warn && <p role="alert" className="no-print" style={{margin: '0 6px 8px', color: '#a12222', fontWeight: 700}}>{warn}</p>}
@@ -307,7 +320,7 @@ function TimetableEditor() {
             {conflicts.map(c => <div key={`${c.teacher}${c.d}${c.p}`}>{teacherName.get(c.teacher)}: {c.classes.map(x => className.get(x)).join(' و')} — {WEEKDAYS[c.d]}، الحصة {c.p}</div>)}
           </div>
         )}
-        {view.kind === 'all' ? <GeneralTimetable teachers={teachers} classes={classes} teacherAt={teacherAtAll} schoolId={profile!.school_id} school={profile!.schools?.name} girls={girls}/> : <div style={{overflowX: 'auto'}}>
+        {view.kind === 'all' ? <GeneralTimetable teachers={teachers} classes={classes} teacherAt={teacherAtAll} schoolId={profile!.school_id} school={profile!.schools?.name} girls={girls}/> : <div className={view.kind === 'class' ? 'no-print' : undefined} style={{overflowX: 'auto'}}>
           <table style={{borderCollapse: 'separate', borderSpacing: 4, width: '100%', minWidth: 640}}>
             <thead><tr><th style={th}>الحصة</th>{WEEKDAYS.map((d, di) => <th key={d} style={th}>{d}
               {view.kind === 'teacher' && view.id && <button type="button" className="no-print" onClick={() => blockRestOfDay(view.id, di)} title="يحجز كل الحصص الفارغة في هذا اليوم"
@@ -325,9 +338,9 @@ function TimetableEditor() {
                       const a = classId ? byId.get(draft[cell(classId, di, p.n)]) : undefined;
                       const isBlocked = blocked.has(`${view.id}|${di}|${p.n}`);
                       return <td key={d} style={{padding: 8, borderRadius: 10, background: a ? t.soft : isBlocked ? '#e9e9e9' : '#f6f8fa', textAlign: 'center', fontSize: 14}}>
-                        {a ? <><b>{className.get(a.class_id)}</b><br/><small>{subjectName.get(a.subject_id)}</small>{isBlocked && <small style={{display: 'block', color: '#a12222'}}>محجوز!</small>}</>
-                          : isBlocked ? <><b style={{color: '#666'}}>🔒 محجوز</b><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: t.primary, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>إلغاء الحجز</button></>
-                          : <><span>—</span><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: '#666', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>حجز</button></>}
+                        {a ? <TimetableSlotLabel label={{className: className.get(a.class_id) ?? '', subjectName: subjectName.get(a.subject_id) ?? ''}} blocked={isBlocked}/>
+                          : isBlocked ? <><TimetableSlotLabel label={null} blocked/><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: t.primary, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>إلغاء الحجز</button></>
+                          : <><TimetableSlotLabel label={null}/><br/><button type="button" className="no-print" onClick={() => toggleBlock(view.id, di, p.n)} style={{border: 0, background: 'none', color: '#666', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12}}>حجز</button></>}
                       </td>;
                     }
                     const cur = draft[cell(view.id, di, p.n)] ?? '';

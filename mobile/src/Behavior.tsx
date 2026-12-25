@@ -22,6 +22,8 @@ export function Behavior({profile, classId, className, onBack}: {profile: Profil
   const [loading, setLoading] = useState(true);
 
   async function load() {
+    const {teacherOwnsClass} = await import('./classesApi');
+    if (!await teacherOwnsClass(profile, classId)) { setError('هذا الفصل ليس من فصولك'); setLoading(false); return; }
     const [s, {data: {user}}] = await Promise.all([
       supabase.from('students').select('id,full_name').eq('class_id', classId).order('full_name'),
       supabase.auth.getUser(),

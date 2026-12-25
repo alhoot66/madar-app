@@ -1,6 +1,11 @@
 # بناء تطبيق الجوال (mobile/) على Codemagic — بدون جهاز ماك.
 # قبل التشغيل: في Codemagic ← Teams ← Global variables and secrets أنشئ مجموعة اسمها supabase
 # وأضف فيها EXPO_PUBLIC_SUPABASE_URL و EXPO_PUBLIC_SUPABASE_ANON_KEY (المفتاح العام anon فقط، لا service_role).
+#
+# لنشر Google Play:
+# 1) ارفع مفتاح الرفع في Code signing identities باسم المرجع madar_upload
+# 2) اختياريًا: أضف المتغير السري GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (محتوى ملف JSON).
+#    إن لم يكن موجودًا ينجح بناء android-play ويعطي ملف AAB للتنزيل والرفع اليدوي.
 
 definitions:
   env: &env
@@ -15,7 +20,7 @@ definitions:
     script: cd mobile && npm ci
 
 workflows:
-  # 1) نسخة أندرويد APK تُثبَّت مباشرة على الجوال. لا تحتاج أي حساب مطور.
+  # 1) نسخة أندرويد APK تُثبَّت مباشرة على الجوال للتجربة. موقّعة بمفتاح debug، وليست للنشر في المتجر.
   android-apk:
     name: مدار — Android APK
     instance_type: mac_mini_m2
@@ -30,7 +35,38 @@ workflows:
     artifacts:
       - mobile/android/app/build/outputs/apk/release/*.apk
 
-  # 2) نسخة للمحاكي فقط (للتأكد أن مشروع iOS يُبنى). لا تحتاج حساب Apple، لكنها لا تعمل على جوال حقيقي.
+  # 2) حزمة Google Play موقّعة بمفتاح الرفع. versionCode = رقم بناء Codemagic، وversionName من app.json.
+  android-play:
+    name: مدار — Android Play AAB
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      <<: *env
+      android_signing:
+        - madar_upload
+    scripts:
+      - *install
+      - name: رقم الإصدار
+        script: node mobile/scripts/set-android-version.js
+      - name: إنشاء مشروع أندرويد
+        script: cd mobile && CI=1 npx expo prebuild --platform android
+      - name: توقيع بمفتاح الرفع
+        script: node mobile/scripts/apply-android-signing.js
+      - name: بناء AAB
+        script: cd mobile/android && ./gradlew bundleRelease
+      - name: التحقق من التوقيع والإصدار
+        script: |
+          set -euo pipefail
+          AAB=$(ls mobile/android/app/build/outputs/bundle/release/*.aab | head -1)
+          jarsigner -verify "$AAB"
+          echo "versionName=$(node -p "require('./mobile/app.json').expo.version") versionCode=$(node -p "require('./mobile/app.json').expo.android.versionCode")"
+          keytool -printcert -jarfile "$AAB" | head -20
+      - name: رفع اختياري إلى Google Play
+        script: bash mobile/scripts/publish-play-if-configured.sh
+    artifacts:
+      - mobile/android/app/build/outputs/bundle/release/*.aab
+
+  # 3) نسخة للمحاكي فقط (للتأكد أن مشروع iOS يُبنى). لا تحتاج حساب Apple، لكنها لا تعمل على جوال حقيقي.
   ios-simulator:
     name: مدار — iOS Simulator
     instance_type: mac_mini_m2
@@ -52,7 +88,7 @@ workflows:
     artifacts:
       - madar-simulator.zip
 
-  # 3) نسخة iPhone حقيقية تُرفع إلى TestFlight. تحتاج حساب Apple Developer (99$ سنويًا)
+  # 4) نسخة iPhone حقيقية تُرفع إلى TestFlight. تحتاج حساب Apple Developer (99$ سنويًا)
   #    وربط App Store Connect في Codemagic باسم madar_asc، وتسجيل التطبيق بالمعرّف أدناه.
   ios-testflight:
     name: مدار — iOS TestFlight

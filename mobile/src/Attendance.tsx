@@ -11,12 +11,12 @@ import type {PeriodRow, Profile, Status, Student} from './types';
 const ORDER: Status[] = ['present', 'absent', 'late', 'excused'];
 const COLOR: Record<Status, string> = {present: OK, absent: DANGER, late: '#b26a00', excused: '#4a6072'};
 
-export function Attendance({profile, classId, className, onBack}: {profile: Profile; classId: string; className: string; onBack: () => void}) {
+export function Attendance({profile, classId, className, initialPeriod, onBack}: {profile: Profile; classId: string; className: string; initialPeriod?: number; onBack: () => void}) {
   const [students, setStudents] = useState<Student[]>([]);
   const [periods, setPeriods] = useState<Period[]>(DEFAULT_PERIODS);
   const [timed, setTimed] = useState(false);
   const [day, setDay] = useState(todayLocal());
-  const [period, setPeriod] = useState(1);
+  const [period, setPeriod] = useState(initialPeriod && initialPeriod > 0 ? initialPeriod : 1);
   const [marks, setMarks] = useState<Record<string, Record<number, Status>>>({});
   const [savedCols, setSavedCols] = useState<Set<number>>(new Set());
   const [dirty, setDirty] = useState<Set<number>>(new Set());
@@ -27,6 +27,8 @@ export function Attendance({profile, classId, className, onBack}: {profile: Prof
 
   useEffect(() => {
     (async () => {
+      const {teacherOwnsClass} = await import('./classesApi');
+      if (!await teacherOwnsClass(profile, classId)) { setError('هذا الفصل ليس من فصولك'); setLoading(false); return; }
       const [c, s, b] = await Promise.all([
         supabase.from('classes').select('name,stage').eq('id', classId).single(),
         supabase.from('students').select('id,full_name').eq('class_id', classId).order('full_name'),

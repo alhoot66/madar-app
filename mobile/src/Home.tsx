@@ -4,6 +4,7 @@ import {Tile, Heading, Muted, Button, Card} from './ui';
 import {BRAND, PRIVACY_URL, isManager, roleLabel, rtlText} from './theme';
 import type {Profile, Screen} from './types';
 import {supabase} from './supabase';
+import {CurrentPeriod} from './CurrentPeriod';
 
 export function Home({profile, go}: {profile: Profile; go: (s: Screen) => void}) {
   const manager = isManager(profile.role);
@@ -12,6 +13,7 @@ export function Home({profile, go}: {profile: Profile; go: (s: Screen) => void})
     <>
       <Heading>{manager ? 'مَدَار الإدارة' : (girls ? 'مَدَار المعلمة' : 'مَدَار المعلم')}</Heading>
       <Muted>{profile.schools?.name || 'المدرسة'} — {roleLabel(profile.role, girls)}</Muted>
+      {!manager && <CurrentPeriod profile={profile} go={go}/>}
       {manager && <Tile label="غياب اليوم" hint="من سُجّل غائبًا أو متأخرًا اليوم" onPress={() => go({name: 'today'})}/>}
       <Tile label={manager ? 'الفصول والطلاب' : 'فصولي وملاحظات الطلاب'} hint="الأسماء والملاحظات وتسجيل الغياب والسلوك" onPress={() => go({name: 'classes'})}/>
       <Tile label="الحضور والغياب" hint="رصد الحضور بالحصة" onPress={() => go({name: 'pick', target: 'attendance'})}/>

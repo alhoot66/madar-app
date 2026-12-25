@@ -6,6 +6,8 @@ import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {monthLocal, STATUS_LABEL} from '../../../lib/dates';
 import {PrincipalName} from '../../_components/PrincipalName';
+import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
 
 type Student = {id: string; full_name: string};
 type Line = {name: string; absent: number; late: number; excused: number};
@@ -35,6 +37,10 @@ function Report() {
     (async () => {
       setError('');
       const db = supabase();
+      const {data: {user}} = await db.auth.getUser();
+      if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: isManager(profile.role), teacherId: user?.id, classId: id})) {
+        setError('هذا الفصل ليس من فصولك'); return;
+      }
       const [c, s] = await Promise.all([
         db.from('classes').select('name').eq('id', id).single(),
         db.from('students').select('id,full_name').eq('class_id', id).order('full_name'),

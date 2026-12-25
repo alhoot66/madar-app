@@ -18,6 +18,12 @@
 ## الغياب والسلوك
 نفّذ `supabase/migrations/007_attendance_behavior.sql` في SQL Editor بعد الملفات السابقة. بعدها يسجل المعلم غياب فصوله وسلوكها من صفحة الفصل، ويرى المدير والوكيل كل المدرسة، ويصدّر تقرير الغياب الشهري Excel أو PDF.
 
+## قراءة الفصول
+إذا ظهرت قائمة الفصول فارغة أو فشل إنشاء فصل عند الاستيراد، نفّذ `supabase/migrations/046_classes_read_fix.sql` في SQL Editor. لا يحذف أي بيانات.
+
+## جدول المعلم المعتمد
+بعد 046 نفّذ بالترتيب: `047_teacher_own_classes.sql` ثم `048_timetable_realtime.sql` ثم `049_timetable_teacher_readonly.sql`. جدول `timetable` هو الجدول المعتمد. تعديله واعتماده لمدير المدرسة فقط. الوكيل والمعلم يقرآنه ولا يعدّلانه.
+
 ## حذف الحساب وسياسة الخصوصية
 نفّذ `supabase/migrations/008_delete_account.sql`. صفحة «الحساب» تحذف حساب المستخدم، وإن كان مدير المدرسة فتُحذف المدرسة وبياناتها كاملة. صفحة `/privacy` عامة، استخدم رابطها في المتاجر.
 
@@ -56,11 +62,12 @@
 
 ## بناء تطبيق الجوال على Codemagic (بدون ماك)
 
-الإعداد في `codemagic.yaml` بجذر المستودع، وفيه ثلاث عمليات بناء:
+الإعداد في `codemagic.yaml` بجذر المستودع، وفيه عمليات البناء التالية:
 
 | العملية | الناتج | يحتاج |
 |---|---|---|
-| `android-apk` | ملف APK يُثبَّت مباشرة على جوال أندرويد | لا شيء |
+| `android-apk` | ملف APK يُثبَّت مباشرة على جوال أندرويد للتجربة | لا شيء |
+| `android-play` | حزمة AAB موقّعة بمفتاح الرفع لمتجر Google Play | مفتاح رفع في Codemagic باسم `madar_upload` |
 | `ios-simulator` | نسخة للمحاكي فقط (للتأكد أن مشروع iOS سليم) | لا شيء |
 | `ios-testflight` | نسخة iPhone حقيقية على TestFlight | حساب Apple Developer |
 
@@ -75,6 +82,13 @@
 3. في App Store Connect ← Users and Access ← Integrations أنشئ مفتاح API بصلاحية App Manager.
 4. في Codemagic ← Team integrations ← Developer Portal أضف المفتاح باسم `madar_asc`.
 5. شغّل `ios-testflight`، وبعد المعالجة يظهر التطبيق في تطبيق TestFlight على الآيفون.
+
+**لنسخة Google Play:**
+1. أنشئ مفتاح رفع (upload keystore) واحفظ نسخة خاصة منه. لا ترفعه إلى Git.
+2. في Codemagic ← Team settings ← codemagic.yaml settings ← Code signing identities ← Android keystores ارفع الملف، وأدخل كلمة مرور المخزن والاسم المستعار وكلمة مرور المفتاح، واجعل **Reference name** هو `madar_upload`.
+3. شغّل العملية `android-play`. رقم `versionCode` يساوي رقم بناء Codemagic، و`versionName` من `mobile/app.json`. نزّل ملف `.aab` من artifacts.
+4. في Google Play Console أنشئ تطبيقًا بالمعرّف `com.alhoot66.madar`. أول رفع يجب أن يتم يدويًا من ملف AAB.
+5. بعد أول رفع يدوي، يمكن الرفع التلقائي: أنشئ حساب خدمة Google، امنحه صلاحية الإصدارات في Play Console، ثم في Codemagic أضف متغيرًا سريًا اسمه `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS` وقيمته محتوى ملف JSON. إن لم يُضبط هذا المتغير ينجح البناء ويبقى ملف AAB قابلًا للتنزيل.
 
 ## الكتابة الذكية بمساعدة Claude
 

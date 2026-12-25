@@ -18,7 +18,8 @@ export function roleFromText(s: string): StaffChoice {
   if (!role) return 'teacher';
   if (role === 'deputy' && /ش[ؤئ]ون/.test(s)) {
     if (/طلاب|طالب/.test(s)) return 'deputy:students';
-    if (/معلم/.test(s)) return 'deputy:teachers';
+    if (/معلم|مدرسين/.test(s)) return 'deputy:teachers';
+    if (/مدرسي|تعليم/.test(s)) return 'deputy:school';
   }
   if (/ابتدائ/.test(s)) return `${role}:ابتدائي`;
   if (/متوسط/.test(s)) return `${role}:متوسط`;

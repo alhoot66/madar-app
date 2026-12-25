@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
+import {confirmSignOut} from '../../lib/sign-out';
 import {APP_VERSION} from '../../lib/variant';
 import type {Theme} from '../../lib/theme';
 import {todayLocal} from '../../lib/dates';
@@ -101,7 +102,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
       style={{minWidth: 84, minHeight: 44, borderRadius: 12, border: `1.5px solid ${D.main}`, background: type === v ? D.main : 'white', color: type === v ? 'white' : D.main, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: deputy ? 'default' : 'pointer'}}>{label}</button>
   );
 
-  const signOut = async () => { await supabase().auth.signOut(); router.replace('/login'); };
+  const signOut = async () => { if (await confirmSignOut()) router.replace('/login'); };
   const nav = [
     {href: '/principal', label: 'الرئيسية', active: true},
     {href: '/principal/admin-followup', label: g ? 'المتابعة الإدارية للمعلمات' : 'المتابعة الإدارية للمعلمين'},

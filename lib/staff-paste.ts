@@ -77,10 +77,10 @@ export function parseStaff(text: string): ParsedStaff[] {
     const full_name = (nameCol >= 0 ? r[nameCol] : '')?.replace(/\s+/g, ' ').trim() ?? '';
     const email = (emailCol >= 0 ? r[emailCol] : '')?.trim().toLowerCase() ?? '';
     const role = roleCol >= 0 ? roleFromText(r[roleCol] ?? '') : roleFromText(r.filter((_, i) => i !== nameCol && i !== emailCol).join(' '));
-    // بلا بريد: يُضاف المعلم بالاسم فقط (يدخل لاحقًا برابط المدرسة). الوكيل والمرشد يحتاجان بريدًا.
+    // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا بالرابط (المعلم برابط المدرسة، والوكيل والمرشد برابط الإدارة).
     const key = email || `name:${full_name}`;
     let state: ParsedStaff['state'] = 'new';
-    if (!full_name || (email && !EMAIL_RE.test(email)) || (!email && role !== 'teacher')) state = 'invalid';
+    if (!full_name || (email && !EMAIL_RE.test(email))) state = 'invalid';
     else if (seen.has(key)) state = 'duplicate';
     else seen.add(key);
     return {full_name, email, role, state};

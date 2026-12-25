@@ -1,8 +1,9 @@
 'use client';
 import {Suspense, useEffect, useState} from 'react';
 import Link from 'next/link';
-import {useSearchParams} from 'next/navigation';
+import {useRouter, useSearchParams} from 'next/navigation';
 import {supabase} from '../../../lib/supabase';
+import {loadVisibleClasses} from '../../../lib/my-classes';
 import {useSchool} from '../../../lib/useSchool';
 import {isManager} from '../../../lib/roles';
 
@@ -21,17 +22,25 @@ export default function PickPage() {
 function Pick() {
   const raw = useSearchParams().get('to') ?? 'attendance';
   const to: Target = raw in TARGETS ? raw as Target : 'attendance';
+  const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
   const [classes, setClasses] = useState<{id: string; name: string; stage: string | null}[] | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!ready) return;
-    // سياسات RLS تعيد للمعلم فصوله المسندة إليه فقط.
-    supabase().from('classes').select('id,name,stage').order('stage').order('name').then(({data, error}) => {
-      if (error) setError('تعذر تحميل الفصول'); else setClasses(data ?? []);
-    });
-  }, [ready]);
+    if (!ready || !profile) return;
+    const manager = isManager(profile.role);
+    (async () => {
+      const db = supabase();
+      const {data: {user}} = await db.auth.getUser();
+      const rows = await loadVisibleClasses(db, {schoolId: profile.school_id, manager, teacherId: user?.id});
+      if (!manager && rows.length === 1) {
+        router.replace(`/classes/${to}?id=${encodeURIComponent(rows[0].id)}`);
+        return;
+      }
+      setClasses(rows);
+    })().catch(() => setError('تعذر تحميل الفصول'));
+  }, [ready, profile, router, to]);
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const girls = profile?.schools?.school_type === 'girls';

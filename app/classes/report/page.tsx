@@ -5,6 +5,9 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {monthLocal, STATUS_LABEL} from '../../../lib/dates';
+import {PrincipalName} from '../../_components/PrincipalName';
+import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
 
 type Student = {id: string; full_name: string};
 type Line = {name: string; absent: number; late: number; excused: number};
@@ -34,6 +37,10 @@ function Report() {
     (async () => {
       setError('');
       const db = supabase();
+      const {data: {user}} = await db.auth.getUser();
+      if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: isManager(profile.role), teacherId: user?.id, classId: id})) {
+        setError('هذا الفصل ليس من فصولك'); return;
+      }
       const [c, s] = await Promise.all([
         db.from('classes').select('name').eq('id', id).single(),
         db.from('students').select('id,full_name').eq('class_id', id).order('full_name'),
@@ -103,7 +110,7 @@ function Report() {
       <div className="print-only" style={{display: 'none', marginTop: 40, justifyContent: 'space-between', gap: 24}}>
         <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>المعلم</div>
         <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>وكيل شؤون الطلاب</div>
-        <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>مدير المدرسة</div>
+        <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>{profile?.schools?.school_type === 'girls' ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/><PrincipalName/></div>
       </div>
       <style>{'@media print{.no-print{display:none!important}.print-only{display:flex!important}body{background:white!important;color:black!important}main{max-width:none!important;padding:0!important}}'}</style>
       <Link className="no-print" href={`/classes/attendance?id=${id}`} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى تسجيل الغياب</Link>

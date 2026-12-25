@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
+import {authError} from '../../lib/auth-error';
 import {principalTheme, teacherTheme} from '../../lib/theme';
 import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
@@ -41,7 +42,9 @@ export default function Join() {
           const {error} = await db.auth.signInWithPassword({email: email.trim(), password});
           if (error) throw error;
         } else {
-          const {data, error} = await db.auth.signUp({email: email.trim(), password});
+          // رابط التفعيل في البريد يرجع المعلم إلى نفس الموقع الذي سجّل منه (جواله)، لا إلى رابط آخر.
+          const web = process.env.NEXT_PUBLIC_DESKTOP !== '1' && typeof window !== 'undefined' && window.location.protocol.startsWith('http');
+          const {data, error} = await db.auth.signUp({email: email.trim(), password, options: web ? {emailRedirectTo: `${window.location.origin}/login`} : undefined});
           if (error) throw error;
           // Supabase لا يُظهر خطأ للبريد المسجّل مسبقًا، بل يعيد مستخدمًا بلا هويات.
           if (data.user && data.user.identities && data.user.identities.length === 0) {
@@ -60,7 +63,7 @@ export default function Join() {
       if (rpcError) throw rpcError;
       router.replace('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر الانضمام');
+      setError(authError(err, 'تعذر الانضمام. حاول مرة أخرى.'));
     } finally {
       setBusy(false);
     }

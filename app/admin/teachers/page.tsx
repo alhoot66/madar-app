@@ -4,6 +4,8 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
+import {ExcelImport} from './ExcelImport';
+import {roleLabel, STAFF_ROLES, type StaffRole} from '../../../lib/roles';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
@@ -17,13 +19,14 @@ export default function Teachers() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
-  const [role, setRole] = useState<'teacher' | 'deputy'>('teacher');
+  const [role, setRole] = useState<StaffRole>('teacher');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
+  const [added, setAdded] = useState('');
   const girls = profile?.schools?.school_type === 'girls';
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
-  const roleWord = (r: string) => r === 'deputy' ? (girls ? 'وكيلة' : 'وكيل') : r === 'admin' ? (girls ? 'مديرة' : 'مدير') : (girls ? 'معلمة' : 'معلم');
+  const roleWord = (r: string) => roleLabel(r, girls);
   const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
   const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
 
@@ -42,7 +45,16 @@ export default function Teachers() {
   // إنشاء حساب واحد مباشرة بكلمة مرور مؤقتة (نفس دالة الإضافة الجماعية).
   async function createOne(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(''); setCreated(null);
+    setBusy(true); setError(''); setCreated(null); setAdded('');
+    if (!email.trim()) {
+      // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
+      if (role !== 'teacher') { setBusy(false); setError(`حساب ${roleWord(role)} يحتاج بريدًا إلكترونيًا`); return; }
+      const {data: n, error: e1} = await supabase().rpc('add_teacher_records', {p_names: [name.trim()]});
+      setBusy(false);
+      if (e1) { setError(/add_teacher_records|function/i.test(e1.message) ? 'نفّذ ملف 041 في Supabase أولًا.' : e1.message); return; }
+      setAdded(n ? `أُضيف ${name.trim()}. ${girls ? 'تدخل' : 'يدخل'} لاحقًا برابط المدرسة.` : `${name.trim()} موجود من قبل.`);
+      setName(''); load(); return;
+    }
     const {data, error} = await supabase().functions.invoke('bulk-create-staff', {body: {staff: [{full_name: name.trim(), email: email.trim(), role}]}});
     setBusy(false);
     const r = (data?.results ?? [])[0] as {status: string; temp_password?: string; message?: string} | undefined;
@@ -68,6 +80,12 @@ export default function Teachers() {
     if (error) setError(error.message || 'تعذر تحديث الحساب'); else load();
   }
 
+  async function removeMember(m: Member) {
+    if (!confirm(`حذف ${m.full_name} نهائيًا من المدرسة؟ يُحذف حسابه وإسناده وجدوله، ولا يمكن التراجع.`)) return;
+    const {error} = await supabase().rpc('remove_member', {p_user_id: m.user_id});
+    if (error) setError(/function|schema/i.test(error.message) ? 'شغّل ملف madar-principal-all.sql في Supabase أولًا' : error.message || 'تعذر الحذف'); else load();
+  }
+
   // رسالة الحساب الجديد: بلا روابط، لأن رابط برنامج سطح المكتب (tauri://) لا يفتح عند المعلم.
   function accountText(c: {full_name: string; email: string; password: string}) {
     return `السلام عليكم ${c.full_name}\nأُنشئ لك حساب في ${profile?.schools?.name ?? 'المدرسة'} على تطبيق مدار.\nالبريد: ${c.email}\nكلمة المرور المؤقتة: ${c.password}\nادخل بهما من شاشة الدخول في تطبيق مدار، وسيُطلب منك اختيار كلمة مرور جديدة.`;
@@ -83,25 +101,29 @@ export default function Teachers() {
   const smallBtn: React.CSSProperties = {minHeight: 40, padding: '0 14px', borderRadius: 10, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'};
 
   return (
-    <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+    <main style={{maxWidth: 860, margin: 'auto', padding: 20}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>{girls ? 'المعلمات' : 'المعلمون'}</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
+      <Link href="/principal/share" style={{...card, display: 'block', marginTop: 18, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
+        الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا رمز ولا بريد ←
+      </Link>
+
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
         <b>إضافة {teacherWord}</b>
-        <small style={{color: '#4a6072'}}>يُنشأ الحساب مباشرة بكلمة مرور مؤقتة، تظهر لك مرة واحدة لترسلها. يُطلب تغييرها عند أول دخول.</small>
+        <small style={{color: '#4a6072'}}>البريد اختياري للمعلم: بدونه يُضاف بالاسم ويدخل لاحقًا برابط المدرسة. ومع البريد يُنشأ حساب بكلمة مرور مؤقتة تظهر لك مرة واحدة.</small>
         <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} style={input}/></label>
-        <label>البريد الإلكتروني<input required type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
+        <label>البريد الإلكتروني {role === 'teacher' ? '(اختياري)' : '(مطلوب)'}<input type="email" required={role !== 'teacher'} dir="ltr" value={email} onChange={e => setEmail(e.target.value)} style={input}/></label>
         <label>نوع الحساب
-          <select value={role} onChange={e => setRole(e.target.value as 'teacher' | 'deputy')} style={input}>
-            <option value="teacher">{girls ? 'معلمة' : 'معلم'}</option>
-            <option value="deputy">{girls ? 'وكيلة' : 'وكيل'}</option>
+          <select value={role} onChange={e => setRole(e.target.value as StaffRole)} style={input}>
+            {STAFF_ROLES.map(r => <option key={r} value={r}>{roleWord(r)}</option>)}
           </select>
         </label>
-        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإنشاء' : 'إنشاء الحساب'}</button>
+        <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإضافة' : 'إضافة'}</button>
       </form>
+      {added && <p role="status" style={{color: '#1d6b3a', margin: '10px 4px 0'}}>{added}</p>}
       {created && <div style={{...card, marginTop: 12, padding: 16, display: 'grid', gap: 8}}>
         <b>أُنشئ حساب {created.full_name}</b>
         <span>البريد: <span dir="ltr">{created.email}</span></span>
@@ -109,6 +131,7 @@ export default function Teachers() {
         <small style={{color: '#7a4a00'}}>تظهر مرة واحدة فقط. انسخ الرسالة وأرسلها الآن.</small>
         <button type="button" onClick={copyAccount} style={{...smallBtn, border: 0, background: t.primary, color: 'white'}}>{copied === 'new' ? 'تم النسخ' : 'نسخ رسالة الحساب'}</button>
       </div>}
+      <ExcelImport theme={t} girls={girls} schoolId={profile!.school_id} schoolName={profile?.schools?.name} onDone={load}/>
       <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
@@ -134,6 +157,7 @@ export default function Teachers() {
             <span style={{flex: 1}}><b>{m.full_name}</b> <small style={{color: '#4a6072'}}>({roleWord(m.role)})</small><br/>
               <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small></span>
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
+            <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>
           </div>
         ))}
       </div>

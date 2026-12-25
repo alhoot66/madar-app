@@ -4,11 +4,15 @@ import {useRouter, useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
+import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
 import {parseNames, splitNew} from '../../../lib/names';
 import {StudentComment} from './StudentComment';
 import {normalizePhone, showPhone} from '../../../lib/phone';
 
 type Student = {id: string; full_name: string; guardian_phone: string | null};
+type Left = {id: string; full_name: string; left_class: string | null; left_at: string};
+const leaveError = (m: string) => /could not find|does not exist|schema cache/i.test(m) ? 'هذه الميزة تحتاج تنفيذ ملف 044_student_leave.sql في Supabase مرة واحدة.' : /[\u0600-\u06FF]/.test(m) ? m : 'تعذر الحفظ. حاول مرة أخرى.';
 
 // صفحة الفصل: /classes/view?id=... (مسار ثابت حتى تعمل نسخة سطح المكتب بدون خادم)
 export default function ClassStudentsPage() {
@@ -19,7 +23,7 @@ function ClassStudents() {
   const id = useSearchParams().get('id') ?? '';
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const canManage = profile?.role === 'admin' || profile?.role === 'deputy';
+  const canManage = isManager(profile?.role);
   const [editingName, setEditingName] = useState<string | null>(null);
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
@@ -29,10 +33,18 @@ function ClassStudents() {
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState(false);
   const [commentFor, setCommentFor] = useState<Student | null>(null);
+  const [moveFor, setMoveFor] = useState<{id: string; to: string} | null>(null);
+  const [classes, setClasses] = useState<{id: string; name: string}[]>([]);
+  const [left, setLeft] = useState<Left[]>([]);
+  const word = profile?.schools?.school_type === 'girls' ? 'الطالبة' : 'الطالب';
   const [phoneFor, setPhoneFor] = useState<{id: string; value: string} | null>(null);
 
   async function load() {
     const db = supabase();
+    const {data: {user}} = await db.auth.getUser();
+    if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: canManage, teacherId: user?.id, classId: id})) {
+      setError('هذا الفصل ليس من فصولك'); return;
+    }
     const [c, s] = await Promise.all([
       db.from('classes').select('name').eq('id', id).single(),
       db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
@@ -40,6 +52,10 @@ function ClassStudents() {
     if (c.error) { setError('تعذر تحميل الفصل'); return; }
     setClassName(c.data.name);
     setStudents(s.data ?? []);
+    if (!canManage) return;
+    const [all, gone] = await Promise.all([db.from('classes').select('id,name').order('name'), db.rpc('students_left')]);
+    setClasses((all.data ?? []).filter(x => x.id !== id));
+    setLeft(gone.error ? [] : (gone.data ?? []) as Left[]);
   }
   useEffect(() => { if (ready && id) load(); }, [ready, id]);
 
@@ -63,10 +79,34 @@ function ClassStudents() {
   }
 
   async function removeStudent(s: Student) {
-    if (!confirm(`حذف الطالب ${s.full_name} من الفصل؟`)) return;
+    if (!confirm(`حذف ${word} ${s.full_name} من الفصل؟`)) return;
     setError(''); setMsg('');
     const {error} = await supabase().from('students').delete().eq('id', s.id);
-    if (error) setError('تعذر حذف الطالب. قد تكون له درجات أو سجلات مرتبطة.'); else load();
+    if (!error) { load(); return; }
+    if (error.code !== '23503') { setError('تعذر الحذف. حاول مرة أخرى.'); return; }
+    // له سجل حضور أو سلوك أو درجات: لا نمحو السجل، بل نخرجه من القوائم ويمكن إرجاعه.
+    if (!confirm(`${s.full_name} له سجل محفوظ (حضور أو سلوك أو درجات). هل نخرجه من قوائم المدرسة مع بقاء سجله؟ يمكنك إرجاعه لاحقًا.`)) return;
+    const {error: e} = await supabase().rpc('student_leave', {p_student_id: s.id});
+    if (e) { setError(leaveError(e.message)); return; }
+    setMsg(`خرج ${s.full_name} من القوائم، وسجله محفوظ.`); load();
+  }
+
+  async function moveStudent(e: React.FormEvent) {
+    e.preventDefault();
+    if (!moveFor?.to) return;
+    setError(''); setMsg('');
+    const {data, error} = await supabase().from('students').update({class_id: moveFor.to}).eq('id', moveFor.id).select('full_name');
+    if (error?.code === '23505') { setError('في الفصل الآخر اسم مطابق.'); return; }
+    if (error || !data?.length) { setError('تعذر النقل. حاول مرة أخرى.'); return; }
+    setMsg(`نُقل ${data[0].full_name} إلى ${classes.find(c => c.id === moveFor.to)?.name ?? 'الفصل الآخر'} مع سجله.`);
+    setMoveFor(null); load();
+  }
+
+  async function restoreStudent(s: Left) {
+    setError(''); setMsg('');
+    const {error} = await supabase().rpc('student_return', {p_student_id: s.id, p_class_id: id});
+    if (error) { setError(error.code === '23505' ? 'في هذا الفصل اسم مطابق.' : leaveError(error.message)); return; }
+    setMsg(`رجع ${s.full_name} إلى هذا الفصل مع سجله.`); load();
   }
 
   async function savePhone(e: React.FormEvent) {
@@ -91,10 +131,13 @@ function ClassStudents() {
   }
 
   async function removeClass() {
-    if (students.length > 0) { setError('احذف طلاب الفصل أولًا، ثم احذف الفصل.'); return; }
-    if (!confirm(`حذف فصل ${className}؟`)) return;
-    const {error} = await supabase().from('classes').delete().eq('id', id);
-    if (error) setError('تعذر حذف الفصل'); else router.replace('/classes');
+    const n = students.length;
+    if (!confirm(n ? `حذف فصل ${className} مع طلابه (${n}) وكل سجلاتهم؟ لا يمكن التراجع.` : `حذف فصل ${className}؟`)) return;
+    setError(''); setMsg('');
+    const {error} = await supabase().rpc('delete_class', {p_class_id: id, p_with_students: n > 0});
+    if (!error) { router.replace('/classes'); return; }
+    if (/function|schema/i.test(error.message)) setError('شغّل ملف madar-principal-all.sql في Supabase أولًا، ثم أعد المحاولة.');
+    else setError('تعذر حذف الفصل: ' + error.message);
   }
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
@@ -156,9 +199,20 @@ function ClassStudents() {
                 <span style={{display: 'flex', gap: 6}}>
                   <button type="button" onClick={() => setPhoneFor({id: s.id, value: s.guardian_phone ? showPhone(s.guardian_phone) : ''})} aria-label={`رقم ولي أمر ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>{s.guardian_phone ? showPhone(s.guardian_phone) : 'رقم ولي الأمر'}</button>
                   <button type="button" onClick={() => setCommentFor(s)} aria-label={`كتابة ملاحظة عن ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>ملاحظة</button>
+                  {canManage && classes.length > 0 && <button type="button" onClick={() => setMoveFor({id: s.id, to: ''})} aria-label={`نقل ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>نقل</button>}
                   {canManage && <button type="button" onClick={() => removeStudent(s)} aria-label={`حذف ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: '#a12222'}}>حذف</button>}
                 </span>
               </span>
+              {moveFor?.id === s.id && (
+                <form onSubmit={moveStudent} style={{display: 'flex', gap: 6, marginTop: 6}}>
+                  <select required autoFocus aria-label="الفصل الجديد" value={moveFor.to} onChange={e => setMoveFor({id: s.id, to: e.target.value})} style={{flex: 1, padding: 8, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}>
+                    <option value="">اختر الفصل الجديد</option>
+                    {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <button style={{...smallBtn, background: t.primary, color: 'white', border: 0}}>نقل</button>
+                  <button type="button" onClick={() => setMoveFor(null)} style={smallBtn}>إلغاء</button>
+                </form>
+              )}
               {phoneFor?.id === s.id && (
                 <form onSubmit={savePhone} style={{display: 'flex', gap: 6, marginTop: 6}}>
                   <input autoFocus inputMode="tel" dir="ltr" placeholder="05xxxxxxxx (اتركه فارغًا للمسح)" value={phoneFor.value} onChange={e => setPhoneFor({id: s.id, value: e.target.value})} style={{flex: 1, padding: 8, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
@@ -168,6 +222,20 @@ function ClassStudents() {
               )}
             </li>
           ))}</ol>
+        </details>
+      )}
+
+      {left.length > 0 && (
+        <details style={{marginTop: 12, background: 'white', borderRadius: 16, padding: '14px 16px'}}>
+          <summary>خرجوا من المدرسة ({left.length})</summary>
+          <ul style={{paddingInlineStart: 22}}>{left.map(s => (
+            <li key={s.id} style={{padding: '4px 0'}}>
+              <span style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
+                <span>{s.full_name}{s.left_class && <small style={{color: '#4a6072'}}> (كان في {s.left_class})</small>}</span>
+                <button type="button" onClick={() => restoreStudent(s)} aria-label={`إرجاع ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>إرجاع إلى هذا الفصل</button>
+              </span>
+            </li>
+          ))}</ul>
         </details>
       )}
 

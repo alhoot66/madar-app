@@ -1,0 +1,39 @@
+'use client';
+import {useState} from 'react';
+import Link from 'next/link';
+import {authError} from '../../lib/auth-error';
+import {RESET_URL, recoveryClient} from '../../lib/recovery';
+import {IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
+import {principalTheme, teacherTheme} from '../../lib/theme';
+
+/** نسيت كلمة المرور: يرسل رابط اختيار كلمة جديدة إلى بريد الحساب. */
+export default function ForgotPassword() {
+  const t = IS_PRINCIPAL_APP ? principalTheme : teacherTheme;
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const {error} = await recoveryClient().auth.resetPasswordForEmail(email.trim(), {redirectTo: RESET_URL});
+    setBusy(false);
+    if (error) setError(authError(error, 'تعذر إرسال الرابط. حاول مرة أخرى.')); else setSent(true);
+  }
+
+  return (
+    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18}}>
+      <h1 style={{marginTop: 0, color: t.primary, fontSize: 24}}>نسيت كلمة المرور</h1>
+      {sent
+        ? <p role="status" style={{lineHeight: 1.9}}>إن كان هذا البريد مسجّلًا فسيصلك رابط لاختيار كلمة مرور جديدة. افتح بريدك، وابحث في الرسائل غير المرغوبة إن لم تجده.</p>
+        : <form onSubmit={submit} style={{display: 'grid', gap: 12}}>
+            <label>البريد الإلكتروني<input type="email" required dir="ltr" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} style={{width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/></label>
+            {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
+            <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإرسال...' : 'أرسل الرابط'}</button>
+          </form>}
+      {IS_TEACHER_APP && <p style={{color: '#4a6072', lineHeight: 1.9}}>تدخل باختيار اسمك؟ لا تحتاج كلمة مرور، افتح رابط مدرستك.</p>}
+      <Link href="/login" style={{display: 'block', marginTop: 16, color: t.primary, fontWeight: 700}}>العودة إلى الدخول</Link>
+    </main>
+  );
+}

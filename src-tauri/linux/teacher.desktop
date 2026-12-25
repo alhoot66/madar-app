@@ -1,0 +1,10 @@
+[Desktop Entry]
+Categories={{categories}}
+Comment=برنامج المعلم: الفصول والطلاب والحضور والسلوك
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name=مدار للمعلمين
+Name[ar]=مدار للمعلمين
+Terminal=false
+Type=Application

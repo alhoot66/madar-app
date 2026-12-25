@@ -9,6 +9,6 @@ export function useAdmin() {
   const router = useRouter();
   const s = useSchool();
   const allowed = s.ready && s.profile?.role === 'admin' && isUnlocked();
-  useEffect(() => { if (s.ready && !allowed) router.replace('/admin'); }, [s.ready, allowed, router]);
+  useEffect(() => { if (s.ready && !allowed) router.replace('/admin?next=' + encodeURIComponent(window.location.pathname + window.location.search)); }, [s.ready, allowed, router]);
   return {...s, ready: allowed};
 }

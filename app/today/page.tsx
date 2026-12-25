@@ -3,13 +3,17 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
+import {isManager} from '../../lib/roles';
 import {todayLocal} from '../../lib/dates';
 import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
 import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT, type AbsentRow} from '../../lib/alerts';
 import {currentPeriod, schoolWeekday} from '../../lib/schedule';
 import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
-import {flush, pendingCount} from '../../lib/offline';
+import {flush, flushPeriods, pendingCount, queuedPeriods} from '../../lib/offline';
+import {savePeriods} from '../../lib/attendance';
+import {subscribeTeacherTimetable} from '../../lib/timetable-live';
+import {loadVisibleClasses} from '../../lib/my-classes';
 
 type Cls = {id: string; name: string; stage?: string | null};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
@@ -38,7 +42,7 @@ export default function Today() {
 
   const girls = profile?.schools?.school_type === 'girls';
   const school = profile?.schools?.name || 'المدرسة';
-  const manager = profile?.role === 'admin' || profile?.role === 'deputy';
+  const manager = isManager(profile?.role);
 
   const load = useCallback(async () => {
     setError('');
@@ -53,23 +57,42 @@ export default function Today() {
       const wd = schoolWeekday(new Date(y, m - 1, d));
       const {data: {session}} = await db.auth.getSession();
       // ما حُفظ دون اتصال يُرفع أولًا حتى تظهر الأرقام صحيحة.
-      if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
-      setPending(pendingCount());
+      if (session && queuedPeriods().length > 0) await flushPeriods(session.user.id, rows => savePeriods(db, rows));
+      if (session && pendingCount() > 0) await flush(session.user.id, rows => db.from('attendance').upsert(rows, {onConflict: 'student_id,day', ignoreDuplicates: true}));
+      setPending(pendingCount() + queuedPeriods().length);
       const [c, s, a, b, h, tt] = await Promise.all([
         fetchAll<Cls>((f, e) => db.from('classes').select('id,name,stage').order('name').order('id').range(f, e)),
         fetchAll<Stu>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').order('id').range(f, e)),
         fetchAll<Att>((f, e) => db.from('attendance').select('student_id,status').eq('day', day).order('student_id').range(f, e)),
         fetchAll<Beh>((f, e) => db.from('behavior').select('category').gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(f, e)),
         fetchAll<AbsentRow>((f, e) => db.from('attendance').select('student_id,day').eq('status', 'absent').gte('day', sinceDay).order('day').order('id').range(f, e)),
-        wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]), // الجدول اختياري: لا يعطّل الشاشة إن لم تُنفَّذ migration 011
+        wd === null || !session ? Promise.resolve([] as Slot[]) : fetchAll<Slot>((f, e) => db.from('timetable').select('period,class_id').eq('teacher_id', session.user.id).eq('weekday', wd).order('period').range(f, e)).catch(() => [] as Slot[]),
       ]);
       // حصص الانتظار اختيارية: لا تعطّل الشاشة إن لم تُنفَّذ migration 025
       const cv = await db.rpc('my_cover_lessons', {p_day: day});
       setCovers(cv.error ? [] : (cv.data ?? []) as CoverSlot[]);
-      setClasses(c); setStudents(s); setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
+      if (!isManager(profile?.role) && session) {
+        const mine = await loadVisibleClasses(db, {schoolId: profile!.school_id, manager: false, teacherId: session.user.id});
+        const ids = new Set(mine.map(x => x.id));
+        setClasses(c.filter(x => ids.has(x.id)));
+        setStudents(s.filter(x => ids.has(x.class_id)));
+      } else {
+        setClasses(c); setStudents(s);
+      }
+      setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
   }, [day]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
+  useEffect(() => {
+    if (!ready || isManager(profile?.role)) return;
+    const db = supabase();
+    let stop = () => {};
+    db.auth.getUser().then(({data: {user}}) => {
+      if (!user) return;
+      stop = subscribeTeacherTimetable(db, user.id, load);
+    });
+    return () => stop();
+  }, [ready, profile?.role, load]);
 
   const summary: Summary = useMemo(() => {
     const status = new Map(att.map(r => [r.student_id, r.status]));
@@ -258,7 +281,7 @@ export default function Today() {
 
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
-          <Link href="/timetable" style={btn}>جدول حصصي</Link>
+          <Link href="/my-timetable" style={btn}>جدولي</Link>
           <Link href="/dashboard?menu=1" style={btn}>كل الأقسام</Link>
         </div>
       </>}

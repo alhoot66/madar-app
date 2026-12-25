@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
+import {CurrentPeriodCard} from '../_components/CurrentPeriodCard';
 import {WrongApp} from '../_components/WrongApp';
 import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
@@ -13,7 +14,7 @@ const modules: {label: string; href?: string}[] = [
   {label: 'السلوك والمواظبة', href: '/classes/pick?to=behavior'},
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
   {label: 'الدرجات والكشوف'},
-  {label: 'الإدارة الصفية'},
+  {label: 'الإدارة الصفية: معاينة قريبًا', href: '/classroom'},
 ];
 
 /** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */
@@ -31,8 +32,10 @@ export default function TeacherHome() {
       roleLabel={girls ? 'المعلمة' : 'المعلم'}
       schoolName={profile?.schools?.name}
       theme={theme}
-      links={[{href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}]}
+      links={[{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
       modules={modules}
-    />
+    >
+      <CurrentPeriodCard theme={theme}/>
+    </RoleHome>
   );
 }

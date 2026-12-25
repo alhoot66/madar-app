@@ -6,6 +6,7 @@ import {todayLocal, daysAgo, dayStartIso} from '../../../lib/dates';
 import {downloadCsv} from '../../../lib/csv';
 import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
 import type {Theme} from '../../../lib/theme';
+import {TeacherFollowup} from '../../_components/TeacherFollowup';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Assign = {teacher_id: string; class_id: string; subject_id: string};
@@ -14,7 +15,22 @@ type AttToday = {student_id: string; recorded_by?: string | null};
 type Activity = {who: string; at: string};
 
 export default function AdminFollowupPage() {
-  return <PrincipalShell title="المتابعة الإدارية">{({profile, theme, girls}) => <AdminFollowup theme={theme} school={profile.schools?.name} girls={girls}/>}</PrincipalShell>;
+  return <PrincipalShell title="المتابعة الإدارية للمعلمين">{({profile, theme, girls}) => <FollowupTabs theme={theme} schoolId={profile.school_id} school={profile.schools?.name} girls={girls}/>}</PrincipalShell>;
+}
+
+// قسمان: متابعة المعلمين أنفسهم (الحضور والتأخر والمناوبة والملاحظات والتقارير)، ورصد المعلمين لحضور طلابهم.
+function FollowupTabs({theme: t, schoolId, school, girls}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean}) {
+  const [view, setView] = useState<'teachers' | 'recording'>('teachers');
+  const big = (k: typeof view, label: string) => (
+    <button type="button" onClick={() => setView(k)} style={{flex: 1, minHeight: 48, borderRadius: 14, border: `1.5px solid ${t.primary}`, background: view === k ? t.primary : 'white', color: view === k ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: 'pointer'}}>{label}</button>
+  );
+  return <>
+    <div className="no-print" style={{display: 'flex', gap: 10, marginTop: 16}}>
+      {big('teachers', girls ? 'متابعة المعلمات' : 'متابعة المعلمين')}
+      {big('recording', 'رصد حضور الطلاب')}
+    </div>
+    {view === 'teachers' ? <TeacherFollowup theme={t} schoolId={schoolId} school={school} girls={girls}/> : <AdminFollowup theme={t} school={school} girls={girls}/>}
+  </>;
 }
 
 const fmtAgo = (iso?: string) => {
@@ -50,7 +66,11 @@ function AdminFollowup({theme: t, school, girls}: {theme: Theme; school?: string
           db.from('classes').select('id,name'),
           db.from('subjects').select('id,name'),
           fetchAll<Student>((x, y) => db.from('students').select('id,class_id').range(x, y)),
-          fetchAll<AttToday>((x, y) => db.from('attendance').select('*').eq('day', today).range(x, y)),
+          Promise.all([
+            fetchAll<AttToday>((x, y) => db.from('attendance').select('*').eq('day', today).order('id').range(x, y)),
+            // من رصد حصة ولم يتغير بها الغياب اليومي يُحسب راصدًا أيضًا.
+            fetchAll<AttToday>((x, y) => db.from('period_attendance').select('student_id,recorded_by').eq('day', today).order('id').range(x, y)).catch(() => []),
+          ]).then(x => x.flat()),
           // آخر نشاط: الغياب (recorded_by بعد ملف 022) والسلوك وطلبات الاعتماد.
           fetchAll<Record<string, string>>((x, y) => db.from('attendance').select('*').gte('day', since).not('recorded_by', 'is', null).order('day', {ascending: false}).range(x, y)).catch(() => []),
           fetchAll<{recorded_by: string; created_at: string}>((x, y) => db.from('behavior').select('recorded_by,created_at').gte('created_at', dayStartIso(since)).order('created_at', {ascending: false}).range(x, y)).catch(() => []),

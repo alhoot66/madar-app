@@ -43,3 +43,25 @@ export const readClass = (id: string): CachedClass | null => read<CachedClass | 
 export type CachedProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
 export const cacheProfile = (userId: string, p: CachedProfile) => write('madar_profile', {userId, p});
 export const readProfile = (): {userId: string; p: CachedProfile} | null => read('madar_profile', null);
+
+// طابور غياب الحصص (الحصة الأولى، الثانية...) بنفس فكرة طابور اليوم.
+export type PeriodRow = {school_id: string; student_id: string; day: string; period: number; status: string; recorded_by: string};
+const PQ = 'madar_patt_queue';
+export const queuedPeriods = (): PeriodRow[] => read<PeriodRow[]>(PQ, []);
+export function enqueuePeriods(rows: PeriodRow[]) {
+  const map = new Map(queuedPeriods().map(r => [`${r.student_id}|${r.day}|${r.period}`, r]));
+  for (const r of rows) map.set(`${r.student_id}|${r.day}|${r.period}`, r);
+  write(PQ, [...map.values()]);
+}
+export async function flushPeriods(userId: string, upsert: (rows: PeriodRow[]) => PromiseLike<{error: unknown}>): Promise<{sent: number; left: number}> {
+  const all = queuedPeriods();
+  const mine = all.filter(r => r.recorded_by === userId), others = all.filter(r => r.recorded_by !== userId);
+  let sent = 0; const failed: PeriodRow[] = [];
+  for (let i = 0; i < mine.length; i += 200) {
+    const chunk = mine.slice(i, i + 200);
+    const {error} = await upsert(chunk);
+    if (error) failed.push(...chunk); else sent += chunk.length;
+  }
+  write(PQ, [...others, ...failed]);
+  return {sent, left: others.length + failed.length};
+}

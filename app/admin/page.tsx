@@ -2,7 +2,7 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
-import {supabase} from '../../lib/supabase';
+import {useSchool} from '../../lib/useSchool';
 import {DEFAULT_ADMIN_PIN, checkPin, changePin, isDefaultPin, markUnlocked, isUnlocked, lockAdmin} from '../../lib/admin-pin';
 import {principalTheme} from '../../lib/theme';
 import {isManager} from '../../lib/roles';
@@ -13,39 +13,33 @@ const card: React.CSSProperties = {background: 'white', borderRadius: 18, boxSha
 const row: React.CSSProperties = {display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px', borderBottom: '1px solid #e6edf4'};
 const keyStyle: React.CSSProperties = {height: 64, border: 0, borderRadius: 18, background: 'white', boxShadow: '0 3px 10px rgba(31,107,69,0.10)', color: navy, fontFamily: 'inherit', fontSize: 26, fontWeight: 700, cursor: 'pointer'};
 
-type Profile = {role: string; full_name: string; schools: {name: string; school_type: string | null} | null};
-
 export default function Admin() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const {ready: loaded, profile} = useSchool();
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [usingDefault, setUsingDefault] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const db = supabase();
-        const {data: {user}} = await db.auth.getUser();
-        if (!user) { router.replace('/login'); return; }
-        const {data} = await db.from('profiles').select('role,full_name,schools(name,school_type)').eq('user_id', user.id).single();
-        // قسم الإدارة ليس من واجهة المعلم.
-        if (!isManager((data as {role?: string} | null)?.role)) { router.replace('/teacher'); return; }
-        if (active) { setProfile((data as unknown as Profile) ?? null); setUsingDefault(isDefaultPin()); setUnlocked(isUnlocked()); setReady(true); }
-      } catch { router.replace('/login'); }
-    })();
-    return () => { active = false; };
-  }, [router]);
+    if (!loaded) return;
+    // قسم الإدارة ليس من واجهة المعلم.
+    if (!isManager(profile?.role)) { router.replace('/teacher'); return; }
+    setUsingDefault(isDefaultPin()); setUnlocked(isUnlocked()); setReady(true);
+  }, [loaded, profile, router]);
 
   async function press(d: string) {
     if (pin.length >= 4) return;
     const next = pin + d;
     setPin(next); setError('');
     if (next.length === 4) {
-      if (await checkPin(next)) { markUnlocked(); setUnlocked(true); }
+      if (await checkPin(next)) {
+        markUnlocked(); setUnlocked(true);
+        // إذا جاء من مربع في الرئيسية (مثل جدول المعلمين) نرجعه للصفحة المطلوبة بعد الرقم السري.
+        const target = new URLSearchParams(window.location.search).get('next');
+        if (target && target.startsWith('/admin/')) router.replace(target);
+      }
       else { setError('الرقم السري غير صحيح'); setPin(''); }
     }
   }

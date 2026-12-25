@@ -33,8 +33,8 @@ function tempPassword(len = 10): string {
   return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join('');
 }
 
-type Row = {full_name: string; email: string; role: 'teacher' | 'deputy'};
-type Result = {email: string; full_name: string; role: string; status: 'created' | 'exists' | 'invalid' | 'duplicate' | 'error'; temp_password?: string; message?: string};
+type Row = {full_name: string; email: string; role: 'teacher' | 'deputy' | 'counselor'};
+type Result = {email: string; full_name: string; role: string; status: 'created' | 'exists' | 'invalid' | 'duplicate' | 'error'; temp_password?: string; user_id?: string; message?: string};
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', {headers: cors});
@@ -67,16 +67,19 @@ Deno.serve(async req => {
   for (const raw of input.staff as Record<string, unknown>[]) {
     const full_name = typeof raw?.full_name === 'string' ? raw.full_name.trim().slice(0, 120) : '';
     const email = typeof raw?.email === 'string' ? raw.email.trim().toLowerCase() : '';
-    const role: Row['role'] = raw?.role === 'deputy' ? 'deputy' : 'teacher';
+    const role: Row['role'] = raw?.role === 'deputy' || raw?.role === 'counselor' ? raw.role : 'teacher';
     const base = {email, full_name, role};
     if (!full_name || !EMAIL_RE.test(email)) { results.push({...base, status: 'invalid', message: 'الاسم أو البريد غير صالح'}); continue; }
     if (seen.has(email)) { results.push({...base, status: 'duplicate', message: 'مكرر في القائمة'}); continue; }
     seen.add(email);
 
-    const password = tempPassword();
+    const given = typeof raw?.password === 'string' ? raw.password : '';
+    if (given && given.length < 8) { results.push({...base, status: 'invalid', message: 'كلمة المرور 8 خانات على الأقل'}); continue; }
+    const generated = !given;
+    const password = given || tempPassword();
     const {data: created, error} = await admin.auth.admin.createUser({
       email, password, email_confirm: true,
-      user_metadata: {must_change_password: true, full_name},
+      user_metadata: {must_change_password: generated, full_name},
     });
     if (error || !created?.user) {
       const msg = error?.message ?? '';
@@ -92,7 +95,7 @@ Deno.serve(async req => {
       results.push({...base, status: 'error', message: 'تعذر ربط الحساب بالمدرسة'});
       continue;
     }
-    results.push({...base, status: 'created', temp_password: password});
+    results.push({...base, status: 'created', temp_password: password, user_id: created.user.id});
   }
 
   return reply({results});

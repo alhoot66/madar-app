@@ -4,47 +4,68 @@ import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
+import {isManager} from '../../../lib/roles';
+import {teacherCanOpenClass} from '../../../lib/my-classes';
+import {currentUserId} from '../../../lib/session';
+import {savePeriods} from '../../../lib/attendance';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
 import {parentMessage, waLink} from '../../../lib/messages';
-import {cacheClass, enqueue, flush, isOffline, pendingCount, readClass, type AttRow} from '../../../lib/offline';
+import {cacheClass, enqueuePeriods, flush, flushPeriods, isOffline, pendingCount, queuedPeriods, readClass, type PeriodRow} from '../../../lib/offline';
 import {normalizePhone} from '../../../lib/phone';
+import {activeStages, normalizeBell, periodName, stageIndex, stagePeriods, toMin, type Period} from '../../../lib/bell';
 
 type Student = {id: string; full_name: string; guardian_phone: string | null};
 type Status = 'present' | 'absent' | 'late' | 'excused';
 const ORDER: Status[] = ['present', 'absent', 'late', 'excused'];
 const COLOR: Record<Status, string> = {present: '#1d6f6b', absent: '#a12222', late: '#b26a00', excused: '#4a6072'};
+const ICON: Record<Status, string> = {present: '✓', absent: '✗', late: '⏱', excused: '✉'};
+const DEFAULT_PERIODS: Period[] = Array.from({length: 7}, (_, i) => ({n: i + 1, start: '00:00', end: '00:00'}));
 
-// تسجيل الغياب اليومي: /classes/attendance?id=...
+// تسجيل الغياب بالحصة: /classes/attendance?id=...
+// صف لكل طالب، وعمود لكل حصة (الأولى، الثانية، ...) حسب أوقات الجرس لمرحلة الفصل.
 export default function AttendancePage() {
   return <Suspense fallback={null}><Attendance /></Suspense>;
 }
 
 function Attendance() {
-  const id = useSearchParams().get('id') ?? '';
+  const params = useSearchParams();
+  const id = params.get('id') ?? '';
+  const focusPeriod = Number(params.get('period') || 0);
   const {ready, profile, theme: t} = useSchool();
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
+  const [periods, setPeriods] = useState<Period[]>(DEFAULT_PERIODS);
+  const [timed, setTimed] = useState(false);
   const [day, setDay] = useState(todayLocal());
-  const [marks, setMarks] = useState<Record<string, Status>>({});
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState(false);
+  // marks[طالب][حصة]
+  const [marks, setMarks] = useState<Record<string, Record<number, Status>>>({});
+  // ما سجّلته الإدارة لليوم كله ويختلف عن الحصص (غياب، انصراف مبكر...)
+  const [office, setOffice] = useState<Record<string, string>>({});
+  const [savedCols, setSavedCols] = useState<Set<number>>(new Set());
+  const [dirty, setDirty] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
   const [pending, setPending] = useState(0);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(i); }, []);
+
+  const countPending = () => pendingCount() + queuedPeriods().length;
 
   // رفع ما حُفظ دون اتصال متى عادت الشبكة.
   const sync = useCallback(async () => {
-    if (!profile || pendingCount() === 0) { setPending(pendingCount()); return; }
-    const {data: {session}} = await supabase().auth.getSession();
-    if (!session) return;
-    const r = await flush(session.user.id, rows => supabase().from('attendance').upsert(rows, {onConflict: 'student_id,day'}));
-    setPending(r.left);
-    if (r.sent > 0) setMsg(`تم رفع ${r.sent} سجل غياب كان بانتظار الاتصال`);
+    if (!profile || countPending() === 0) { setPending(countPending()); return; }
+    const userId = await currentUserId(supabase());
+    if (!userId) return;
+    const a = await flushPeriods(userId, rows => savePeriods(supabase(), rows));
+    // طابور النسخ القديمة: نضيف الأيام الناقصة فقط، ولا نكتب فوق ما سُجّل بعدها.
+    const b = await flush(userId, rows => supabase().from('attendance').upsert(rows, {onConflict: 'student_id,day', ignoreDuplicates: true}));
+    setPending(a.left + b.left);
+    if (a.sent + b.sent > 0) setMsg('تم رفع سجلات الغياب التي كانت بانتظار الاتصال');
   }, [profile]);
   useEffect(() => {
-    setPending(pendingCount());
+    setPending(countPending());
     const on = () => { setOffline(false); sync(); };
     const off = () => setOffline(true);
     window.addEventListener('online', on); window.addEventListener('offline', off);
@@ -56,75 +77,122 @@ function Attendance() {
   useEffect(() => {
     if (!ready || !id) return;
     (async () => {
+      // دون اتصال: نفتح آخر نسخة محفوظة من الفصل.
+      const cached = readClass(id);
+      const useCached = () => {
+        if (!cached) return false;
+        setClassName(cached.name); setStudents(cached.students); setOffline(true); return true;
+      };
+      if (isOffline() && useCached()) return;
       const db = supabase();
-      const [c, s] = await Promise.all([
-        db.from('classes').select('name').eq('id', id).single(),
+      const {data: {user}} = await db.auth.getUser();
+      if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: isManager(profile.role), teacherId: user?.id, classId: id})) {
+        setError('هذا الفصل ليس من فصولك'); return;
+      }
+      const [c, s, b] = await Promise.all([
+        db.from('classes').select('name,stage').eq('id', id).single(),
         db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
+        db.from('school_bell').select('settings').maybeSingle(),
       ]);
+      if (!b.error && b.data) {
+        const stages = activeStages(normalizeBell(b.data.settings));
+        const ps = stagePeriods(stages[stageIndex(stages, (c.data as {stage?: string} | null)?.stage)]);
+        if (ps.length) { setPeriods(ps); setTimed(true); }
+      }
       if (c.error || s.error) {
-        // دون اتصال: نفتح آخر نسخة محفوظة من الفصل.
-        const cached = readClass(id);
-        if (cached) { setClassName(cached.name); setStudents(cached.students); setOffline(true); return; }
-        setError('تعذر تحميل الفصل'); return;
+        if (!useCached()) setError('تعذر تحميل الفصل');
+        return;
       }
       setClassName(c.data.name); setStudents(s.data ?? []);
       cacheClass(id, {name: c.data.name, students: s.data ?? []});
     })();
   }, [ready, id]);
 
-  // عند تغيير اليوم أو الطلاب: نحمّل ما سُجل سابقًا، والبقية «حاضر» افتراضيًا.
-  useEffect(() => {
+  // عند تغيير اليوم: نحمّل ما سُجل من الحصص.
+  const load = useCallback(async () => {
     if (!students.length) return;
-    (async () => {
-      setMsg(''); setError('');
-      const {data, error} = await supabase().from('attendance').select('student_id,status,reason').eq('day', day).in('student_id', students.map(s => s.id));
-      const m: Record<string, Status> = {}, rs: Record<string, string> = {};
-      for (const s of students) m[s.id] = 'present';
-      if (error) {
-        if (!isOffline()) { setError('تعذر تحميل غياب هذا اليوم'); return; }
-        setMarks(m); setReasons(rs); setSaved(false); return; // دون اتصال: نبدأ بالكل حاضر
-      }
-      for (const r of data ?? []) { m[r.student_id] = r.status as Status; if (r.reason) rs[r.student_id] = r.reason; }
-      setMarks(m); setReasons(rs); setSaved((data ?? []).length > 0);
-    })();
+    setMsg(''); setError(''); setDirty(new Set());
+    const m: Record<string, Record<number, Status>> = {};
+    for (const s of students) m[s.id] = {};
+    const ids = students.map(s => s.id);
+    const cols = new Set<number>();
+    // ما حُفظ على الجهاز ولم يُرفع بعد يظهر كما تركه المعلم.
+    const addQueued = () => {
+      for (const r of queuedPeriods()) if (r.day === day && m[r.student_id]) { m[r.student_id][r.period] = r.status as Status; cols.add(r.period); }
+    };
+    if (isOffline()) { addQueued(); setMarks(m); setSavedCols(cols); return; }
+    const [{data, error}, daily] = await Promise.all([
+      supabase().from('period_attendance').select('student_id,period,status').eq('day', day).in('student_id', ids),
+      supabase().from('attendance').select('student_id,status,reason').eq('day', day).in('student_id', ids),
+    ]);
+    if (error) {
+      if (!isOffline() && !/period_attendance/.test(error.message)) setError('تعذر تحميل غياب هذا اليوم');
+      if (/period_attendance/.test(error.message)) setError('شغّل ملف madar-principal-all.sql في Supabase لتفعيل الغياب بالحصة');
+      addQueued(); setMarks(m); setSavedCols(cols); return;
+    }
+    for (const r of data ?? []) { (m[r.student_id] ??= {})[r.period] = r.status as Status; cols.add(r.period); }
+    const first = cols.size ? Math.min(...cols) : 0;
+    setOffice(Object.fromEntries((daily.data ?? [])
+      .filter(r => r.reason || r.status !== ((first && m[r.student_id]?.[first]) || 'present'))
+      .map(r => [r.student_id, r.reason || STATUS_LABEL[r.status as Status]])));
+    addQueued(); setMarks(m); setSavedCols(cols);
   }, [students, day]);
+  useEffect(() => { load(); }, [load]);
 
-  const counts = useMemo(() => {
-    const c: Record<Status, number> = {present: 0, absent: 0, late: 0, excused: 0};
-    for (const s of students) c[marks[s.id] ?? 'present']++;
-    return c;
-  }, [students, marks]);
+  // الحصة التي لم يبدأ وقتها اليوم مقفلة.
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const isToday = day === todayLocal();
+  const locked = (p: Period) => timed && isToday && toMin(p.start) > minutes;
+  const current = timed && isToday ? periods.find(p => minutes >= toMin(p.start) && minutes < toMin(p.end))?.n : undefined;
+
+  const statusOf = (sid: string, n: number): Status => marks[sid]?.[n] ?? 'present';
+  const touch = (n: number) => setDirty(d => new Set(d).add(n));
+  function cycle(sid: string, n: number) {
+    const next = ORDER[(ORDER.indexOf(statusOf(sid, n)) + 1) % ORDER.length];
+    setMarks(m => ({...m, [sid]: {...m[sid], [n]: next}}));
+    touch(n);
+  }
+  function allPresent(n: number) {
+    setMarks(m => { const x = {...m}; for (const s of students) x[s.id] = {...x[s.id], [n]: 'present'}; return x; });
+    touch(n);
+  }
+  function absentAllDay(sid: string) {
+    const open = periods.filter(p => !locked(p)).map(p => p.n);
+    setMarks(m => ({...m, [sid]: {...m[sid], ...Object.fromEntries(open.map(n => [n, 'absent' as Status]))}}));
+    setDirty(d => { const x = new Set(d); open.forEach(n => x.add(n)); return x; });
+  }
+
+  const absentToday = useMemo(() => students.filter(s => periods.some(p => savedCols.has(p.n) && statusOf(s.id, p.n) !== 'present')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [students, periods, savedCols, marks]);
 
   async function save() {
-    // getSession يقرأ من الجهاز، فيعمل دون اتصال بخلاف getUser.
-    const {data: {session}} = await supabase().auth.getSession();
-    const user = session?.user;
+    if (dirty.size === 0) return;
+    const userId = await currentUserId(supabase());
     const schoolId = profile?.school_id;
-    if (!user || !schoolId) { setError('تعذر التحقق من الحساب'); return; }
+    if (!userId || !schoolId) { setError('انتهت جلسة الدخول. سجّل الدخول ثم أعد الحفظ.'); return; }
     setBusy(true); setError(''); setMsg('');
-    const rows: AttRow[] = students.map(s => {
-      const st = marks[s.id] ?? 'present';
-      const reason = st === 'present' ? null : (reasons[s.id] ?? '').trim().slice(0, 200) || null;
-      return {school_id: schoolId, student_id: s.id, day, status: st, recorded_by: user.id, reason};
-    });
-    let failed = false;
-    let network = false;
+    const cols = [...dirty].sort((a, b) => a - b);
+    const rows: PeriodRow[] = students.flatMap(s => cols.map(n => ({school_id: schoolId, student_id: s.id, day, period: n, status: statusOf(s.id, n), recorded_by: userId})));
+    let failed = false, network = false;
     if (isOffline()) { failed = true; network = true; }
     else {
-      const {error} = await supabase().from('attendance').upsert(rows, {onConflict: 'student_id,day'});
-      failed = !!error;
-      // نخزّن للرفع لاحقًا فقط إن كان السبب انقطاع الشبكة، لا رفض الصلاحيات أو البيانات.
-      network = !!error && /fetch|network|failed to|timeout/i.test(error.message);
+      const {error: e} = await savePeriods(supabase(), rows);
+      failed = !!e;
+      network = !!e && /fetch|network|failed to|timeout/i.test(e.message);
+      if (e && /period_attendance/.test(e.message)) { setBusy(false); setError('شغّل ملف madar-principal-all.sql في Supabase لتفعيل الغياب بالحصة'); return; }
     }
     setBusy(false);
+    const names = cols.map(n => `الحصة ${periodName(n)}`).join('، ');
     if (failed && !network) { setError('تعذر حفظ الغياب. حاول مرة أخرى.'); return; }
     if (failed) {
-      // لا نضيّع عمل المعلم: نحفظه على الجهاز ويُرفع تلقائيًا عند عودة الاتصال.
-      enqueue(rows); setPending(pendingCount()); setSaved(true);
-      setMsg(`حُفظ غياب ${day} على جهازك، وسيُرفع تلقائيًا عند عودة الاتصال`);
+      enqueuePeriods(rows); setPending(countPending());
+      setMsg(`حُفظ غياب ${names} على جهازك، وسيُرفع تلقائيًا عند عودة الاتصال`);
+      setSavedCols(new Set([...savedCols, ...cols])); setDirty(new Set());
       return;
     }
-    setSaved(true); setMsg(`تم حفظ غياب ${day}`);
+    await load(); // يظهر ما رصده غيرنا في هذه الأثناء
+    setMsg(`تم حفظ غياب ${names}`);
   }
 
   async function savePhone(s: Student) {
@@ -140,11 +208,12 @@ function Attendance() {
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const school = profile?.schools?.name || 'المدرسة';
   const girls = profile?.schools?.school_type === 'girls';
+  const cell: React.CSSProperties = {padding: '6px 4px', textAlign: 'center', borderBottom: '1px solid #e6edf4'};
   return (
-    <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+    <main style={{maxWidth: 1100, margin: 'auto', padding: 20}}>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
-        <h1 style={{margin: 0}}>تسجيل الغياب</h1>
-        <p style={{margin: '6px 0 0'}}>فصل: {className} — {students.length} طالب</p>
+        <h1 style={{margin: 0}}>تسجيل الغياب بالحصة</h1>
+        <p style={{margin: '6px 0 0'}}>فصل: {className} — {students.length} {girls ? 'طالبة' : 'طالب'}</p>
       </div>
 
       {(offline || pending > 0) && (
@@ -154,52 +223,90 @@ function Attendance() {
         </p>
       )}
 
-      <div style={{display: 'flex', gap: 10, alignItems: 'center', margin: '14px 0'}}>
+      <div style={{display: 'flex', gap: 10, alignItems: 'center', margin: '14px 0', flexWrap: 'wrap'}}>
         <label htmlFor="day" style={{fontWeight: 700}}>التاريخ</label>
         <input id="day" type="date" value={day} max={todayLocal()} onChange={e => e.target.value && setDay(e.target.value)} style={{padding: 10, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
-        {saved && <span style={{color: '#1d6f6b', fontSize: 14}}>مسجَّل مسبقًا (يمكن تعديله)</span>}
+        <small style={{color: '#4a6072'}}>اضغط على الخانة لتغيير الحالة: حاضر ← غائب ← متأخر ← بعذر</small>
       </div>
 
-      <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12}}>
-        {ORDER.map(s => <span key={s} style={{padding: '6px 12px', borderRadius: 999, background: t.soft, color: COLOR[s], fontWeight: 700}}>{STATUS_LABEL[s]}: {counts[s]}</span>)}
-      </div>
-
+      {focusPeriod > 0 && <p role="status" style={{fontWeight: 700}}>الحصة المحددة للتحضير: {periodName(focusPeriod)}</p>}
       {students.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل بعد. أضفهم من صفحة الفصل.</p>}
-      <div style={{display: 'grid', gap: 8}}>
-        {students.map(s => {
-          const st = marks[s.id] ?? 'present';
-          return (
-            <div key={s.id} style={{background: 'white', borderRadius: 14, padding: '10px 14px'}}>
-              <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8}}>
-                <span style={{fontWeight: 700}}>{s.full_name}</span>
-                {saved && (st === 'absent' || st === 'late') && (
-                  <span style={{display: 'flex', gap: 10, alignItems: 'center'}}>
-                    {!s.guardian_phone && !offline && <button type="button" onClick={() => savePhone(s)} style={{background: 'none', border: 0, padding: 0, color: '#4a6072', fontFamily: 'inherit', fontSize: 13, textDecoration: 'underline', cursor: 'pointer'}}>إضافة رقم ولي الأمر</button>}
-                    <a target="_blank" rel="noopener noreferrer" style={{color: t.primary, fontWeight: 700, fontSize: 14}}
-                      href={waLink(parentMessage(s.full_name, st, {school, girls, day}), s.guardian_phone)}>رسالة لولي الأمر</a>
-                  </span>
-                )}
-              </div>
-              <div role="group" aria-label={`حالة ${s.full_name}`} style={{display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 6}}>
-                {ORDER.map(o => {
-                  const on = st === o;
-                  return <button key={o} type="button" aria-pressed={on} onClick={() => setMarks(m => ({...m, [s.id]: o}))}
-                    style={{minHeight: 40, borderRadius: 10, border: `1.5px solid ${COLOR[o]}`, background: on ? COLOR[o] : 'white', color: on ? 'white' : COLOR[o], fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>{STATUS_LABEL[o]}</button>;
-                })}
-              </div>
-              {st !== 'present' && (
-                <input aria-label={`سبب ${STATUS_LABEL[st]} ${s.full_name}`} maxLength={200} placeholder="السبب (اختياري)" value={reasons[s.id] ?? ''}
-                  onChange={e => setReasons(r => ({...r, [s.id]: e.target.value}))}
-                  style={{width: '100%', boxSizing: 'border-box', marginTop: 8, padding: 10, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 15}}/>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {students.length > 0 && (
+        <div style={{overflowX: 'auto', background: 'white', borderRadius: 16}}>
+          <table style={{width: '100%', borderCollapse: 'collapse', minWidth: 160 + periods.length * 104}}>
+            <thead>
+              <tr style={{background: t.soft}}>
+                <th style={{...cell, textAlign: 'right', padding: '10px 12px', position: 'sticky', right: 0, background: t.soft}}>{girls ? 'الطالبة' : 'الطالب'}</th>
+                {periods.map(p => (
+                    <th key={p.n} style={{...cell, minWidth: 96, background: focusPeriod === p.n || current === p.n ? t.accent : undefined}}>
+                    <div>الحصة {periodName(p.n)}</div>
+                    {timed && <small style={{fontWeight: 400, color: '#4a6072'}}>{p.start}</small>}
+                    <div style={{marginTop: 4}}>
+                      {locked(p)
+                        ? <small style={{color: '#8a99a8'}}>🔒 لم يحن وقتها</small>
+                        : <button type="button" onClick={() => allPresent(p.n)} style={{fontSize: 12, padding: '3px 8px', borderRadius: 8, border: `1px solid ${t.primary}`, background: savedCols.has(p.n) && !dirty.has(p.n) ? t.primary : 'white', color: savedCols.has(p.n) && !dirty.has(p.n) ? 'white' : t.primary, fontFamily: 'inherit', cursor: 'pointer'}}>
+                            {savedCols.has(p.n) && !dirty.has(p.n) ? '✓ مرصودة' : 'الكل حاضر'}
+                          </button>}
+                    </div>
+                  </th>
+                ))}
+                <th style={cell}>اليوم كله</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map(s => (
+                <tr key={s.id}>
+                  <td style={{...cell, textAlign: 'right', padding: '8px 12px', fontWeight: 700, position: 'sticky', right: 0, background: 'white'}}>{s.full_name}{office[s.id] && <small style={{display: 'block', fontWeight: 400, color: COLOR.absent}}>سجّلت الإدارة: {office[s.id]}</small>}</td>
+                  {periods.map(p => {
+                    if (locked(p)) return <td key={p.n} style={cell}><small style={{color: '#b0bcc8'}}>🔒</small></td>;
+                    const st = statusOf(s.id, p.n);
+                    const recorded = savedCols.has(p.n) || dirty.has(p.n);
+                    return (
+                      <td key={p.n} style={cell}>
+                        <button type="button" onClick={() => cycle(s.id, p.n)} aria-label={`${s.full_name}، الحصة ${periodName(p.n)}: ${STATUS_LABEL[st]}`}
+                          style={{minWidth: 84, minHeight: 38, borderRadius: 10, border: `1.5px ${recorded ? 'solid' : 'dashed'} ${COLOR[st]}`, background: recorded && st !== 'present' ? COLOR[st] : 'white', color: recorded && st !== 'present' ? 'white' : COLOR[st], opacity: recorded ? 1 : .55, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>
+                          {ICON[st]} {STATUS_LABEL[st]}
+                        </button>
+                      </td>
+                    );
+                  })}
+                  <td style={cell}>
+                    <button type="button" onClick={() => absentAllDay(s.id)} style={{fontSize: 13, padding: '6px 10px', borderRadius: 10, border: `1px solid ${COLOR.absent}`, background: 'white', color: COLOR.absent, fontFamily: 'inherit', cursor: 'pointer'}}>غائب طوال اليوم</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      {students.length > 0 && <button type="button" disabled={busy} onClick={save} style={{width: '100%', height: 54, marginTop: 16, border: 0, borderRadius: 14, background: t.primary, color: 'white', fontFamily: 'inherit', fontSize: 17, fontWeight: 700}}>{busy ? 'جارٍ الحفظ' : 'حفظ الغياب'}</button>}
+      {students.length > 0 && (
+        <button type="button" disabled={busy || dirty.size === 0} onClick={save}
+          style={{width: '100%', height: 54, marginTop: 16, border: 0, borderRadius: 14, background: t.primary, color: 'white', fontFamily: 'inherit', fontSize: 17, fontWeight: 700, opacity: dirty.size ? 1 : .5}}>
+          {busy ? 'جارٍ الحفظ' : dirty.size ? `حفظ: ${[...dirty].sort((a, b) => a - b).map(n => `الحصة ${periodName(n)}`).join('، ')}` : 'اضغط على حصة لرصدها'}
+        </button>
+      )}
       {msg && <p role="status" style={{color: '#1d6f6b'}}>{msg}</p>}
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
+
+      {absentToday.length > 0 && (
+        <section style={{marginTop: 18, background: 'white', borderRadius: 16, padding: 14}}>
+          <h2 style={{margin: '0 0 8px', fontSize: 17}}>رسائل أولياء الأمور</h2>
+          {absentToday.map(s => {
+            const first = periods.find(p => savedCols.has(p.n) && statusOf(s.id, p.n) !== 'present')!;
+            const st = statusOf(s.id, first.n);
+            return (
+              <div key={s.id} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid #eef2f6'}}>
+                <span>{s.full_name} <small style={{color: COLOR[st]}}>({STATUS_LABEL[st]} من الحصة {periodName(first.n)})</small></span>
+                <span style={{display: 'flex', gap: 10, alignItems: 'center'}}>
+                  {!s.guardian_phone && !offline && <button type="button" onClick={() => savePhone(s)} style={{background: 'none', border: 0, padding: 0, color: '#4a6072', fontFamily: 'inherit', fontSize: 13, textDecoration: 'underline', cursor: 'pointer'}}>إضافة رقم ولي الأمر</button>}
+                  <a target="_blank" rel="noopener noreferrer" style={{color: t.primary, fontWeight: 700, fontSize: 14}} href={waLink(parentMessage(s.full_name, st === 'late' ? 'late' : 'absent', {school, girls, day}), s.guardian_phone)}>رسالة لولي الأمر</a>
+                </span>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 20}}>
         <Link href={`/classes/report?id=${id}`} style={{color: t.primary, fontWeight: 700}}>تقرير الغياب الشهري</Link>

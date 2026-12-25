@@ -3,6 +3,10 @@ node_modules/
 .env.local
 mobile/node_modules/
 mobile/.env
+mobile/.expo/
+mobile/ios/
+mobile/android/
+mobile/dist/
 *.tsbuildinfo
 out/
 src-tauri/target/

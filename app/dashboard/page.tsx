@@ -2,7 +2,7 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
-import {homeFor} from '../../lib/roles';
+import {appHome} from '../../lib/roles';
 import {cacheProfile} from '../../lib/offline';
 import {loadSession, type LoadedProfile} from '../../lib/session';
 import {readSchoolLink} from '../../lib/school-link';
@@ -56,7 +56,7 @@ export default function Dashboard() {
       const p: LoadedProfile = s.profile;
       if (s.state === 'ok') cacheProfile(s.user.id, p);
       // كل دور يذهب إلى واجهته: المعلم إلى واجهة المعلم، والمدير والوكيل إلى واجهة الإدارة.
-      if (p.active !== false) { router.replace(homeFor(p.role, p.schools?.solo)); return; }
+      if (p.active !== false) { router.replace(appHome(p.role, p.schools?.solo)); return; }
       setProfile(p); setReady(true);
     })().catch(() => { if (active) setDown(true); });
     return () => { active = false; };

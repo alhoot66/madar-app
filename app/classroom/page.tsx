@@ -3,7 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome, isManager} from '../../lib/roles';
 import {currentUserId} from '../../lib/session';
 import {loadVisibleClasses, type VisibleClass} from '../../lib/my-classes';
 import {fetchTeacherTimetable} from '../../lib/timetable-live';
@@ -14,6 +14,7 @@ import {
   cacheRoom, fitSeats, flushRoom, loadRoom, localRead, localWrite, newId, pendingRoom, pointKey, push, readRoom, rollDay, shortNames,
   type Note, type Room, type Seats, type Student,
 } from '../../lib/classroom';
+import {ClassBehavior} from '../_components/ClassBehavior';
 import {SeatsTool} from './SeatsTool';
 import {PointsTool} from './PointsTool';
 import {PickerTool} from './PickerTool';
@@ -21,10 +22,13 @@ import {clock, TimerTool, useLessonTimer} from './TimerTool';
 import {GroupsTool} from './GroupsTool';
 import {NotesTool, StudentSheet} from './NotesTool';
 import {card, lightBtn, MUTED, type Tools} from './ui';
+import {HomeLink} from '../_components/HomeLink';
+import {stageKey} from '../../lib/violations';
 
 const TABS = [
   {id: 'seats', icon: '🪑', label: 'المقاعد'},
   {id: 'points', icon: '⭐', label: 'المشاركة'},
+  {id: 'behavior', icon: '⚖️', label: 'السلوك'},
   {id: 'pick', icon: '🎲', label: 'اختيار عشوائي'},
   {id: 'timer', icon: '⏱️', label: 'المؤقت'},
   {id: 'groups', icon: '👥', label: 'المجموعات'},
@@ -212,6 +216,7 @@ export default function ClassroomPage() {
   };
   return (
     <main style={{maxWidth: 860, margin: 'auto', padding: '18px 14px 40px'}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 22, padding: '16px 18px'}}>
         <h1 style={{margin: 0, fontSize: 25}}>الإدارة الصفية</h1>
         {setup && setup.classes.length > 0 && (
@@ -238,9 +243,9 @@ export default function ClassroomPage() {
       {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. {profile?.schools?.solo ? 'أضف فصلك من «فصولي وطلابي».' : 'اطلب من إدارة المدرسة إسناد فصولك.'}</p>}
 
       {classId && (
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
           {TABS.map(x => (
-            <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 62, padding: 4, fontSize: 14}}>
+            <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 66, padding: 3, fontSize: 13.5}}>
               <span aria-hidden="true" style={{display: 'block', fontSize: 20}}>{x.icon}</span>
               {x.id === 'timer' && timer.running ? <span style={{direction: 'ltr', display: 'inline-block'}}>{clock(timer.left)}</span> : x.id === 'timer' && timer.done ? 'انتهى الوقت' : x.label}
             </button>
@@ -255,12 +260,13 @@ export default function ClassroomPage() {
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}
           {tab === 'points' && <PointsTool tools={tools}/>}
+          {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b>{setup?.classes.find(c => c.id === classId)?.stage ? <p style={{margin: '6px 0 0', color: MUTED}}>المرحلة: {stageKey(setup.classes.find(c => c.id === classId)?.stage)}</p> : null}<ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
           {tab === 'pick' && <PickerTool key={classId} tools={tools}/>}
           {tab === 'groups' && <GroupsTool key={classId} tools={tools}/>}
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
         </>)}
 
-      <Link href="/teacher" style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الرئيسية</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
       {sheet && tools && <StudentSheet key={sheet.id} tools={tools} student={sheet} add={text => addNote(sheet.id, text)} remove={removeNote} close={closeSheet}/>}
     </main>
   );

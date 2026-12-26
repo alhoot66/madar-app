@@ -4,6 +4,8 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
+import {appHome} from '../../lib/roles';
+import {HomeLink} from '../_components/HomeLink';
 
 // الحساب: حذف الحساب والبيانات من داخل التطبيق.
 export default function Account() {
@@ -30,6 +32,7 @@ export default function Account() {
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   return (
     <main style={{maxWidth: 560, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}><h1 style={{margin: 0}}>الحساب</h1></div>
       <section style={{marginTop: 18, background: 'white', borderRadius: 16, padding: 20, border: '1.5px solid #e6b8b8'}}>
         <h2 style={{marginTop: 0, color: '#a12222'}}>حذف الحساب</h2>
@@ -44,7 +47,7 @@ export default function Account() {
           {error && <p role="alert" style={{margin: 0, color: '#a12222'}}>{error}</p>}
         </form>
       </section>
-      <Link href="/dashboard" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى اللوحة</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى اللوحة</Link>
     </main>
   );
 }

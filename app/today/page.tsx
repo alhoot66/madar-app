@@ -3,7 +3,8 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome, isManager} from '../../lib/roles';
+import {HomeLink} from '../_components/HomeLink';
 import {todayLocal} from '../../lib/dates';
 import {fetchAll} from '../../lib/fetch-all';
 import {longDay, parentMessage, summaryCard, summaryText, waLink, type Summary} from '../../lib/messages';
@@ -81,7 +82,7 @@ export default function Today() {
       }
       setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
-  }, [day]);
+  }, [day, profile?.role, profile?.school_id]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
   useEffect(() => {
     if (!ready || isManager(profile?.role)) return;
@@ -173,6 +174,7 @@ export default function Today() {
 
   return (
     <main style={{maxWidth: 760, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>اليوم</h1>
         <p style={{margin: '6px 0 0'}}>{longDay(day)} — {school}</p>
@@ -282,7 +284,7 @@ export default function Today() {
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
           <Link href="/my-timetable" style={btn}>جدولي</Link>
-          <Link href="/dashboard?menu=1" style={btn}>كل الأقسام</Link>
+          <Link href={appHome(profile?.role)} style={btn}>لوحة التحكم</Link>
         </div>
       </>}
     </main>

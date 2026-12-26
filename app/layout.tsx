@@ -8,6 +8,7 @@ const ICONS = IS_TEACHER_APP ? '/teacher' : '';
 import {Splash} from './_components/Splash';
 import {AndroidLinks} from './_components/AndroidLinks';
 import {AdminFrame} from './_components/AdminFrame';
+import {ContactButton} from './_components/ContactButton';
 import {DESIGN_BOOT, DESIGN_CSS} from '../lib/designTheme';
 
 export const metadata: Metadata = {
@@ -41,6 +42,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         <AndroidLinks />
         {IS_ROLE_APP && <Splash />}
         <AdminFrame>{children}</AdminFrame>
+        <ContactButton />
       </body>
     </html>
   );

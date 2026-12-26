@@ -3,7 +3,7 @@ import {useState} from 'react';
 import type {Theme} from '../../lib/theme';
 import {todayLocal} from '../../lib/dates';
 import {
-  ABSENCE_STEPS, DEGREES, DEGREE_COLOR, DEGREE_DEDUCTION_TEXT, DEGREE_LABEL, MERITS, RULE_NOTES, VIOLATIONS, type Degree, type Merit, type Stage,
+  ABSENCE_STEPS, DEGREES, DEGREE_COLOR, DEGREE_DEDUCTION_TEXT, DEGREE_LABEL, MERITS, RULE_NOTES, STAGES, STAGE_LABEL, VIOLATIONS, type Degree, type Merit, type Stage,
 } from '../../lib/violations';
 import {PrintHeader, btnStyle, cardStyle, cellStyle, inputStyle, tableStyle} from './PrincipalShell';
 
@@ -31,10 +31,10 @@ export function RulesView({theme: t, school}: {theme: Theme; school?: string | n
     <section style={cardStyle}>
       <div className="no-print" style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10}}>
         <h2 style={{margin: 0, fontSize: 20, flex: 1}}>قواعد السلوك والمواظبة 1447هـ</h2>
-        {(['ابتدائي', 'متوسط'] as Stage[]).map(s => <button key={s} type="button" onClick={() => setStage(s)} style={btnStyle(t, stage === s)}>{s === 'ابتدائي' ? 'المرحلة الابتدائية' : 'المرحلة المتوسطة'}</button>)}
+        {STAGES.map(s => <button key={s} type="button" onClick={() => setStage(s)} style={btnStyle(t, stage === s)}>{STAGE_LABEL[s]}</button>)}
         <button type="button" onClick={() => window.print()} style={btnStyle(t)}>طباعة</button>
       </div>
-      <PrintHeader school={school} title={`قواعد السلوك والمواظبة 1447هـ — المرحلة ${stage === 'ابتدائي' ? 'الابتدائية' : 'المتوسطة'}`}/>
+      <PrintHeader school={school} title={`قواعد السلوك والمواظبة 1447هـ — ${STAGE_LABEL[stage]}`}/>
 
       <h3>مشكلات السلوك ودرجاتها</h3>
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 10}}>

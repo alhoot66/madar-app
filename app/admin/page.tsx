@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {useSchool} from '../../lib/useSchool';
 import {DEFAULT_ADMIN_PIN, checkPin, changePin, isDefaultPin, markUnlocked, isUnlocked, lockAdmin} from '../../lib/admin-pin';
 import {principalTheme} from '../../lib/theme';
-import {isManager} from '../../lib/roles';
+import {appHome, isManager} from '../../lib/roles';
 import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
 const navy = principalTheme.primary;
@@ -58,7 +58,7 @@ export default function Admin() {
       <div style={{flex: 1}}/>
       <div style={{width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, direction: 'ltr'}}>
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => <button key={d} type="button" style={keyStyle} onClick={() => press(d)}>{d}</button>)}
-        <button type="button" style={{...keyStyle, background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => router.push('/dashboard')}>رجوع</button>
+        <button type="button" style={{...keyStyle, background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => router.push(appHome(profile?.role))}>رجوع</button>
         <button type="button" style={keyStyle} onClick={() => press('0')}>0</button>
         <button type="button" style={{...keyStyle, background: 'transparent', boxShadow: 'none', fontSize: 17}} onClick={() => setPin(pin.slice(0, -1))}>مسح</button>
       </div>
@@ -98,7 +98,7 @@ export default function Admin() {
         <ChangePin onChanged={() => setUsingDefault(false)} usingDefault={usingDefault}/>
       </>}
 
-      <Link href="/dashboard" style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${navy}`, borderRadius: 14, color: navy, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${navy}`, borderRadius: 14, color: navy, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

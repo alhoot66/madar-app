@@ -8,6 +8,8 @@ import {activeStages, periodName, periodTime, stageIndex, stagePeriods, useBell}
 import {timetableSlotKey, type TeacherSlot} from '../../lib/teacher-timetable';
 import {fetchTeacherTimetable, readCachedTimetable, subscribeTeacherTimetable} from '../../lib/timetable-live';
 import {TeacherWeekGrid, TIMETABLE_PRINT_CSS, TimetableSlotLabel} from '../_components/TeacherWeekGrid';
+import {HomeLink} from '../_components/HomeLink';
+import {appHome} from '../../lib/roles';
 
 /**
  * «جدولي»: جدول المعلم الأسبوعي للعرض فقط.
@@ -82,6 +84,7 @@ export default function MyTimetable() {
     <main style={{maxWidth: 900, margin: 'auto', padding: '16px 14px 40px'}}>
       <style>{TIMETABLE_PRINT_CSS}</style>
       <style>{`@media (max-width: 700px) { .teacher-week-wrap { display: none } } @media (min-width: 701px) { .teacher-day-list { display: none } } @media print { .teacher-week-wrap { display: block !important } .teacher-day-list { display: none !important } }`}</style>
+      <HomeLink role={profile?.role} theme={t} className="no-print"/>
       <div className="no-print" style={{background: t.primary, color: 'white', borderRadius: 22, padding: '18px 20px'}}>
         <h1 style={{margin: 0, fontSize: 26}}>{title}</h1>
         <p style={{margin: '6px 0 0', fontSize: 15}}>
@@ -151,7 +154,7 @@ export default function MyTimetable() {
       </>}
 
       <p className="no-print" style={{fontSize: 13, color: '#4a6072', marginTop: 14}}>أوقات الحصص من «الجرس المدرسي».</p>
-      <Link href="/teacher" className="no-print" style={{display: 'block', marginTop: 12, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الرئيسية</Link>
+      <Link href={appHome(profile?.role)} className="no-print" style={{display: 'block', marginTop: 12, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

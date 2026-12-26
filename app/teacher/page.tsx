@@ -11,10 +11,9 @@ import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 // كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
 const modules: {label: string; href?: string}[] = [
   {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
-  {label: 'السلوك والمواظبة', href: '/classes/pick?to=behavior'},
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
   {label: 'الدرجات والكشوف'},
-  {label: 'الإدارة الصفية: المشاركة والمقاعد والمؤقت', href: '/classroom'},
+  {label: 'الإدارة الصفية: السلوك والمشاركة والمقاعد والمؤقت', href: '/classroom'},
 ];
 
 /** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */

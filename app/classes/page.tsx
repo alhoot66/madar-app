@@ -94,7 +94,7 @@ export default function Classes() {
       </form>}
       {!canManage && error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
-      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

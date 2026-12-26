@@ -70,7 +70,7 @@ export default function GradesPage() {
           );
         })}
       </div>
-      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
     </main>
   );
 }

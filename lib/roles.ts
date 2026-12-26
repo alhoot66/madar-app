@@ -26,6 +26,11 @@ export function isManager(role?: string | null): boolean {
   return role === 'admin' || role === 'deputy' || role === 'counselor';
 }
 
+/** إدارة مدرسة حقيقية. المعلم بلا مدرسة دوره admin في مساحته، لكنه ليس مدير مدرسة. */
+export function isSchoolManager(role?: string | null, solo?: boolean): boolean {
+  return isManager(role) && !solo;
+}
+
 /** اسم الدور كما يظهر للمستخدم. */
 export function roleLabel(role: string | null | undefined, girls: boolean, stage?: string | null, duty?: string | null): string {
   if (role === 'admin') return girls ? 'مديرة' : 'مدير';
@@ -46,7 +51,7 @@ export function choiceLabel(choice: StaffChoice, girls: boolean): string {
 
 /** الصفحة الرئيسية لكل دور. المعلم بلا مدرسة (solo، ملف 061) صاحب مساحته، لكن واجهته واجهة المعلم. */
 export function homeFor(role?: string | null, solo?: boolean): '/principal' | '/teacher' {
-  return isManager(role) && !solo ? '/principal' : '/teacher';
+  return isSchoolManager(role, solo) ? '/principal' : '/teacher';
 }
 
 /**

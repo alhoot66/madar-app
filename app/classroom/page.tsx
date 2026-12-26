@@ -266,7 +266,7 @@ export default function ClassroomPage() {
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
         </>)}
 
-      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
       {sheet && tools && <StudentSheet key={sheet.id} tools={tools} student={sheet} add={text => addNote(sheet.id, text)} remove={removeNote} close={closeSheet}/>}
     </main>
   );

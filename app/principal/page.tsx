@@ -2,7 +2,7 @@
 import {useEffect} from 'react';
 import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {isSchoolManager} from '../../lib/roles';
 import {PrincipalOnePage} from '../_components/PrincipalOnePage';
 import {PendingJoinsNotice} from '../_components/JoinRequests';
 import {LiveAbsences} from '../_components/LiveAbsences';
@@ -14,7 +14,7 @@ import {IS_TEACHER_APP} from '../../lib/variant';
 export default function PrincipalHome() {
   const router = useRouter();
   const {ready, profile, theme} = useSchool();
-  const manager = isManager(profile?.role) && !profile?.schools?.solo;
+  const manager = isSchoolManager(profile?.role, profile?.schools?.solo);
   useEffect(() => { if (ready && !manager) router.replace('/teacher'); }, [ready, manager, router]);
   if (!ready || !manager) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   if (IS_TEACHER_APP) return <WrongApp/>;

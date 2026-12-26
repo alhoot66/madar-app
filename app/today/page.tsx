@@ -14,14 +14,14 @@ import {activeStages, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import {flush, flushPeriods, pendingCount, queuedPeriods} from '../../lib/offline';
 import {savePeriods} from '../../lib/attendance';
 import {subscribeTeacherTimetable} from '../../lib/timetable-live';
-import {loadVisibleClasses} from '../../lib/my-classes';
+import {loadMyCovers, loadVisibleClasses} from '../../lib/my-classes';
 
 type Cls = {id: string; name: string; stage?: string | null};
 type Stu = {id: string; full_name: string; class_id: string; guardian_phone: string | null};
 type Att = {student_id: string; status: 'present' | 'absent' | 'late' | 'excused'};
 type Beh = {category: 'positive' | 'negative'};
 type Slot = {period: number; class_id: string};
-type CoverSlot = {period: number; class_name: string; subject_name: string | null; absent_name: string | null};
+type CoverSlot = {period: number; class_name: string; subject_name: string | null; absent_name: string | null; class_id?: string};
 
 // شاشة «اليوم»: كل ما يهم المعلم أو الإدارة صباحًا في مكان واحد.
 export default function Today() {
@@ -71,7 +71,8 @@ export default function Today() {
       ]);
       // حصص الانتظار اختيارية: لا تعطّل الشاشة إن لم تُنفَّذ migration 025
       const cv = await db.rpc('my_cover_lessons', {p_day: day});
-      setCovers(cv.error ? [] : (cv.data ?? []) as CoverSlot[]);
+      const mineCovers = session && !cv.error && (cv.data ?? []).length ? await loadMyCovers(db, session.user.id) : [];
+      setCovers(cv.error ? [] : ((cv.data ?? []) as CoverSlot[]).map(x => ({...x, class_id: mineCovers.find(m => m.period === x.period)?.class_id})));
       if (!isManager(profile?.role) && session) {
         const mine = await loadVisibleClasses(db, {schoolId: profile!.school_id, manager: false, teacherId: session.user.id});
         const ids = new Set(mine.map(x => x.id));
@@ -212,8 +213,9 @@ export default function Today() {
             <h2 style={{margin: '0 0 10px', fontSize: 18}}>حصص الانتظار اليوم</h2>
             <div style={{display: 'grid', gap: 8}}>
               {covers.map(cv => (
-                <div key={cv.period} style={{padding: '8px 10px', borderRadius: 12, background: cv.period === periodNow ? t.soft : 'transparent'}}>
-                  <strong>الحصة {cv.period}</strong> <small style={{color: '#4a6072'}}>{periodsFor(null).find(p => p.n === cv.period)?.start ?? ''} — {cv.class_name}{cv.subject_name ? ` — ${cv.subject_name}` : ''}{cv.absent_name ? ` (بدل ${cv.absent_name})` : ''}{cv.period === periodNow ? ' (الآن)' : ''}</small>
+                <div key={cv.period} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, background: cv.period === periodNow ? t.soft : 'transparent'}}>
+                  <span><strong>الحصة {cv.period}</strong> <small style={{color: '#4a6072'}}>{periodsFor(null).find(p => p.n === cv.period)?.start ?? ''} — {cv.class_name}{cv.subject_name ? ` — ${cv.subject_name}` : ''}{cv.absent_name ? ` (بدل ${cv.absent_name})` : ''}{cv.period === periodNow ? ' (الآن)' : ''}</small></span>
+                  {cv.class_id && <Link href={`/classes/attendance?id=${cv.class_id}&period=${cv.period}`} style={btn}>الغياب</Link>}
                 </div>
               ))}
             </div>
@@ -284,7 +286,7 @@ export default function Today() {
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
           <Link href="/my-timetable" style={btn}>جدولي</Link>
-          <Link href={appHome(profile?.role)} style={btn}>لوحة التحكم</Link>
+          <Link href={appHome(profile?.role, profile?.schools?.solo)} style={btn}>لوحة التحكم</Link>
         </div>
       </>}
     </main>

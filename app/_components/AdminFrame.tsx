@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {confirmSignOut} from '../../lib/sign-out';
-import {isManager} from '../../lib/roles';
+import {isSchoolManager} from '../../lib/roles';
 import {APP_VERSION, IS_TEACHER_APP} from '../../lib/variant';
 import {applySchoolType} from '../../lib/designTheme';
 import {useSupport} from '../../lib/support';
@@ -28,10 +28,14 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
       const db = supabase();
       const {data: {session}} = await db.auth.getSession();
       if (!session) return;
-      const {data} = await db.from('profiles').select('role,schools(school_type,solo)').eq('user_id', session.user.id).maybeSingle();
+      let {data, error} = await db.from('profiles').select('role,schools(school_type,solo)').eq('user_id', session.user.id).maybeSingle();
+      if (error && /solo/i.test(error.message ?? '')) {
+        ({data, error} = await db.from('profiles').select('role,schools(school_type)').eq('user_id', session.user.id).maybeSingle());
+      }
       const r = (data as {role?: string; schools?: {school_type?: string | null; solo?: boolean} | null} | null);
       applySchoolType(r?.schools?.school_type);
-      setRole({manager: isManager(r?.role) && !r?.schools?.solo, admin: r?.role === 'admin', girls: r?.schools?.school_type === 'girls'});
+      const solo = Boolean(r?.schools?.solo);
+      setRole({manager: isSchoolManager(r?.role, solo), admin: r?.role === 'admin' && !solo, girls: r?.schools?.school_type === 'girls'});
     })();
   }, [inArea, role]);
 

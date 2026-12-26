@@ -12,9 +12,9 @@ export const OK = '#1d6f6b';
 export const LINE = '#b9cbd8';
 export const SOFT = '#e7eeea';
 
-export const PRIVACY_URL = 'https://madar-idara.vercel.app/privacy';
-export const SITE_URL = 'https://madar-idara.vercel.app';
-export const RESET_URL = 'https://madar-teacher.vercel.app/reset-password';
+export const PRIVACY_URL = 'https://manager.madarschool.net/privacy';
+export const SITE_URL = 'https://manager.madarschool.net';
+export const RESET_URL = 'https://teacher.madarschool.net/reset-password';
 
 /** صف أفقي يبقى من اليمين حتى لو لم يُفعَّل RTL الأصلي بعد. */
 export const rtlRow: 'row' | 'row-reverse' = I18nManager.isRTL ? 'row' : 'row-reverse';

@@ -2,9 +2,10 @@
 import {useEffect} from 'react';
 import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {isSchoolManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
 import {CurrentPeriodCard} from '../_components/CurrentPeriodCard';
+import {MyCoversCard} from '../_components/MyCoversCard';
 import {WrongApp} from '../_components/WrongApp';
 import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
@@ -21,7 +22,7 @@ export default function TeacherHome() {
   const router = useRouter();
   const {ready, profile, theme} = useSchool();
   const solo = Boolean(profile?.schools?.solo); // معلم بلا مدرسة: لا جدول معتمد ولا طلبات ولا اختبارات من إدارة
-  const manager = isManager(profile?.role) && !solo;
+  const manager = isSchoolManager(profile?.role, solo);
   useEffect(() => { if (ready && manager) router.replace('/principal'); }, [ready, manager, router]);
   if (!ready || manager) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   if (IS_PRINCIPAL_APP) return <WrongApp/>;
@@ -35,6 +36,7 @@ export default function TeacherHome() {
       links={solo ? [{href: '/classes', label: 'فصولي وطلابي: إضافة وتعديل', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}] : [{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
       modules={solo ? [...modules, {label: 'حسابي: حذف الحساب', href: '/account'}] : modules}
     >
+      {!solo && <MyCoversCard theme={theme}/>}
       {!solo && <CurrentPeriodCard theme={theme}/>}
     </RoleHome>
   );

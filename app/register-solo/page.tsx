@@ -32,7 +32,12 @@ export default function RegisterSolo() {
         setSignedInAs(data.user?.email ?? email.trim());
       }
       const {error} = await db.rpc('register_solo', {p_full_name: name, p_type: type});
-      if (error) throw error;
+      if (error) {
+        if (/register_solo|schema cache|does not exist/i.test(error.message ?? '')) {
+          throw new Error('تسجيل المعلم بدون مدرسة غير مفعّل بعد. حاول لاحقًا أو سجّل باسم مدرستك.');
+        }
+        throw error;
+      }
       router.replace('/dashboard');
     } catch (err) { setError(authError(err, 'تعذر التسجيل. حاول مرة أخرى.')); setBusy(false); }
   }

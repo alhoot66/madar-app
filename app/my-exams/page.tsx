@@ -81,7 +81,7 @@ export default function MyExams() {
           );
         })}
       </div>
-      <p style={{marginTop: 20}}><Link href={appHome(profile?.role)} style={{color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link></p>
+      <p style={{marginTop: 20}}><Link href={appHome(profile?.role, profile?.schools?.solo)} style={{color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link></p>
     </main>
   );
 }

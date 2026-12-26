@@ -47,7 +47,7 @@ export default function Account() {
           {error && <p role="alert" style={{margin: 0, color: '#a12222'}}>{error}</p>}
         </form>
       </section>
-      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى اللوحة</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى اللوحة</Link>
     </main>
   );
 }

@@ -154,7 +154,7 @@ export default function MyTimetable() {
       </>}
 
       <p className="no-print" style={{fontSize: 13, color: '#4a6072', marginTop: 14}}>أوقات الحصص من «الجرس المدرسي».</p>
-      <Link href={appHome(profile?.role)} className="no-print" style={{display: 'block', marginTop: 12, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} className="no-print" style={{display: 'block', marginTop: 12, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

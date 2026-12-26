@@ -1,13 +1,15 @@
 import type {Metadata, Viewport} from 'next';
-import {headers} from 'next/headers';
+import PwaRegister from './pwa-register';
 import {principalTheme, teacherTheme} from '../lib/theme';
-import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../lib/variant';
-import {isLandingHost} from '../lib/sites';
-import {AppChrome} from './_components/AppChrome';
-import {DESIGN_BOOT, DESIGN_CSS} from '../lib/designTheme';
+import {APP_TITLE, IS_PRINCIPAL_APP, IS_ROLE_APP, IS_TEACHER_APP} from '../lib/variant';
 
 // نسخة المعلمين تستخدم أيقونة النجمة الذهبية (للجوال عند الإضافة للشاشة الرئيسية).
 const ICONS = IS_TEACHER_APP ? '/teacher' : '';
+import {Splash} from './_components/Splash';
+import {AndroidLinks} from './_components/AndroidLinks';
+import {AdminFrame} from './_components/AdminFrame';
+import {ContactButton} from './_components/ContactButton';
+import {DESIGN_BOOT, DESIGN_CSS} from '../lib/designTheme';
 
 export const metadata: Metadata = {
   title: IS_TEACHER_APP ? APP_TITLE : 'مَدَار | الإدارة والمتابعة المدرسية',
@@ -28,17 +30,19 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default async function RootLayout({children}: {children: React.ReactNode}) {
-  // برنامج سطح المكتب تصدير ثابت: لا ترويسة طلب. صفحة الهبوط على الويب تُعرف من اسم المضيف.
-  const landingHost = process.env.NEXT_PUBLIC_DESKTOP === '1' ? false : isLandingHost((await headers()).get('host'));
+export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{__html: DESIGN_CSS}}/>
         <script dangerouslySetInnerHTML={{__html: DESIGN_BOOT}}/>
       </head>
-      <body style={{margin: 0, background: landingHost ? '#040a1f' : IS_PRINCIPAL_APP ? principalTheme.soft : teacherTheme.soft, fontFamily: 'system-ui,Arial', color: landingHost ? '#e9e4d6' : IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary}}>
-        <AppChrome landingHost={landingHost}>{children}</AppChrome>
+      <body style={{margin: 0, background: IS_PRINCIPAL_APP ? principalTheme.soft : teacherTheme.soft, fontFamily: 'system-ui,Arial', color: IS_PRINCIPAL_APP ? principalTheme.primary : teacherTheme.primary}}>
+        <PwaRegister />
+        <AndroidLinks />
+        {IS_ROLE_APP && <Splash />}
+        <AdminFrame>{children}</AdminFrame>
+        <ContactButton />
       </body>
     </html>
   );

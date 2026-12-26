@@ -36,7 +36,7 @@ export default function Login() {
   }
 
   return (
-    <div style={{position: 'fixed', inset: 0, overflowY: 'auto', background: `linear-gradient(135deg, ${C.dark} 0%, ${C.mid} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, boxSizing: 'border-box', fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"}}>
+    <div style={{position: 'fixed', inset: 0, overflowY: 'auto', background: `linear-gradient(135deg, ${C.dark} 0%, ${C.mid} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 20px calc(20px + var(--float-space, 0px))', boxSizing: 'border-box', fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"}}>
       <main style={{background: 'white', width: '100%', maxWidth: 480, borderRadius: 16, boxShadow: '0 15px 35px rgba(0,0,0,0.25)', overflow: 'hidden', margin: 'auto'}}>
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', background: C.soft, borderBottom: `1px solid ${C.line}`}}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

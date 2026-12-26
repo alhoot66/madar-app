@@ -6,6 +6,7 @@ import {currentYearTerm} from '../../../lib/grades';
 import {GradeSheet} from '../../_components/grades/GradeSheet';
 import {TermPicker, type YearTerm} from '../../_components/grades/TermPicker';
 import {PRINT_CSS, btnStyle} from '../../_components/PrincipalShell';
+import {HomeLink} from '../../_components/HomeLink';
 
 // رصد درجات فصل في مادة: /grades/sheet?class=...&subject=...&year=1448&term=1
 export default function Page() {
@@ -25,6 +26,7 @@ function Sheet() {
   return (
     <main style={{maxWidth: 1000, margin: 'auto', padding: 16}}>
       <style>{PRINT_CSS}</style>
+      <HomeLink role={profile.role} theme={t} className="no-print"/>
       <div className="no-print" style={{background: t.primary, color: 'white', borderRadius: 24, padding: '16px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12}}>
         <h1 style={{margin: 0, fontSize: 22}}>رصد الدرجات</h1>
         <button type="button" onClick={() => { if (leave()) router.push('/grades'); }} style={btnStyle(t)}>رجوع</button>

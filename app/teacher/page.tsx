@@ -13,7 +13,7 @@ const modules: {label: string; href?: string}[] = [
   {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
   {label: 'السلوك والمواظبة', href: '/classes/pick?to=behavior'},
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
-  {label: 'الدرجات والكشوف'},
+  {label: 'الدرجات والكشوف', href: '/grades'},
   {label: 'الإدارة الصفية: المشاركة والمقاعد والمؤقت', href: '/classroom'},
 ];
 

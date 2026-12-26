@@ -53,11 +53,14 @@ export function RoomsTab({d, t, girls, school}: TabProps) {
     if (d.seats.length > 0 && !window.confirm('سيُعاد توزيع كل الطلاب وتتغير أرقام الجلوس. متابعة؟')) return;
     const {seats, leftover} = distributeSeats(d.students, d.rooms, mode, d.term?.start_seat ?? 1);
     setBusy(true); d.setError('');
-    const db = supabase();
-    const del = await db.from('exam_seats').delete().eq('term_id', d.termId);
-    const ins = del.error ? del : await db.from('exam_seats').insert(seats.map(s => ({...s, school_id: d.schoolId, term_id: d.termId})));
+    const {error} = await supabase().rpc('replace_exam_seats', {
+      p_term_id: d.termId,
+      p_seats: seats.map(s => ({room_id: s.room_id, student_id: s.student_id, seat_no: s.seat_no})),
+    });
     setBusy(false);
-    if (ins.error) d.setError(`تعذر التوزيع: ${ins.error.message}`);
+    if (error) d.setError(/replace_exam_seats|schema cache|Could not find the function/i.test(error.message)
+      ? 'تعذر التوزيع. نفّذ ملف 065_exam_rls_and_seats.sql في Supabase أولًا.'
+      : `تعذر التوزيع: ${error.message}`);
     else if (leftover > 0) d.setError(`بقي ${leftover} من ${SS} بلا لجنة: زد عدد اللجان أو سعتها ثم أعد التوزيع.`);
     d.loadTerm();
   }

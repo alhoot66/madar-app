@@ -43,18 +43,30 @@ create policy classes_read on public.classes for select to authenticated
     and ((select public.is_school_manager()) or public.can_access_class(id))
   );
 
--- الاختبارات: الجدول واللجان والملاحظة تبقى مقروءة لكل المدرسة.
--- أما ما يخص الطالب (رقم جلوسه وغيابه وسببه) فللإدارة ومعلمي فصله، والملاحظ يقرأ مقاعد لجانه.
+-- الاختبارات: الجدول واللجان يقرآن لكل المدرسة. الملاحظة للمعلم تكليفه فقط.
+-- أرقام الجلوس للإدارة والملاحظ في لجانه. غياب الاختبارات وأعذارها للإدارة فقط.
+-- إن أُعيد تنفيذ هذا الملف بعد 065 تبقى الصلاحيات كما في 065 ولا تُفتح من جديد.
+drop policy if exists exam_invigilators_read on public.exam_invigilators;
+create policy exam_invigilators_read on public.exam_invigilators for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or teacher_id = (select auth.uid())
+    )
+  );
+
 drop policy if exists exam_seats_read on public.exam_seats;
 create policy exam_seats_read on public.exam_seats for select to authenticated
   using (
     school_id = (select public.my_school_id())
     and (
       (select public.is_school_manager())
-      or public.can_access_student(student_id)
       or exists (
         select 1 from public.exam_invigilators i
-         where i.room_id = exam_seats.room_id and i.teacher_id = (select auth.uid())
+         where i.room_id = exam_seats.room_id
+           and i.teacher_id = (select auth.uid())
+           and i.school_id = exam_seats.school_id
       )
     )
   );
@@ -63,5 +75,5 @@ drop policy if exists exam_absences_read on public.exam_absences;
 create policy exam_absences_read on public.exam_absences for select to authenticated
   using (
     school_id = (select public.my_school_id())
-    and ((select public.is_school_manager()) or public.can_access_student(student_id))
+    and (select public.is_school_manager())
   );

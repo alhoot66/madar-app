@@ -6,6 +6,7 @@ import {fetchAll} from '../../lib/fetch-all';
 import {todayLocal, monthStart} from '../../lib/dates';
 import {downloadCsv} from '../../lib/csv';
 import {normalizePhone} from '../../lib/phone';
+import {waLink} from '../../lib/messages';
 import type {Theme} from '../../lib/theme';
 import {
   DEGREES, DEGREE_COLOR, DEGREE_LABEL, STAGES, VIOLATIONS, absenceStep, attendanceScore, behaviorScore, calcDeduction, getProcedure, procedureSteps, responsible, stageKey,
@@ -118,7 +119,10 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     const phone = s?.guardian_phone ? normalizePhone(s.guardian_phone) : null;
     if (!s || !phone) { setError('لا يوجد رقم جوال صحيح لولي الأمر. أضفه من صفحة الفصل.'); return; }
     const msg = `ولي أمر ${studentWord} ${s.full_name}، نحيطكم علمًا بأنه تم رصد مخالفة سلوكية: «${v.violation}» من الدرجة ${v.degree} بتاريخ ${v.day}. عدد التكرار: ${v.occurrence}. الحسم لهذه المرة: ${v.deduction} درجة. الإجراء النظامي: ${v.procedure ?? ''} — ${school ?? ''}`;
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    // رابط حقيقي وليس window.open: برامج سطح المكتب وأندرويد تلتقط الروابط فقط وتفتحها في واتساب.
+    const a = document.createElement('a');
+    a.href = waLink(msg, phone); a.target = '_blank'; a.rel = 'noreferrer';
+    document.body.append(a); a.click(); a.remove();
     setNotified(v);
   }
 

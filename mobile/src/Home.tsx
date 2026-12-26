@@ -24,7 +24,7 @@ export function Home({profile, go}: {profile: Profile; go: (s: Screen) => void})
       {manager && (
         <Card>
           <Muted>الجداول والاختبارات ومتابعة المعلمين وإعدادات المدرسة تُدار من موقع مدار على المتصفح.</Muted>
-          <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://madar-idara.vercel.app')}>
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://manager.madarschool.net')}>
             <Text style={{color: BRAND, fontWeight: '700', ...rtlText}}>فتح موقع مدار</Text>
           </Pressable>
         </Card>

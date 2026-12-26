@@ -1,7 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {SCHOOL_SIGNUP_OPEN} from '../../lib/school-signup';
+import {SCHOOL_SIGNUP_OPEN, SOLO_SIGNUP_OPEN} from '../../lib/school-signup';
 import {LOGO_SRC} from '../../lib/variant';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
@@ -74,7 +74,7 @@ export default function Login() {
           </form>
           <p style={{textAlign: 'center', margin: '16px 0 0', fontSize: 14}}><Link href="/forgot-password" style={{color: C.main, fontWeight: 700}}>نسيت كلمة المرور؟</Link></p>
           <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text, lineHeight: 2}}>
-            {IS_TEACHER_APP && <>معلم جديد؟ <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>تسجيل جديد باسم مدرستك</Link><br/>تبغى تجرب بدون مدرسة؟ <Link href="/register-solo" style={{color: C.main, fontWeight: 700}}>سجّل وحدك</Link><br/></>}
+            {IS_TEACHER_APP && <>معلم جديد؟ <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>تسجيل جديد باسم مدرستك</Link><br/>{SOLO_SIGNUP_OPEN && <>تبغى تجرب بدون مدرسة؟ <Link href="/register-solo" style={{color: C.main, fontWeight: 700}}>سجّل وحدك</Link><br/></>}</>}
             {IS_TEACHER_APP
               ? hasLink
                 ? <>بلا بريد ولا كلمة مرور: <Link href="/s" style={{color: C.main, fontWeight: 700}}>ادخل باختيار اسمك</Link></>

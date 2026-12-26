@@ -1,3 +1,5 @@
+import {IS_TEACHER_APP} from './variant';
+
 // أدوار مدار: المدير والوكيل والمرشد الطلابي يدخلون واجهة الإدارة، والمعلم يدخل واجهة المعلم.
 export type StaffRole = 'teacher' | 'deputy' | 'counselor';
 
@@ -45,4 +47,12 @@ export function choiceLabel(choice: StaffChoice, girls: boolean): string {
 /** الصفحة الرئيسية لكل دور. */
 export function homeFor(role?: string | null): '/principal' | '/teacher' {
   return isManager(role) ? '/principal' : '/teacher';
+}
+
+/**
+ * وجهة «العودة إلى لوحة التحكم» داخل البرنامج الحالي.
+ * «مدار للمعلمين» يعيد دائمًا إلى واجهة المعلم، بلا المرور على /dashboard.
+ */
+export function appHome(role?: string | null): '/principal' | '/teacher' {
+  return IS_TEACHER_APP ? '/teacher' : homeFor(role);
 }

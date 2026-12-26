@@ -9,6 +9,7 @@ import {teacherCanOpenClass} from '../../../lib/my-classes';
 import {parseNames, splitNew} from '../../../lib/names';
 import {StudentComment} from './StudentComment';
 import {normalizePhone, showPhone} from '../../../lib/phone';
+import {HomeLink} from '../../_components/HomeLink';
 
 type Student = {id: string; full_name: string; guardian_phone: string | null};
 type Left = {id: string; full_name: string; left_class: string | null; left_at: string};
@@ -145,6 +146,7 @@ function ClassStudents() {
 
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>إضافة طلاب</h1>
         <p style={{margin: '6px 0 0'}}>إلى فصل: {className} — فيه الآن {students.length} طالب</p>
@@ -240,6 +242,7 @@ function ClassStudents() {
       )}
 
       <Link href="/classes?list=1" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الفصول</Link>
+      <div style={{marginTop: 8, textAlign: 'center'}}><HomeLink role={profile?.role} theme={t}/></div>
 
       {commentFor && <StudentComment student={commentFor} theme={t} onClose={() => setCommentFor(null)}/>}
 

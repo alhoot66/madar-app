@@ -7,6 +7,8 @@ import {fetchAll} from '../../lib/fetch-all';
 import {useSchool} from '../../lib/useSchool';
 import {formatDay, todayLocal} from '../../lib/dates';
 import {SLOT_NAMES} from '../../lib/exams';
+import {HomeLink} from '../_components/HomeLink';
+import {appHome} from '../../lib/roles';
 
 type Inv = {id: string; term_id: string; day: string; slot: number; room_id: string};
 type Room = {id: string; number: number; place: string | null};
@@ -55,6 +57,7 @@ export default function MyExams() {
   };
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>ملاحظتي في الاختبارات</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
@@ -78,7 +81,7 @@ export default function MyExams() {
           );
         })}
       </div>
-      <p style={{marginTop: 20}}><Link href="/teacher" style={{color: t.primary}}>رجوع</Link></p>
+      <p style={{marginTop: 20}}><Link href={appHome(profile?.role)} style={{color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link></p>
     </main>
   );
 }

@@ -13,6 +13,7 @@ import {parentMessage, waLink} from '../../../lib/messages';
 import {cacheClass, enqueuePeriods, flush, flushPeriods, isOffline, pendingCount, queuedPeriods, readClass, type PeriodRow} from '../../../lib/offline';
 import {normalizePhone} from '../../../lib/phone';
 import {activeStages, normalizeBell, periodName, stageIndex, stagePeriods, toMin, type Period} from '../../../lib/bell';
+import {HomeLink} from '../../_components/HomeLink';
 
 type Student = {id: string; full_name: string; guardian_phone: string | null};
 type Status = 'present' | 'absent' | 'late' | 'excused';
@@ -211,6 +212,7 @@ function Attendance() {
   const cell: React.CSSProperties = {padding: '6px 4px', textAlign: 'center', borderBottom: '1px solid #e6edf4'};
   return (
     <main style={{maxWidth: 1100, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>تسجيل الغياب بالحصة</h1>
         <p style={{margin: '6px 0 0'}}>فصل: {className} — {students.length} {girls ? 'طالبة' : 'طالب'}</p>

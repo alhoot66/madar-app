@@ -7,6 +7,7 @@ import {useSchool} from '../../../lib/useSchool';
 import {isManager} from '../../../lib/roles';
 import {ClassBehavior} from '../../_components/ClassBehavior';
 import {teacherCanOpenClass} from '../../../lib/my-classes';
+import {HomeLink} from '../../_components/HomeLink';
 
 type Student = {id: string; full_name: string};
 
@@ -43,6 +44,7 @@ function Behavior() {
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>السلوك</h1>
         <p style={{margin: '6px 0 0'}}>فصل: {className}</p>

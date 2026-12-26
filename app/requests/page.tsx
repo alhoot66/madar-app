@@ -4,7 +4,8 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {fetchAll} from '../../lib/fetch-all';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome} from '../../lib/roles';
+import {HomeLink} from '../_components/HomeLink';
 import {REQUEST_COLUMNS, REQUEST_TYPES, STATUS, typeLabel, type ApprovalRequest} from '../../lib/approvals';
 
 const NO_SCHOOL = 'حسابك غير مرتبط بمدرسة بعد، لذلك لا يمكن إرسال الطلب. يجب أن ينشئ المدير المدرسة في مدار أولًا ثم يضيفك معلمًا فيها.';
@@ -67,9 +68,9 @@ export default function Requests() {
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const fmt = (s?: string | null) => s ? new Date(s).toLocaleDateString('ar-SA') : '';
-  const manager = isManager(profile?.role);
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>طلب اعتماد</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
@@ -98,7 +99,7 @@ export default function Requests() {
           </div>
         ))}
       </div>
-      <Link href={manager ? '/principal' : '/teacher'} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
     </main>
   );
 }

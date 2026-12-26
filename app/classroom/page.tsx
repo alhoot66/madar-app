@@ -3,7 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome, isManager} from '../../lib/roles';
 import {currentUserId} from '../../lib/session';
 import {loadVisibleClasses, type VisibleClass} from '../../lib/my-classes';
 import {fetchTeacherTimetable} from '../../lib/timetable-live';
@@ -22,6 +22,7 @@ import {clock, TimerTool, useLessonTimer} from './TimerTool';
 import {GroupsTool} from './GroupsTool';
 import {NotesTool, StudentSheet} from './NotesTool';
 import {card, lightBtn, MUTED, type Tools} from './ui';
+import {HomeLink} from '../_components/HomeLink';
 
 const TABS = [
   {id: 'seats', icon: '🪑', label: 'المقاعد'},
@@ -214,6 +215,7 @@ export default function ClassroomPage() {
   };
   return (
     <main style={{maxWidth: 860, margin: 'auto', padding: '18px 14px 40px'}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 22, padding: '16px 18px'}}>
         <h1 style={{margin: 0, fontSize: 25}}>الإدارة الصفية</h1>
         {setup && setup.classes.length > 0 && (
@@ -263,7 +265,7 @@ export default function ClassroomPage() {
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
         </>)}
 
-      <Link href="/teacher" style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الرئيسية</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
       {sheet && tools && <StudentSheet key={sheet.id} tools={tools} student={sheet} add={text => addNote(sheet.id, text)} remove={removeNote} close={closeSheet}/>}
     </main>
   );

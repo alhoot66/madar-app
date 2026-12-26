@@ -16,9 +16,9 @@ export default function RegisterSolo() {
 
 function SignupClosed() {
   return (
-    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center'}}>
-      <h1 style={{marginTop: 0, color: t.primary}}>{SOLO_SIGNUP_CLOSED}</h1>
-      <p style={{lineHeight: 2}}>مدرستك في مدار؟ <Link href="/register-staff">سجّل باسم مدرستك</Link><br/>لديك حساب؟ <Link href="/login">تسجيل الدخول</Link></p>
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center', width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
+      <AuthBrand title={SOLO_SIGNUP_CLOSED}/>
+      <p style={{lineHeight: 2}}>مدرستك في مدار؟ <Link href="/register-staff" style={{color: t.primary, fontWeight: 700}}>سجّل باسم مدرستك</Link><br/>لديك حساب؟ <Link href="/login" style={{color: t.primary, fontWeight: 700}}>تسجيل الدخول</Link></p>
     </main>
   );
 }

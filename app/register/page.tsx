@@ -5,10 +5,26 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {principalTheme} from '../../lib/theme';
+import {SCHOOL_SIGNUP_CLOSED, SCHOOL_SIGNUP_OPEN} from '../../lib/school-signup';
 
 type SchoolType = 'boys' | 'girls';
 
 export default function Register() {
+  return SCHOOL_SIGNUP_OPEN ? <RegisterForm/> : <SignupClosed/>;
+}
+
+function SignupClosed() {
+  return (
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center'}}>
+      <h1 style={{marginTop: 0, color: principalTheme.primary}}>تسجيل مدرسة جديدة</h1>
+      <p style={{lineHeight: 1.9}}>{SCHOOL_SIGNUP_CLOSED} المدارس المسجلة تعمل كما هي.</p>
+      <p>وكيل أو مرشد في مدرسة مسجلة؟ <Link href="/register-staff">سجّل حسابك</Link></p>
+      <p><Link href="/login">تسجيل الدخول</Link></p>
+    </main>
+  );
+}
+
+function RegisterForm() {
   const router = useRouter();
   const [schoolName, setSchoolName] = useState('');
   const [principal, setPrincipal] = useState('');

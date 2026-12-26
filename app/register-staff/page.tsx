@@ -6,12 +6,15 @@ import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {principalTheme as t} from '../../lib/theme';
 import {choiceLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../lib/roles';
+import {IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 type School = {id: string; name: string; school_type: string | null};
 type Status = {status: 'none' | 'pending' | 'rejected' | 'approved'; name?: string; num?: number; school?: string; school_type?: string | null};
-const CHOICES = STAFF_CHOICES.filter(c => c !== 'teacher');
+// «مدار للمعلمين» لتسجيل المعلم فقط، و«مدار للإدارة» للوكيل والمرشد.
+const CHOICES: StaffChoice[] = IS_TEACHER_APP ? ['teacher'] : IS_PRINCIPAL_APP ? STAFF_CHOICES.filter(c => c !== 'teacher') : STAFF_CHOICES;
+const TITLE = IS_TEACHER_APP ? 'تسجيل معلم' : IS_PRINCIPAL_APP ? 'تسجيل وكيل أو مرشد' : 'تسجيل حساب';
 
-/** تسجيل الوكيل والمرشد الطلابي من صفحة الدخول (ملف 059). لا يرى أي بيانات حتى يوافق المدير. */
+/** تسجيل المعلم والوكيل والمرشد الطلابي من صفحة الدخول (ملفا 059 و060). لا يرى أي بيانات حتى يوافق المدير. */
 export default function RegisterStaff() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -21,7 +24,7 @@ export default function RegisterStaff() {
   const [found, setFound] = useState<School[] | null>(null);
   const [school, setSchool] = useState<School | null>(null);
   const [name, setName] = useState('');
-  const [role, setRole] = useState<StaffChoice | ''>('');
+  const [role, setRole] = useState<StaffChoice | ''>(IS_TEACHER_APP ? 'teacher' : '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -111,7 +114,7 @@ export default function RegisterStaff() {
 
   return (
     <main style={box}>
-      <h1 style={{marginTop: 0, color: t.primary}}>تسجيل وكيل أو مرشد</h1>
+      <h1 style={{marginTop: 0, color: t.primary}}>{TITLE}</h1>
       <p style={{color: '#4a6072'}}>بعد التسجيل يصل طلبك إلى مدير المدرسة، وتدخل بعد موافقته.</p>
       {status.status === 'rejected' && <p role="alert" style={{color: '#a12222'}}>لم تتم الموافقة على طلبك السابق. تأكد من البيانات أو راجع مدير المدرسة.</p>}
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
@@ -126,12 +129,12 @@ export default function RegisterStaff() {
               </div>}
             </div>}
         <label style={label}>الاسم الكامل<input required minLength={5} maxLength={120} value={name} onChange={e => setName(e.target.value)} style={input}/></label>
-        <label style={label}>نوع الحساب
+        {!IS_TEACHER_APP && <label style={label}>نوع الحساب
           <select required value={role} onChange={e => setRole(e.target.value as StaffChoice)} style={input}>
             <option value="">اختر</option>
             {CHOICES.map(c => <option key={c} value={c}>{choiceLabel(c, girls)}</option>)}
           </select>
-        </label>
+        </label>}
         {signedInAs
           ? <p style={{margin: 0, padding: '10px 14px', borderRadius: 12, background: t.soft, fontSize: 14}}>البريد: <b dir="ltr" style={{display: 'inline-block'}}>{signedInAs}</b>. <button type="button" onClick={signOut} style={{...textBtn, fontSize: 14}}>استخدم بريدًا آخر</button></p>
           : <>

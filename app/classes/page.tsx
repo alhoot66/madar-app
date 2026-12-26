@@ -20,6 +20,7 @@ export default function Classes() {
   const [busy, setBusy] = useState(false);
   const [mySubjects, setMySubjects] = useState<Record<string, string[]>>({});
   const canManage = isManager(profile?.role);
+  const solo = Boolean(profile?.schools?.solo);
   const girls = profile?.schools?.school_type === 'girls';
 
   async function load() {
@@ -67,7 +68,7 @@ export default function Classes() {
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
       <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
-        <h1 style={{margin: 0}}>{canManage ? 'الفصول' : 'فصولي'}</h1>
+        <h1 style={{margin: 0}}>{canManage && !solo ? 'الفصول' : 'فصولي'}</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
@@ -82,7 +83,7 @@ export default function Classes() {
         ))}
       </div>
 
-      {canManage && <Link href="/principal/import-students" style={{display: 'block', marginTop: 22, padding: 16, textAlign: 'center', borderRadius: 16, background: t.primary, color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: 17}}>📥 استيراد الطلاب من ملف Excel (كل الفصول مرة واحدة)</Link>}
+      {canManage && !solo && <Link href="/principal/import-students" style={{display: 'block', marginTop: 22, padding: 16, textAlign: 'center', borderRadius: 16, background: t.primary, color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: 17}}>📥 استيراد الطلاب من ملف Excel (كل الفصول مرة واحدة)</Link>}
 
       {canManage && <form onSubmit={add} style={{marginTop: 22, padding: 16, background: 'white', borderRadius: 16, display: 'grid', gap: 12}}>
         <b>إضافة فصل</b>

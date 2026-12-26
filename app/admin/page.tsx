@@ -25,7 +25,7 @@ export default function Admin() {
   useEffect(() => {
     if (!loaded) return;
     // قسم الإدارة ليس من واجهة المعلم.
-    if (!isManager(profile?.role)) { router.replace('/teacher'); return; }
+    if (!isManager(profile?.role) || profile?.schools?.solo) { router.replace('/teacher'); return; }
     setUsingDefault(isDefaultPin()); setUnlocked(isUnlocked()); setReady(true);
   }, [loaded, profile, router]);
 

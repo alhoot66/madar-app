@@ -7,7 +7,7 @@ import {cacheProfile} from './offline';
 import {loadSession} from './session';
 import {applySchoolType} from './designTheme';
 
-export type SchoolProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
+export type SchoolProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null; solo?: boolean} | null};
 
 /** يتحقق من الدخول ويعيد ملف المستخدم وألوان مدرسته. */
 export function useSchool(): {ready: boolean; profile: SchoolProfile | null; theme: Theme} {

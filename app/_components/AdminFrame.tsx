@@ -27,10 +27,10 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
       const db = supabase();
       const {data: {session}} = await db.auth.getSession();
       if (!session) return;
-      const {data} = await db.from('profiles').select('role,schools(school_type)').eq('user_id', session.user.id).maybeSingle();
-      const r = (data as {role?: string; schools?: {school_type?: string | null} | null} | null);
+      const {data} = await db.from('profiles').select('role,schools(school_type,solo)').eq('user_id', session.user.id).maybeSingle();
+      const r = (data as {role?: string; schools?: {school_type?: string | null; solo?: boolean} | null} | null);
       applySchoolType(r?.schools?.school_type);
-      setRole({manager: isManager(r?.role), admin: r?.role === 'admin', girls: r?.schools?.school_type === 'girls'});
+      setRole({manager: isManager(r?.role) && !r?.schools?.solo, admin: r?.role === 'admin', girls: r?.schools?.school_type === 'girls'});
     })();
   }, [inArea, role]);
 

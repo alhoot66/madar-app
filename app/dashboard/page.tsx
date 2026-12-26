@@ -56,7 +56,7 @@ export default function Dashboard() {
       const p: LoadedProfile = s.profile;
       if (s.state === 'ok') cacheProfile(s.user.id, p);
       // كل دور يذهب إلى واجهته: المعلم إلى واجهة المعلم، والمدير والوكيل إلى واجهة الإدارة.
-      if (p.active !== false) { router.replace(homeFor(p.role)); return; }
+      if (p.active !== false) { router.replace(homeFor(p.role, p.schools?.solo)); return; }
       setProfile(p); setReady(true);
     })().catch(() => { if (active) setDown(true); });
     return () => { active = false; };

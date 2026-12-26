@@ -5,7 +5,7 @@ import {useRouter, useSearchParams} from 'next/navigation';
 import {supabase} from '../../../lib/supabase';
 import {loadVisibleClasses} from '../../../lib/my-classes';
 import {useSchool} from '../../../lib/useSchool';
-import {isManager} from '../../../lib/roles';
+import {homeFor, isManager} from '../../../lib/roles';
 
 const TARGETS = {
   attendance: {title: 'الحضور والغياب', hint: 'اختر الفصل لرصد حضور اليوم'},
@@ -52,7 +52,9 @@ function Pick() {
       </div>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
       <div style={{display: 'grid', gap: 10, marginTop: 18}}>
-        {classes?.length === 0 && <p style={{color: '#4a6072'}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك.</p>}
+        {classes?.length === 0 && (profile?.schools?.solo
+          ? <p style={{color: '#4a6072'}}>لا توجد فصول بعد. <Link href="/classes" style={{color: t.primary, fontWeight: 700}}>أضف فصلك الأول</Link></p>
+          : <p style={{color: '#4a6072'}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك.</p>)}
         {classes?.map(c => (
           <Link key={c.id} href={`/classes/${to}?id=${encodeURIComponent(c.id)}`} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px', minHeight: 56, boxSizing: 'border-box', background: 'white', borderRadius: 16, color: t.primary, textDecoration: 'none'}}>
             <span><b>{c.name}</b><br/><small style={{color: '#4a6072'}}>{c.stage}</small></span>
@@ -60,7 +62,7 @@ function Pick() {
           </Link>
         ))}
       </div>
-      <Link href={isManager(profile?.role) ? '/principal' : '/teacher'} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
+      <Link href={homeFor(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
     </main>
   );
 }

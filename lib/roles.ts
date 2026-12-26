@@ -42,7 +42,7 @@ export function choiceLabel(choice: StaffChoice, girls: boolean): string {
   return roleLabel(role, girls, stage, duty);
 }
 
-/** الصفحة الرئيسية لكل دور. */
-export function homeFor(role?: string | null): '/principal' | '/teacher' {
-  return isManager(role) ? '/principal' : '/teacher';
+/** الصفحة الرئيسية لكل دور. المعلم بلا مدرسة (solo، ملف 061) صاحب مساحته، لكن واجهته واجهة المعلم. */
+export function homeFor(role?: string | null, solo?: boolean): '/principal' | '/teacher' {
+  return isManager(role) && !solo ? '/principal' : '/teacher';
 }

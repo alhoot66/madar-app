@@ -235,7 +235,7 @@ export default function ClassroomPage() {
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
       {!setup && !error && <p>جارٍ تحميل فصولك...</p>}
-      {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك.</p>}
+      {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. {profile?.schools?.solo ? 'أضف فصلك من «فصولي وطلابي».' : 'اطلب من إدارة المدرسة إسناد فصولك.'}</p>}
 
       {classId && (
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14}}>
@@ -251,7 +251,7 @@ export default function ClassroomPage() {
       {classId && tab === 'timer' && <TimerTool t={t} timer={timer}/>}
       {classId && !room && !error && tab !== 'timer' && <p>جارٍ تحميل الفصل...</p>}
       {tools && tab !== 'timer' && (room!.students.length === 0
-        ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. تضيف الإدارة الأسماء.</section>
+        ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. {profile?.schools?.solo ? 'أضف الأسماء من «فصولي وطلابي».' : 'تضيف الإدارة الأسماء.'}</section>
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}
           {tab === 'points' && <PointsTool tools={tools}/>}

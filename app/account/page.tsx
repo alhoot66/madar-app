@@ -12,7 +12,8 @@ export default function Account() {
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const isAdmin = profile?.role === 'admin';
+  const solo = Boolean(profile?.schools?.solo);
+  const isAdmin = profile?.role === 'admin' && !solo;
   const schoolName = profile?.schools?.name ?? '';
   const expected = isAdmin ? schoolName : 'حذف';
 
@@ -34,6 +35,7 @@ export default function Account() {
         <h2 style={{marginTop: 0, color: '#a12222'}}>حذف الحساب</h2>
         {isAdmin
           ? <p>أنت مدير المدرسة. حذف حسابك <b>يحذف المدرسة كاملة</b>: الفصول والطلاب والغياب والسلوك والدرجات، وحسابات جميع المعلمين والوكلاء. لا يمكن التراجع.</p>
+          : solo ? <p>سيُحذف حسابك <b>مع كل فصولك وطلابك وسجلاتهم</b>. لا يمكن التراجع.</p>
           : <p>سيُحذف حسابك نهائيًا. تبقى سجلات المدرسة التي أدخلتَها (غياب، سلوك، درجات) منسوبة إلى مدير المدرسة.</p>}
         <form onSubmit={remove} style={{display: 'grid', gap: 10}}>
           <label htmlFor="c">للتأكيد اكتب: <b>{expected}</b></label>

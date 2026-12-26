@@ -54,7 +54,7 @@ export function useExamData(schoolId: string) {
         setEduOffice((sc.data as {edu_office?: string | null} | null)?.edu_office ?? null);
         setTermId(id => id || t[0]?.id || '');
       } catch {
-        setError('تعذر تحميل قسم الاختبارات. تأكد من تنفيذ ملف 042_exams.sql في Supabase (موجود في ملف SQL الشامل).');
+        setError('تعذر تحميل قسم الاختبارات. تأكد من تنفيذ ملف 042_exams.sql ثم 065_exam_rls_and_seats.sql في Supabase (موجودان في ملف SQL الشامل).');
       }
       setLoaded(true);
     })();

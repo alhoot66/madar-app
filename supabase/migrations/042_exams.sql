@@ -1,8 +1,10 @@
 -- 042: قسم الاختبارات: جدول الاختبارات، اللجان وأرقام الجلوس، توزيع الملاحظة، غياب الاختبارات.
--- آمن للتكرار: يمكن تنفيذه أكثر من مرة.
+-- آمن للتكرار: يمكن تنفيذه أكثر من مرة. بعد هذا الملف نفّذ 065_exam_rls_and_seats.sql
+-- (إعادة التوزيع الذرّية وتثبيت الصلاحيات). الملفان ضمن madar-principal-all.sql.
 --
 --   - الإدارة (المدير والوكيل والمرشد) تُنشئ فترة الاختبارات وتعدّل كل شيء فيها.
---   - كل أعضاء المدرسة يقرؤون الجدول واللجان وجدول الملاحظة (يُعلَّق عادة للجميع).
+--   - أعضاء المدرسة يقرؤون الجدول واللجان (جدول معلن).
+--   - المعلم يقرأ تكليفه بالملاحظة فقط، ومقاعد لجانه التي يلاحظ فيها، ولا يقرأ غياب الاختبارات ولا الأعذار ولا كشف الجلوس كاملًا.
 --   - المعلم لا يُكلَّف بالملاحظة في فترة اختبار مادته (تتحقق منه الواجهة عند التوزيع).
 
 -- 1) فترة الاختبارات (مثل: اختبارات نهاية الفصل الدراسي الأول 1448هـ)
@@ -98,15 +100,56 @@ create table if not exists public.exam_absences (
   foreign key (student_id, school_id) references public.students(id, school_id) on delete cascade
 );
 
--- الصلاحيات: القراءة لأعضاء المدرسة، والتعديل للإدارة فقط.
+-- الصلاحيات: الجدول واللجان لكل أعضاء المدرسة، وما يخص الطلاب للإدارة، والتعديل للإدارة فقط.
+-- المعلم يرى ملاحظته ومقاعد لجانه. التفاصيل والدالة الذرّية في 065.
 do $$
 declare t text;
 begin
   foreach t in array array['exam_terms', 'exam_sessions', 'exam_rooms', 'exam_seats', 'exam_invigilators', 'exam_absences'] loop
     execute format('alter table public.%I enable row level security', t);
-    execute format('drop policy if exists %I on public.%I', t || '_read', t);
-    execute format('create policy %I on public.%I for select to authenticated using (school_id = (select public.my_school_id()))', t || '_read', t);
     execute format('drop policy if exists %I on public.%I', t || '_manage', t);
     execute format('create policy %I on public.%I for all to authenticated using (school_id = (select public.my_school_id()) and (select public.is_school_manager())) with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()))', t || '_manage', t);
   end loop;
 end $$;
+
+drop policy if exists exam_terms_read on public.exam_terms;
+create policy exam_terms_read on public.exam_terms for select to authenticated
+  using (school_id = (select public.my_school_id()));
+drop policy if exists exam_sessions_read on public.exam_sessions;
+create policy exam_sessions_read on public.exam_sessions for select to authenticated
+  using (school_id = (select public.my_school_id()));
+drop policy if exists exam_rooms_read on public.exam_rooms;
+create policy exam_rooms_read on public.exam_rooms for select to authenticated
+  using (school_id = (select public.my_school_id()));
+
+drop policy if exists exam_invigilators_read on public.exam_invigilators;
+create policy exam_invigilators_read on public.exam_invigilators for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or teacher_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists exam_seats_read on public.exam_seats;
+create policy exam_seats_read on public.exam_seats for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or exists (
+        select 1 from public.exam_invigilators i
+         where i.room_id = exam_seats.room_id
+           and i.teacher_id = (select auth.uid())
+           and i.school_id = exam_seats.school_id
+      )
+    )
+  );
+
+drop policy if exists exam_absences_read on public.exam_absences;
+create policy exam_absences_read on public.exam_absences for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (select public.is_school_manager())
+  );

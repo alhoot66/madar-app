@@ -46,7 +46,11 @@ function tempPassword(len = 10): string {
 }
 
 function loginNumber(): string {
-  return String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+  // 20 بتًا عشوائيًا (حتى 1048575)، ونعيد إن لم يكن من 6 أرقام، فتتساوى فرص كل الأرقام.
+  for (;;) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] >>> 12;
+    if (n >= 100000 && n <= 999999) return String(n);
+  }
 }
 
 const isTaken = (e: {code?: string; message: string}) => e.code === 'email_exists' || /already (been )?registered|already exists/i.test(e.message);

@@ -8,6 +8,7 @@ import {monthLocal, STATUS_LABEL} from '../../../lib/dates';
 import {PrincipalName} from '../../_components/PrincipalName';
 import {isManager} from '../../../lib/roles';
 import {teacherCanOpenClass} from '../../../lib/my-classes';
+import {HomeLink} from '../../_components/HomeLink';
 
 type Student = {id: string; full_name: string};
 type Line = {name: string; absent: number; late: number; excused: number};
@@ -81,6 +82,7 @@ function Report() {
   const cell: React.CSSProperties = {padding: '8px 10px', borderBottom: '1px solid #e1e8ee', textAlign: 'center'};
   return (
     <main style={{maxWidth: 720, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t} className="no-print"/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>تقرير الغياب الشهري</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name} — فصل {className}</p>

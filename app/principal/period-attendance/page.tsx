@@ -11,6 +11,7 @@ import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
 import {schoolWeekday, WEEKDAYS} from '../../../lib/schedule';
 import {periodName} from '../../../lib/bell';
 import {fetchAll} from '../../../lib/fetch-all';
+import {sortGrades} from '../../../lib/exams';
 import {IS_TEACHER_APP} from '../../../lib/variant';
 import {WrongApp} from '../../_components/WrongApp';
 
@@ -59,7 +60,7 @@ export default function PeriodAttendancePage() {
     })();
   }, [ready, manager, profile]);
 
-  const stages = useMemo(() => [...new Set(classes.map(c => c.stage || 'بدون مرحلة'))], [classes]);
+  const stages = useMemo(() => sortGrades(classes.map(c => c.stage || 'بدون مرحلة')), [classes]);
   const stageClasses = classes.filter(c => (c.stage || 'بدون مرحلة') === stage);
 
   useEffect(() => {

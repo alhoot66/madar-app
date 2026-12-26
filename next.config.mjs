@@ -10,7 +10,7 @@ const desktop = Boolean(process.env.TAURI_ENV_PLATFORM) || process.env.DESKTOP_B
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 // صفحة الهبوط على النطاق الجذر: تُعرض من نشر برنامج الإدارة دون المساس بمسارات manager أو teacher.
-const landingHosts = (process.env.NEXT_PUBLIC_LANDING_HOSTS || 'madarschool.sa,www.madarschool.sa')
+const landingHosts = (process.env.NEXT_PUBLIC_LANDING_HOSTS || 'madarschool.net,www.madarschool.net')
   .split(',')
   .map(s => s.trim())
   .filter(Boolean);

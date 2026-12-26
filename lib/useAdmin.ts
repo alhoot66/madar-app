@@ -8,7 +8,7 @@ import {isUnlocked} from './admin-pin';
 export function useAdmin() {
   const router = useRouter();
   const s = useSchool();
-  const allowed = s.ready && s.profile?.role === 'admin' && isUnlocked();
+  const allowed = s.ready && s.profile?.role === 'admin' && !s.profile?.schools?.solo && isUnlocked();
   useEffect(() => { if (s.ready && !allowed) router.replace('/admin?next=' + encodeURIComponent(window.location.pathname + window.location.search)); }, [s.ready, allowed, router]);
   return {...s, ready: allowed};
 }

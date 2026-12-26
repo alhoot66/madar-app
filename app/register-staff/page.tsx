@@ -144,6 +144,7 @@ export default function RegisterStaff() {
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700}}>{busy ? 'جارٍ الإرسال' : 'إرسال الطلب'}</button>
         {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
       </form>
+      {IS_TEACHER_APP && <p style={{textAlign: 'center'}}>تبغى تجرب بدون مدرسة؟ <Link href="/register-solo">سجّل وحدك</Link></p>}
       <p style={{textAlign: 'center'}}>لديك حساب؟ <Link href="/login">تسجيل الدخول</Link></p>
     </main>
   );

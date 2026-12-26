@@ -240,7 +240,7 @@ export default function ClassroomPage() {
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
       {!setup && !error && <p>جارٍ تحميل فصولك...</p>}
-      {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك.</p>}
+      {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. {profile?.schools?.solo ? 'أضف فصلك من «فصولي وطلابي».' : 'اطلب من إدارة المدرسة إسناد فصولك.'}</p>}
 
       {classId && (
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
@@ -256,7 +256,7 @@ export default function ClassroomPage() {
       {classId && tab === 'timer' && <TimerTool t={t} timer={timer}/>}
       {classId && !room && !error && tab !== 'timer' && <p>جارٍ تحميل الفصل...</p>}
       {tools && tab !== 'timer' && (room!.students.length === 0
-        ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. تضيف الإدارة الأسماء.</section>
+        ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. {profile?.schools?.solo ? 'أضف الأسماء من «فصولي وطلابي».' : 'تضيف الإدارة الأسماء.'}</section>
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}
           {tab === 'points' && <PointsTool tools={tools}/>}
@@ -266,7 +266,7 @@ export default function ClassroomPage() {
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
         </>)}
 
-      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
       {sheet && tools && <StudentSheet key={sheet.id} tools={tools} student={sheet} add={text => addNote(sheet.id, text)} remove={removeNote} close={closeSheet}/>}
     </main>
   );

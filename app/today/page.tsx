@@ -286,7 +286,7 @@ export default function Today() {
         <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
           <Link href="/classes" style={btn}>الفصول والطلاب</Link>
           <Link href="/my-timetable" style={btn}>جدولي</Link>
-          <Link href={appHome(profile?.role)} style={btn}>لوحة التحكم</Link>
+          <Link href={appHome(profile?.role, profile?.schools?.solo)} style={btn}>لوحة التحكم</Link>
         </div>
       </>}
     </main>

@@ -39,7 +39,7 @@ export default function ClassBell() {
         </label>
       )}
       <BellBoard theme={t} settings={settings} stageFilter={shown || undefined}/>
-      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${t.primary}`, borderRadius: 14, color: t.primary, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${t.primary}`, borderRadius: 14, color: t.primary, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

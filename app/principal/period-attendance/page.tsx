@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
-import {isManager} from '../../../lib/roles';
+import {isSchoolManager} from '../../../lib/roles';
 import {currentUserId} from '../../../lib/session';
 import {savePeriods} from '../../../lib/attendance';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
@@ -24,7 +24,7 @@ type Mark = 'present' | 'absent' | 'late' | 'excused';
 export default function PeriodAttendancePage() {
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const manager = isManager(profile?.role);
+  const manager = isSchoolManager(profile?.role, profile?.schools?.solo);
   const girls = profile?.schools?.school_type === 'girls';
   const [classes, setClasses] = useState<Cls[]>([]);
   const [stage, setStage] = useState('');

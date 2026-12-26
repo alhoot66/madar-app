@@ -3,7 +3,7 @@ import {useEffect} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useSchool, type SchoolProfile} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {isSchoolManager} from '../../lib/roles';
 import type {Theme} from '../../lib/theme';
 import {PrincipalName} from './PrincipalName';
 
@@ -29,7 +29,7 @@ type Ctx = {profile: SchoolProfile; theme: Theme; girls: boolean};
 export function PrincipalShell({title, children}: {title: string; children: (ctx: Ctx) => React.ReactNode}) {
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const manager = isManager(profile?.role);
+  const manager = isSchoolManager(profile?.role, profile?.schools?.solo);
   useEffect(() => { if (ready && !manager) router.replace('/teacher'); }, [ready, manager, router]);
   if (!ready || !manager || !profile) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const girls = profile.schools?.school_type === 'girls';

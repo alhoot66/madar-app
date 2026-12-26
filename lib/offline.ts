@@ -40,7 +40,7 @@ export async function flush(userId: string, upsert: Upserter): Promise<{sent: nu
 export const cacheClass = (id: string, c: CachedClass) => write(`madar_cls_${id}`, c);
 export const readClass = (id: string): CachedClass | null => read<CachedClass | null>(`madar_cls_${id}`, null);
 
-export type CachedProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null} | null};
+export type CachedProfile = {role: string; school_id: string; schools: {name: string; school_type: string | null; solo?: boolean} | null};
 export const cacheProfile = (userId: string, p: CachedProfile) => write('madar_profile', {userId, p});
 export const readProfile = (): {userId: string; p: CachedProfile} | null => read('madar_profile', null);
 

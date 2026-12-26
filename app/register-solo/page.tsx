@@ -5,6 +5,8 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {teacherTheme as t} from '../../lib/theme';
+import {AuthBrand} from '../_components/AuthBrand';
+import {PasswordField} from '../_components/PasswordField';
 
 /** معلم بلا مدرسة (ملف 061): حساب مستقل يضيف فيه فصوله وطلابه بنفسه، ولا يحتاج موافقة أحد. */
 export default function RegisterSolo() {
@@ -47,8 +49,7 @@ export default function RegisterSolo() {
   const label: React.CSSProperties = {fontWeight: 700, fontSize: 15};
   return (
     <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18}}>
-      <h1 style={{marginTop: 0, color: t.primary}}>تسجيل معلم بدون مدرسة</h1>
-      <p style={{color: '#4a6072'}}>تدخل مباشرة، وتضيف فصولك وطلابك بنفسك، ولا يراها غيرك. تجد فصلًا تجريبيًا جاهزًا بأسماء غير حقيقية لتجرب عليه.</p>
+      <AuthBrand title="تسجيل معلم بدون مدرسة" subtitle="تدخل مباشرة، وتضيف فصولك وطلابك بنفسك، ولا يراها غيرك. تجد فصلًا تجريبيًا جاهزًا بأسماء غير حقيقية لتجرب عليه."/>
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
         <fieldset style={{border: 0, padding: 0, margin: 0}}>
           <legend style={label}>طلابك</legend>
@@ -65,7 +66,10 @@ export default function RegisterSolo() {
           ? <p style={{margin: 0, padding: '10px 14px', borderRadius: 12, background: t.soft, fontSize: 14}}>البريد: <b dir="ltr" style={{display: 'inline-block'}}>{signedInAs}</b>. <button type="button" onClick={signOut} style={{background: 'none', border: 0, padding: 0, color: t.primary, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer'}}>استخدم بريدًا آخر</button></p>
           : <>
               <label style={label}>البريد الإلكتروني<input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={{...input, direction: 'ltr', textAlign: 'right'}}/></label>
-              <label style={label}>كلمة المرور<input required type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} style={input}/></label>
+              <div>
+                <label htmlFor="solo-password" style={label}>كلمة المرور</label>
+                <PasswordField id="solo-password" required autoComplete="new-password" minLength={8} value={password} onChange={setPassword} style={input}/>
+              </div>
             </>}
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700}}>{busy ? 'جارٍ التسجيل' : 'ابدأ الآن'}</button>
         {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}

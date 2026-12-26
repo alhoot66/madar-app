@@ -6,6 +6,7 @@ import {isLoginEmail, loginNumber, toLoginEmail} from '../../lib/login-number';
 import {RESET_URL, recoveryClient} from '../../lib/recovery';
 import {IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 import {principalTheme, teacherTheme} from '../../lib/theme';
+import {AuthBrand} from '../_components/AuthBrand';
 
 /** نسيت كلمة المرور: يرسل رابط اختيار كلمة جديدة إلى بريد الحساب. */
 export default function ForgotPassword() {
@@ -28,8 +29,8 @@ export default function ForgotPassword() {
   }
 
   return (
-    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18}}>
-      <h1 style={{marginTop: 0, color: t.primary, fontSize: 24}}>نسيت كلمة المرور</h1>
+    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18, color: t.primary}}>
+      <AuthBrand title="نسيت كلمة المرور"/>
       {sent
         ? <p role="status" style={{lineHeight: 1.9}}>إن كان هذا البريد مسجّلًا فسيصلك رابط لاختيار كلمة مرور جديدة. افتح بريدك، وابحث في الرسائل غير المرغوبة إن لم تجده.</p>
         : <form onSubmit={submit} style={{display: 'grid', gap: 12}}>

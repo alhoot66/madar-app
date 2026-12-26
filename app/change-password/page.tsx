@@ -5,6 +5,7 @@ import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {APP_TITLE, IS_PRINCIPAL_APP} from '../../lib/variant';
 import {principalTheme, teacherTheme} from '../../lib/theme';
+import {PasswordField} from '../_components/PasswordField';
 
 /** تغيير كلمة المرور المؤقتة عند أول دخول (أو في أي وقت). */
 export default function ChangePassword() {
@@ -46,8 +47,14 @@ export default function ChangePassword() {
       <h1 style={{marginTop: 0, color: t.primary, fontSize: 24}}>تغيير كلمة المرور</h1>
       <p style={{color: '#4a6072'}}>{forced ? `مرحبًا بك في ${APP_TITLE}. دخلت بكلمة مرور مؤقتة، فاختر كلمة مرور خاصة بك قبل المتابعة.` : 'اختر كلمة مرور جديدة.'}</p>
       <form onSubmit={submit} style={{display: 'grid', gap: 12}}>
-        <label>كلمة المرور الجديدة<input type="password" autoComplete="new-password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} style={input}/></label>
-        <label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" required minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} style={input}/></label>
+        <div>
+          <label htmlFor="change-password">كلمة المرور الجديدة</label>
+          <PasswordField id="change-password" autoComplete="new-password" required minLength={8} value={pw} onChange={setPw} style={input}/>
+        </div>
+        <div>
+          <label htmlFor="change-password-confirm">تأكيد كلمة المرور</label>
+          <PasswordField id="change-password-confirm" autoComplete="new-password" required minLength={8} value={confirm} onChange={setConfirm} style={input}/>
+        </div>
         <small style={{color: '#4a6072'}}>8 خانات على الأقل.</small>
         {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الحفظ...' : 'حفظ ومتابعة'}</button>

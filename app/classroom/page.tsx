@@ -23,6 +23,7 @@ import {GroupsTool} from './GroupsTool';
 import {NotesTool, StudentSheet} from './NotesTool';
 import {card, lightBtn, MUTED, type Tools} from './ui';
 import {HomeLink} from '../_components/HomeLink';
+import {stageKey} from '../../lib/violations';
 
 const TABS = [
   {id: 'seats', icon: '🪑', label: 'المقاعد'},
@@ -259,7 +260,7 @@ export default function ClassroomPage() {
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}
           {tab === 'points' && <PointsTool tools={tools}/>}
-          {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b><ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
+          {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b>{setup?.classes.find(c => c.id === classId)?.stage ? <p style={{margin: '6px 0 0', color: MUTED}}>المرحلة: {stageKey(setup.classes.find(c => c.id === classId)?.stage)}</p> : null}<ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
           {tab === 'pick' && <PickerTool key={classId} tools={tools}/>}
           {tab === 'groups' && <GroupsTool key={classId} tools={tools}/>}
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}

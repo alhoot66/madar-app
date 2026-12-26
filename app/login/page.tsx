@@ -36,7 +36,7 @@ export default function Login() {
   }
 
   return (
-    <div style={{position: 'fixed', inset: 0, overflowY: 'auto', background: `linear-gradient(135deg, ${C.dark} 0%, ${C.mid} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, boxSizing: 'border-box', fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"}}>
+    <div style={{position: 'fixed', inset: 0, overflowY: 'auto', background: `linear-gradient(135deg, ${C.dark} 0%, ${C.mid} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 20px calc(20px + var(--float-space, 0px))', boxSizing: 'border-box', fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"}}>
       <main style={{background: 'white', width: '100%', maxWidth: 480, borderRadius: 16, boxShadow: '0 15px 35px rgba(0,0,0,0.25)', overflow: 'hidden', margin: 'auto'}}>
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', background: C.soft, borderBottom: `1px solid ${C.line}`}}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -66,11 +66,12 @@ export default function Login() {
           </form>
           <p style={{textAlign: 'center', margin: '16px 0 0', fontSize: 14}}><Link href="/forgot-password" style={{color: C.main, fontWeight: 700}}>نسيت كلمة المرور؟</Link></p>
           <p style={{textAlign: 'center', margin: '18px 0 0', fontSize: 14, color: C.text, lineHeight: 2}}>
+            {IS_TEACHER_APP && <>معلم جديد؟ <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>تسجيل جديد باسم مدرستك</Link><br/></>}
             {IS_TEACHER_APP
               ? hasLink
                 ? <>بلا بريد ولا كلمة مرور: <Link href="/s" style={{color: C.main, fontWeight: 700}}>ادخل باختيار اسمك</Link></>
                 : 'ليس لديك بريد؟ افتح رابط مدرستك الذي أرسلته لك الإدارة، واختر اسمك.'
-              : <>وكيل أو مرشد؟ <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>سجّل حسابك</Link>
+              : <>{IS_PRINCIPAL_APP ? 'وكيل أو مرشد؟' : 'معلم أو وكيل أو مرشد؟'} <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>سجّل حسابك</Link>
                 {SCHOOL_SIGNUP_OPEN && <><br/>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}</>}
           </p>
         </div>

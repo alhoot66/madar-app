@@ -2,11 +2,12 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {SCHOOL_SIGNUP_OPEN} from '../../lib/school-signup';
+import {LOGO_SRC} from '../../lib/variant';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {readSchoolLink} from '../../lib/school-link';
-import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP, LOGO_SRC} from '../../lib/variant';
+import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // شاشة الدخول من تصميم المستخدم (2026-12-20). أُزيل منها شعارا الوزارة والرؤية ومربع «إدارة التعليم»
 // بموافقته (2026-12-26): مدار غير تابع للوزارة، فلا تُعاد إلا بإذن رسمي.

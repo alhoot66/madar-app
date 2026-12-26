@@ -30,11 +30,11 @@ export function ClassReport({classId, className, subjects, when, theme: t, girls
       ]);
       if (st.error || sh.error) throw new Error((st.error ?? sh.error)!.message);
       const students = (st.data ?? []) as Student[];
-      const rows = students.length ? await fetchAll<{student_id: string; subject_id: string; assessment: string; score: number}>((a, b) => db.from('grades')
-        .select('student_id,subject_id,assessment,score').eq('school_year', year).eq('term', term).in('student_id', students.map(s => s.id)).order('id').range(a, b)) : [];
+      const rows = students.length ? await fetchAll<{student_id: string; subject_id: string; item: string; score: number}>((a, b) => db.from('grade_scores')
+        .select('student_id,subject_id,item,score').eq('school_year', year).eq('term', term).in('student_id', students.map(s => s.id)).order('id').range(a, b)) : [];
       if (!on) return;
       const scores = new Map<string, Record<string, number>>();
-      for (const r of rows) { const k = `${r.student_id}|${r.subject_id}`; scores.set(k, {...scores.get(k), [r.assessment]: Number(r.score)}); }
+      for (const r of rows) { const k = `${r.student_id}|${r.subject_id}`; scores.set(k, {...scores.get(k), [r.item]: Number(r.score)}); }
       const name = (s: Sheet) => subjects.get(s.subject_id) ?? '';
       setData({students, scores, sheets: ((sh.data ?? []) as Sheet[]).sort((a, b) => name(a).localeCompare(name(b), 'ar'))});
     })().catch(e => { if (on) setError(gradeError((e as Error).message, 'تعذر تحميل كشف الفصل. حاول مرة أخرى.')); });

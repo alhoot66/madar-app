@@ -60,13 +60,13 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
       if (!editable && !manager) throw new Error('هذه المادة في هذا الفصل ليست مسندة إليك');
       const teacherIds = [...new Set((asg.data ?? []).map(a => a.teacher_id as string))];
       const [grades, teachers] = await Promise.all([
-        list.length ? fetchAll<{student_id: string; assessment: string; score: number}>((a, b) => db.from('grades').select('student_id,assessment,score')
+        list.length ? fetchAll<{student_id: string; item: string; score: number}>((a, b) => db.from('grade_scores').select('student_id,item,score')
           .eq('subject_id', subjectId).eq('school_year', year).eq('term', term).in('student_id', list.map(x => x.id)).order('id').range(a, b)) : [],
         teacherIds.length ? db.from('profiles').select('full_name').in('user_id', teacherIds) : null,
       ]);
       if (mine !== run.current) return;
       const next: Cells = {};
-      for (const g of grades) (next[g.student_id] ??= {})[g.assessment] = String(Number(g.score));
+      for (const g of grades) (next[g.student_id] ??= {})[g.item] = String(Number(g.score));
       setNames({cls: c.data.name, subject: s.data.name, teacher: (teachers?.data ?? []).map(x => x.full_name).join('، ')});
       setStudents(list); setSaved(next); setCells(next); setCanEdit(editable);
       setItems((sheet.data?.items as GradeItem[] | undefined) ?? null);

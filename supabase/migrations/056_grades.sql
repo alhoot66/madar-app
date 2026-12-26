@@ -23,12 +23,25 @@ create table if not exists public.grade_sheets (
 );
 create index if not exists grade_sheets_school_idx on public.grade_sheets (school_id, school_year, term);
 
--- 2) جدول grades موجود من قبل وغير مستخدم: assessment = مفتاح البند. نضيف العام والفصل الدراسي.
-alter table public.grades add column if not exists school_year smallint;
-alter table public.grades add column if not exists term smallint;
-create unique index if not exists grades_one_score_idx
-  on public.grades (student_id, subject_id, school_year, term, assessment);
-create index if not exists grades_school_term_idx on public.grades (school_id, school_year, term);
+-- 2) الدرجات: صف لكل طالب ومادة وبند. جدول grades القديم فارغ وغير مستخدم، ولا نلمسه.
+--    قيد الطالب مؤجل: حذف طالب له درجات يُرفض (فيُعرض إخراجه مع بقاء سجله)، وحذف المدرسة كلها ينجح.
+create table if not exists public.grade_scores (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  student_id uuid not null,
+  subject_id uuid not null,
+  school_year smallint not null check (school_year between 1440 and 1500),
+  term smallint not null check (term between 1 and 3),
+  item text not null check (char_length(item) between 1 and 40),
+  score numeric(6,2) not null check (score >= 0 and score <= max_score),
+  max_score numeric(6,2) not null,
+  recorded_by uuid,
+  recorded_at timestamptz not null default now(),
+  unique (student_id, subject_id, school_year, term, item),
+  foreign key (student_id, school_id) references public.students(id, school_id) deferrable initially deferred,
+  foreign key (subject_id, school_id) references public.subjects(id, school_id) deferrable initially deferred
+);
+create index if not exists grade_scores_school_term_idx on public.grade_scores (school_id, school_year, term);
 
 -- 3) هل الحساب الحالي يدرّس هذه المادة في هذا الفصل؟
 create or replace function public.can_grade(p_class_id uuid, p_subject_id uuid) returns boolean
@@ -49,13 +62,13 @@ $$;
 
 -- 4) القراءة فقط عبر الجداول. لا سياسات كتابة.
 alter table public.grade_sheets enable row level security;
-alter table public.grades enable row level security;
+alter table public.grade_scores enable row level security;
 drop policy if exists grade_sheets_read on public.grade_sheets;
 create policy grade_sheets_read on public.grade_sheets for select to authenticated
   using (school_id = (select public.my_school_id())
          and ((select public.is_school_manager()) or public.can_grade(class_id, subject_id)));
-drop policy if exists grades_read on public.grades;
-create policy grades_read on public.grades for select to authenticated
+drop policy if exists grade_scores_read on public.grade_scores;
+create policy grade_scores_read on public.grade_scores for select to authenticated
   using (school_id = (select public.my_school_id())
          and ((select public.is_school_manager()) or public.can_read_grade(student_id, subject_id)));
 
@@ -94,7 +107,7 @@ begin
   for r in
     select e->>'name' as name, max(g.score) as top
       from jsonb_array_elements(v_items) e
-      join public.grades g on g.assessment = e->>'key'
+      join public.grade_scores g on g.item = e->>'key'
       join public.students s on s.id = g.student_id
      where s.class_id = p_class_id and g.subject_id = p_subject_id and g.school_year = p_year and g.term = p_term
        and g.score > (e->>'max')::numeric
@@ -104,14 +117,14 @@ begin
   end loop;
 
   -- بنود حُذفت من التوزيع
-  if exists (select 1 from public.grades g join public.students s on s.id = g.student_id
+  if exists (select 1 from public.grade_scores g join public.students s on s.id = g.student_id
               where s.class_id = p_class_id and g.subject_id = p_subject_id and g.school_year = p_year and g.term = p_term
-                and not exists (select 1 from jsonb_array_elements(v_items) e where e->>'key' = g.assessment)) then
+                and not exists (select 1 from jsonb_array_elements(v_items) e where e->>'key' = g.item)) then
     if not p_drop_scores then raise exception 'البند المحذوف فيه درجات مرصودة' using errcode = 'MD001'; end if;
-    delete from public.grades g using public.students s
+    delete from public.grade_scores g using public.students s
      where s.id = g.student_id and s.class_id = p_class_id and g.subject_id = p_subject_id
        and g.school_year = p_year and g.term = p_term
-       and not exists (select 1 from jsonb_array_elements(v_items) e where e->>'key' = g.assessment);
+       and not exists (select 1 from jsonb_array_elements(v_items) e where e->>'key' = g.item);
   end if;
 
   insert into public.grade_sheets(school_id, class_id, subject_id, school_year, term, items, updated_by)
@@ -119,10 +132,10 @@ begin
   on conflict (class_id, subject_id, school_year, term)
   do update set items = excluded.items, updated_by = excluded.updated_by, updated_at = now();
 
-  update public.grades g set max_score = (e->>'max')::numeric
+  update public.grade_scores g set max_score = (e->>'max')::numeric
     from jsonb_array_elements(v_items) e, public.students s
    where s.id = g.student_id and s.class_id = p_class_id and g.subject_id = p_subject_id
-     and g.school_year = p_year and g.term = p_term and g.assessment = e->>'key'
+     and g.school_year = p_year and g.term = p_term and g.item = e->>'key'
      and g.max_score <> (e->>'max')::numeric;
 end $$;
 
@@ -150,17 +163,17 @@ begin
       raise exception 'طالب لم يعد في هذا الفصل. حدّث الصفحة';
     end if;
     if r.score is null then
-      delete from public.grades where student_id = r.student and subject_id = p_subject_id
-        and school_year = p_year and term = p_term and assessment = r.item;
+      delete from public.grade_scores where student_id = r.student and subject_id = p_subject_id
+        and school_year = p_year and term = p_term and item = r.item;
     else
       select (e->>'max')::numeric into v_max from jsonb_array_elements(v_items) e where e->>'key' = r.item;
       if v_max is null then raise exception 'تغيّر توزيع الدرجات. حدّث الصفحة'; end if;
       v_score := round(r.score::numeric, 2);
       if v_score < 0 or v_score > v_max then raise exception 'درجة أكبر من درجة البند (%)', trim_scale(v_max); end if;
-      insert into public.grades(school_id, student_id, subject_id, teacher_id, assessment, score, max_score, school_year, term)
+      insert into public.grade_scores(school_id, student_id, subject_id, recorded_by, item, score, max_score, school_year, term)
       values (v_school, r.student, p_subject_id, (select auth.uid()), r.item, v_score, v_max, p_year, p_term)
-      on conflict (student_id, subject_id, school_year, term, assessment)
-      do update set score = excluded.score, max_score = excluded.max_score, teacher_id = excluded.teacher_id, recorded_at = now();
+      on conflict (student_id, subject_id, school_year, term, item)
+      do update set score = excluded.score, max_score = excluded.max_score, recorded_by = excluded.recorded_by, recorded_at = now();
     end if;
     v_n := v_n + 1;
   end loop;
@@ -181,9 +194,9 @@ language sql stable security definer set search_path = '' as $$
     select sh.id, s.id as student, count(g.id)::int as c, sum(g.score) as sum, max(g.recorded_at) as last
       from sh
       join public.students s on s.class_id = sh.class_id
-      left join public.grades g on g.student_id = s.id and g.subject_id = sh.subject_id
+      left join public.grade_scores g on g.student_id = s.id and g.subject_id = sh.subject_id
            and g.school_year = p_year and g.term = p_term
-           and exists (select 1 from jsonb_array_elements(sh.items) e where e->>'key' = g.assessment)
+           and exists (select 1 from jsonb_array_elements(sh.items) e where e->>'key' = g.item)
      group by sh.id, s.id
   )
   select sh.class_id, sh.subject_id, count(per.student)::int,
@@ -203,4 +216,4 @@ grant execute on function public.can_read_grade(uuid, uuid) to authenticated;
 grant execute on function public.save_grade_sheet(uuid, uuid, int, int, jsonb, boolean) to authenticated;
 grant execute on function public.save_grades(uuid, uuid, int, int, jsonb) to authenticated;
 grant execute on function public.grade_progress(int, int) to authenticated;
-grant select on public.grade_sheets, public.grades to authenticated;
+grant select on public.grade_sheets, public.grade_scores to authenticated;

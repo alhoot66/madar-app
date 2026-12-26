@@ -4,10 +4,24 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
+import {SOLO_SIGNUP_CLOSED, SOLO_SIGNUP_OPEN} from '../../lib/school-signup';
 import {teacherTheme as t} from '../../lib/theme';
 
 /** معلم بلا مدرسة (ملف 061): حساب مستقل يضيف فيه فصوله وطلابه بنفسه، ولا يحتاج موافقة أحد. */
 export default function RegisterSolo() {
+  return SOLO_SIGNUP_OPEN ? <SoloForm/> : <SignupClosed/>;
+}
+
+function SignupClosed() {
+  return (
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center'}}>
+      <h1 style={{marginTop: 0, color: t.primary}}>{SOLO_SIGNUP_CLOSED}</h1>
+      <p style={{lineHeight: 2}}>مدرستك في مدار؟ <Link href="/register-staff">سجّل باسم مدرستك</Link><br/>لديك حساب؟ <Link href="/login">تسجيل الدخول</Link></p>
+    </main>
+  );
+}
+
+function SoloForm() {
   const router = useRouter();
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const [name, setName] = useState('');

@@ -10,7 +10,6 @@ import {addStaffByName} from '../../../lib/staff-records';
 import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
 
 type Member = {user_id: string; full_name: string; role: string; active: boolean; staff_stage?: string | null; staff_duty?: string | null};
-type Invite = {id: string; full_name: string; code: string; created_at: string; expires_at: string; role: string};
 
 const card: React.CSSProperties = {background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)'};
 
@@ -22,7 +21,6 @@ export default function Teachers() {
   const [editing, setEditing] = useState<{id: string; email: string} | null>(null);
   const [notice, setNotice] = useState<{id: string; text: string; ok: boolean} | null>(null);
   const [login, setLogin] = useState<{id: string; full_name: string; email: string; password: string; isNew: boolean} | null>(null);
-  const [invites, setInvites] = useState<Invite[]>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [created, setCreated] = useState<{full_name: string; email: string; password: string} | null>(null);
@@ -33,8 +31,6 @@ export default function Teachers() {
   const [added, setAdded] = useState('');
   const girls = profile?.schools?.school_type === 'girls';
   const teacherWord = girls ? 'المعلمة' : 'المعلم';
-  const expired = (inv: Invite) => new Date(inv.expires_at).getTime() < Date.now();
-  const expiryText = (inv: Invite) => expired(inv) ? 'انتهت صلاحيته' : `صالح حتى ${new Date(inv.expires_at).toLocaleDateString('ar-SA')}`;
 
   // staff_stage من ملف 050 وstaff_duty من 052؛ قبل تنفيذهما تُقرأ القائمة بدونهما.
   async function loadMembers(): Promise<{data: Member[] | null; error: unknown}> {
@@ -45,13 +41,9 @@ export default function Teachers() {
 
   async function load() {
     const db = supabase();
-    const [m, i] = await Promise.all([
-      loadMembers(),
-      db.from('teacher_invites').select('id,full_name,code,created_at,expires_at,role').is('used_by', null).order('created_at', {ascending: false}),
-    ]);
-    if (m.error || i.error) { setError('تعذر تحميل المعلمين. تأكد من تنفيذ ملفي 004 و005 في Supabase.'); return; }
+    const m = await loadMembers();
+    if (m.error) { setError('تعذر تحميل المعلمين. تأكد من تنفيذ ملفي 004 و005 في Supabase.'); return; }
     setMembers((m.data ?? []).filter(x => x.role !== 'admin'));
-    setInvites(i.data ?? []);
     const [{data: ph}, em] = await Promise.all([db.rpc('staff_phones'), db.rpc('staff_emails')]);
     setEmails(em.error ? null : new Map(((em.data ?? []) as {user_id: string; email: string}[]).map(x => [x.user_id, x.email])));
     setPhones(new Map(((ph ?? []) as {user_id: string; phone: string}[]).map(x => [x.user_id, x.phone])));
@@ -89,12 +81,6 @@ export default function Teachers() {
     if (r.status !== 'created' || !r.temp_password) { setError(r.message || 'تعذر إنشاء الحساب'); return; }
     setCreated({full_name: name.trim(), email: email.trim().toLowerCase(), password: r.temp_password});
     setName(''); setEmail(''); setRole('teacher'); load();
-  }
-
-  async function removeInvite(id: string) {
-    if (!confirm('حذف هذه الدعوة؟ لن يعمل رمزها بعد الحذف.')) return;
-    const {error} = await supabase().from('teacher_invites').delete().eq('id', id);
-    if (error) setError('تعذر حذف الدعوة'); else load();
   }
 
   async function toggle(m: Member) {
@@ -163,7 +149,7 @@ export default function Teachers() {
       </div>
 
       <Link href="/principal/share" style={{...card, display: 'block', marginTop: 18, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
-        الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا رمز ولا بريد ←
+        الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا بريد ولا كلمة مرور ←
       </Link>
 
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
@@ -189,20 +175,6 @@ export default function Teachers() {
       <ExcelImport theme={t} girls={girls} schoolId={profile!.school_id} schoolName={profile?.schools?.name} onDone={load}/>
       <BulkStaff theme={t} girls={girls} onDone={load}/>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
-
-      {invites.length > 0 && <>
-        <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>رموز دعوة قديمة (لم تعد مستخدمة — يمكنك حذفها)</h2>
-        <div style={{display: 'grid', gap: 10}}>
-          {invites.map(inv => (
-            <div key={inv.id} style={{...card, padding: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10}}>
-              <span style={{flex: 1, minWidth: 140}}><b>{inv.full_name}</b> <small style={{color: '#4a6072'}}>({roleLabel(inv.role, girls)})</small><br/>
-                <span style={{direction: 'ltr', display: 'inline-block', fontSize: 22, letterSpacing: 4, fontWeight: 700, color: expired(inv) ? '#9fb0c0' : t.primary, textDecoration: expired(inv) ? 'line-through' : 'none'}}>{inv.code}</span><br/>
-                <small style={{color: expired(inv) ? '#a12222' : '#4a6072'}}>{expiryText(inv)}</small></span>
-              <button type="button" onClick={() => removeInvite(inv.id)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: '#a12222'}}>حذف</button>
-            </div>
-          ))}
-        </div>
-      </>}
 
       <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>الحسابات</h2>
       <div style={{display: 'grid', gap: 10}}>

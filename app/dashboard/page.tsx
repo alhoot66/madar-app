@@ -21,17 +21,6 @@ async function finishPendingRegistration(): Promise<boolean> {
   return true;
 }
 
-// إذا انضم المعلم برمز دعوة وكان التفعيل بالبريد مطلوبًا، نكمل الانضمام عند أول دخول.
-// يعيد: null إن لم توجد دعوة معلّقة، أو '' عند النجاح، أو رسالة الخطأ عند الفشل.
-async function finishPendingJoin(): Promise<string | null> {
-  let code: string | null = null;
-  try { code = localStorage.getItem('madar_pending_join'); } catch {}
-  if (!code) return null;
-  const {error} = await supabase().rpc('join_school', {p_code: code});
-  try { localStorage.removeItem('madar_pending_join'); } catch {}
-  return error ? (error.message || 'تعذر الانضمام') : '';
-}
-
 export default function Dashboard() {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<LoadedProfile | null>(null);
@@ -52,19 +41,14 @@ export default function Dashboard() {
         const {user} = s;
         if (await finishPendingRegistration()) s = await loadSession(db);
         if (s.state === 'no-school') {
-          const joinResult = await finishPendingJoin();
-          if (joinResult === '') s = await loadSession(db);
-          // فشل الانضمام بالرمز: نعيد المعلم إلى صفحة الانضمام مع السبب، لا إلى تسجيل مدرسة جديدة.
-          else if (joinResult !== null) { router.replace(`/join?error=${encodeURIComponent(joinResult)}`); return; }
-        }
-        if (s.state === 'no-school') {
           // دخل برابط المدرسة ولم يوافق عليه المدير بعد (أو انتقل اسمه إلى جوال آخر): يعود إلى صفحة اختيار الاسم.
-          if (user.is_anonymous || (IS_TEACHER_APP && readSchoolLink())) { router.replace('/s'); return; }
-          // وكيل أو مرشد سجّل من صفحة الدخول وينتظر موافقة المدير (059).
+          if (user.is_anonymous) { router.replace('/s'); return; }
+          // معلم أو وكيل أو مرشد سجّل من صفحة الدخول وينتظر موافقة المدير (059 و060).
           const {data: signup} = await db.rpc('my_staff_signup');
           if (['pending', 'rejected'].includes((signup as {status?: string} | null)?.status ?? '')) { router.replace('/register-staff'); return; }
-          // حساب بلا مدرسة: في «مدار للمعلمين» ينضم برمز الدعوة، وفي غيره يسجّل مدرسة جديدة.
-          router.replace(IS_TEACHER_APP ? '/join' : '/register'); return;
+          if (IS_TEACHER_APP && readSchoolLink()) { router.replace('/s'); return; }
+          // حساب بلا مدرسة: في «مدار للمعلمين» يختار مدرسته، وفي غيره يسجّل مدرسة جديدة.
+          router.replace(IS_TEACHER_APP ? '/register-staff' : '/register'); return;
         }
       }
       if (!active) return;

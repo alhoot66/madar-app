@@ -9,6 +9,9 @@
 4. الجوال: `cd mobile && npm install` ثم انسخ `.env.example` إلى `.env`، ثم `npx expo start`.
 5. النشر: اختبر الويب بـ `npm run build` ثم انشره على استضافة HTTPS تدعم Next.js. تطبيق الجوال يُبنى على Codemagic (انظر القسم أدناه) بالمعرّف `com.alhoot66.madar`. يتطلب نشر المتاجر حسابات مطور ومراجعات وسياسات خصوصية.
 
+## النطاق madarschool.sa
+صفحة الهبوط العامة تُعرض من مشروع الإدارة (`madar-admin`) عند الطلب على `madarschool.sa` أو `www.madarschool.sa`. برنامج الإدارة يبقى على `manager.madarschool.sa`، وبرنامج المعلمين على `teacher.madarschool.sa`. النطاق `admin.madarschool.sa` محجوز ولا يُربط من صفحة الهبوط. الروابط في `lib/sites.ts`. بعد ربط النطاق حدّث في Vercel: `NEXT_PUBLIC_ADMIN_WEB=https://manager.madarschool.sa` و`NEXT_PUBLIC_TEACHER_WEB=https://teacher.madarschool.sa` حتى تشير روابط المدارس واستعادة كلمة المرور إلى النطاق الجديد.
+
 ## الأنظمة المدعومة وطريقة الاستخدام
 - **Android وiOS/iPadOS:** تطبيق Expo الأصلي؛ استخدم أوامر Expo أعلاه للتطوير، واضبط معرفات التطبيق وEAS قبل إنشاء نسخ التوزيع.
 - **Windows وmacOS:** برنامج سطح مكتب أصلي مبني بـ Tauri (`.dmg` للماك و`.exe` للويندوز). انظر قسم «برنامج سطح المكتب» أدناه. ويبقى تثبيت نسخة الويب PWA من المتصفح خيارًا متاحًا.

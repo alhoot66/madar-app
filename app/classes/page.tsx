@@ -5,7 +5,8 @@ import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {loadVisibleClasses} from '../../lib/my-classes';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome, isManager} from '../../lib/roles';
+import {HomeLink} from '../_components/HomeLink';
 
 type ClassRow = {id: string; name: string; stage: string};
 
@@ -64,6 +65,7 @@ export default function Classes() {
 
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>{canManage ? 'الفصول' : 'فصولي'}</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
@@ -91,7 +93,7 @@ export default function Classes() {
       </form>}
       {!canManage && error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
-      <Link href="/dashboard" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

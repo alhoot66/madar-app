@@ -3,7 +3,8 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome} from '../../lib/roles';
+import {HomeLink} from '../_components/HomeLink';
 import {currentUserId} from '../../lib/session';
 import {currentYearTerm, gradeError, loadMyPairs, type Pair, type Progress} from '../../lib/grades';
 import {TermPicker} from '../_components/grades/TermPicker';
@@ -48,6 +49,7 @@ export default function GradesPage() {
   const girls = profile?.schools?.school_type === 'girls';
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0, fontSize: 24}}>الدرجات والكشوف</h1>
         <p style={{margin: '6px 0 0'}}>اختر المادة والفصل لرصد الدرجات أو طباعة الكشف</p>
@@ -68,7 +70,7 @@ export default function GradesPage() {
           );
         })}
       </div>
-      <Link href={isManager(profile?.role) ? '/principal' : '/teacher'} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 24, textAlign: 'center', color: t.primary, fontWeight: 700}}>رجوع</Link>
     </main>
   );
 }

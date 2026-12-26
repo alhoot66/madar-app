@@ -32,9 +32,10 @@ export function PendingJoinsNotice({girls}: {girls: boolean}) {
   const {rows} = usePendingJoins<Req>('pending_joins');
   const {rows: staff} = usePendingJoins<StaffReq>('pending_staff_joins');
   const {rows: signups} = usePendingJoins<Signup>('pending_staff_signups');
-  const office = staff.length + signups.length;
+  const teachers = rows.length + signups.filter(r => r.role === 'teacher').length;
+  const office = staff.length + signups.filter(r => r.role !== 'teacher').length;
   return <>
-    {rows.length > 0 && <Notice text={`${girls ? 'معلمات ينتظرن موافقتك' : 'معلمون ينتظرون موافقتك'}: ${rows.length}`}/>}
+    {teachers > 0 && <Notice text={`${girls ? 'معلمات ينتظرن موافقتك' : 'معلمون ينتظرون موافقتك'}: ${teachers}`}/>}
     {office > 0 && <Notice text={`طلبات دخول من الإدارة تنتظر موافقتك: ${office}`}/>}
   </>;
 }
@@ -140,41 +141,80 @@ export function StaffJoinRequests({girls, onChange}: {girls: boolean; onChange: 
   );
 }
 
-/** من سجّل نفسه وكيلًا أو مرشدًا من صفحة الدخول (059). كل طلب وحده، وبالبيانات الظاهرة للمدير. */
-export function StaffSignupRequests({girls}: {girls: boolean}) {
+type Unlinked = {user_id: string; full_name: string};
+const NEW = 'new'; // المعلم ليس من الأسماء المضافة
+const norm = (n: string) => n.trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+
+/** من سجّل نفسه من صفحة الدخول: المعلم (060)، والوكيل والمرشد (059). كل طلب وحده، وبالبيانات الظاهرة للمدير. */
+export function StaffSignupRequests({girls, onChange}: {girls: boolean; onChange: () => void}) {
   const {rows, load} = usePendingJoins<Signup>('pending_staff_signups');
+  const [records, setRecords] = useState<Unlinked[]>([]); // معلمون مضافون بالاسم ولم يدخلوا بعد
+  const [pick, setPick] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const label = (r: Signup) => roleLabel(r.role, girls, r.stage, r.duty);
+  const teachers = rows.filter(r => r.role === 'teacher');
+  const office = rows.filter(r => r.role !== 'teacher');
+
+  const hasTeachers = teachers.length > 0;
+  const loadRecords = useCallback(async () => {
+    const {data} = await supabase().from('profiles').select('user_id,full_name').eq('role', 'teacher').eq('no_account', true).order('full_name');
+    setRecords(data ?? []);
+  }, []);
+  useEffect(() => { if (hasTeachers) loadRecords(); }, [hasTeachers, loadRecords]);
+
+  /** اختيار المدير، وإلا الاسم المطابق إن وُجد. الفارغ يعني أن المدير لم يحدد بعد. */
+  const chosen = (r: Signup) => pick[r.user_id] ?? (records.length === 0 ? NEW : records.find(x => norm(x.full_name) === norm(r.full_name))?.user_id ?? '');
 
   async function decide(r: Signup, approve: boolean) {
-    if (approve && !confirm(`${r.full_name}\nنوع الحساب: ${label(r)}\nالبريد: ${r.email}\nرقم الطلب: ${r.num}\n\nبعد الموافقة يرى بيانات المدرسة كلها. هل تأكدت من رقم الطلب مع صاحب الاسم؟`)) return;
+    const teacher = r.role === 'teacher';
+    const c = teacher ? chosen(r) : NEW;
+    if (approve && !c) { setMsg(''); setError(`اختر أولًا من القائمة: من هو ${r.full_name} في مدرستك؟`); return; }
+    const record = c === NEW ? undefined : records.find(x => x.user_id === c);
+    if (approve && !confirm(`${r.full_name}\nنوع الحساب: ${label(r)}\nالبريد: ${r.email}\nرقم الطلب: ${r.num}\n${record ? `الاسم في المدرسة: ${record.full_name}\n` : ''}\n${teacher ? 'بعد الموافقة يرى طلاب فصوله.' : 'بعد الموافقة يرى بيانات المدرسة كلها.'} هل تأكدت من رقم الطلب مع صاحب الاسم؟`)) return;
     setBusy(true); setMsg(''); setError('');
-    const {data, error} = await supabase().rpc('decide_staff_signup', {p_user_id: r.user_id, p_approve: approve, p_full_name: r.full_name, p_num: r.num, p_role: r.role, p_stage: r.stage, p_duty: r.duty});
+    const {data, error} = await supabase().rpc('decide_staff_signup', {p_user_id: r.user_id, p_approve: approve, p_full_name: r.full_name, p_num: r.num, p_role: r.role, p_stage: r.stage, p_duty: r.duty, ...(record ? {p_record: record.user_id} : {})});
     setBusy(false);
     if (error) setError(linkError(error));
     else setMsg(!data ? 'تغيّر الطلب قبل قرارك. راجع القائمة.' : approve ? `تمت الموافقة على ${r.full_name} (${label(r)}).` : 'تم الرفض.');
-    load();
+    load(); loadRecords(); onChange();
   }
 
   if (rows.length === 0 && !msg && !error) return null;
+  const row = (r: Signup) => (
+    <div key={r.user_id} style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, background: 'var(--d-bg)'}}>
+      <span style={{flex: 1, minWidth: 180}}><b>{r.full_name}</b><br/><b style={{color: 'var(--d-main)'}}>{label(r)}</b> <small style={{color: '#64748b'}}>رقم الطلب {r.num}</small>
+        <br/><small dir="ltr" style={{color: '#64748b', wordBreak: 'break-all'}}>{r.email}</small></span>
+      <button type="button" disabled={busy} onClick={() => decide(r, true)} style={btn}>موافقة</button>
+      <button type="button" disabled={busy} onClick={() => decide(r, false)} style={{...btn, background: 'white', color: '#a12222', border: '1px solid #cbd5e1'}}>رفض</button>
+      {r.role === 'teacher' && records.length > 0 && (
+        <label style={{flexBasis: '100%', fontSize: 14, color: '#475569'}}>{girls ? 'اسمها في المدرسة (ليصلها جدولها وفصولها)' : 'اسمه في المدرسة (ليصله جدوله وفصوله)'}
+          <select value={chosen(r)} onChange={e => { setPick({...pick, [r.user_id]: e.target.value}); setError(''); }} style={{display: 'block', width: '100%', minHeight: 44, marginTop: 4, padding: '0 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'white', fontFamily: 'inherit', fontSize: 15}}>
+            <option value="">اختر الاسم</option>
+            <option value={NEW}>{girls ? 'معلمة جديدة ليست في القائمة' : 'معلم جديد ليس في القائمة'}</option>
+            {records.map(x => <option key={x.user_id} value={x.user_id}>{x.full_name}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+  const h2: React.CSSProperties = {color: 'var(--d-side)', margin: '0 0 6px', fontSize: 19};
+  const hint: React.CSSProperties = {color: '#64748b', margin: '0 0 14px'};
   return (
-    <section style={{...card, maxWidth: 700, margin: '16px auto 0', padding: 24, boxSizing: 'border-box'}}>
-      <h2 style={{color: 'var(--d-side)', margin: '0 0 6px', fontSize: 19}}>{girls ? 'وكيلات وموجهات سجّلن من صفحة الدخول' : 'وكلاء ومرشدون سجّلوا من صفحة الدخول'}</h2>
-      {rows.length > 0 && <p style={{color: '#64748b', margin: '0 0 14px'}}>هذه الحسابات ترى المدرسة كلها. اسأل صاحب الاسم عن رقم الطلب الظاهر عنده قبل الموافقة، وارفض من لا تعرفه.</p>}
-      <div style={{display: 'grid', gap: 10}}>
-        {rows.map(r => (
-          <div key={r.user_id} style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, background: 'var(--d-bg)'}}>
-            <span style={{flex: 1, minWidth: 180}}><b>{r.full_name}</b><br/><b style={{color: 'var(--d-main)'}}>{label(r)}</b> <small style={{color: '#64748b'}}>رقم الطلب {r.num}</small>
-              <br/><small dir="ltr" style={{color: '#64748b', wordBreak: 'break-all'}}>{r.email}</small></span>
-            <button type="button" disabled={busy} onClick={() => decide(r, true)} style={btn}>موافقة</button>
-            <button type="button" disabled={busy} onClick={() => decide(r, false)} style={{...btn, background: 'white', color: '#a12222', border: '1px solid #cbd5e1'}}>رفض</button>
-          </div>
-        ))}
-      </div>
-      {msg && <p role="status" style={{color: '#166534', fontWeight: 700, margin: '12px 0 0'}}>{msg}</p>}
-      {error && <p role="alert" style={{color: '#a12222', margin: '12px 0 0'}}>{error}</p>}
+    <section style={{...card, maxWidth: 700, margin: '16px auto 0', padding: 24, boxSizing: 'border-box', display: 'grid', gap: 18}}>
+      {teachers.length > 0 && <div>
+        <h2 style={h2}>{girls ? 'معلمات سجّلن من صفحة الدخول' : 'معلمون سجّلوا من صفحة الدخول'}</h2>
+        <p style={hint}>اسأل صاحب الاسم عن رقم الطلب الظاهر عنده قبل الموافقة، وارفض من لا تعرفه.</p>
+        <div style={{display: 'grid', gap: 10}}>{teachers.map(row)}</div>
+      </div>}
+      {office.length > 0 && <div>
+        <h2 style={h2}>{girls ? 'وكيلات وموجهات سجّلن من صفحة الدخول' : 'وكلاء ومرشدون سجّلوا من صفحة الدخول'}</h2>
+        <p style={hint}>هذه الحسابات ترى المدرسة كلها. اسأل صاحب الاسم عن رقم الطلب الظاهر عنده قبل الموافقة، وارفض من لا تعرفه.</p>
+        <div style={{display: 'grid', gap: 10}}>{office.map(row)}</div>
+      </div>}
+      {msg && <p role="status" style={{color: '#166534', fontWeight: 700, margin: 0}}>{msg}</p>}
+      {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
     </section>
   );
 }

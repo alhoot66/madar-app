@@ -28,7 +28,7 @@ function Share({girls, school}: {girls: boolean; school: string}) {
   useEffect(() => { load(); }, [load]);
 
   const link = info ? buildSchoolLink(info.token) : '';
-  const text = `السلام عليكم\nرابط مدار لتحضير الطلاب في ${school}:\n${link}\n\nافتح الرابط من جوالك واضغط على اسمك. لا يحتاج رمزًا ولا كلمة مرور.\nاحفظ الرابط، فمنه تدخل كل يوم، ولا ترسله خارج المدرسة.`;
+  const text = `السلام عليكم\nرابط مدار لتحضير الطلاب في ${school}:\n${link}\n\nافتح الرابط من جوالك واضغط على اسمك. لا يحتاج كلمة مرور.\nاحفظ الرابط، فمنه تدخل كل يوم، ولا ترسله خارج المدرسة.`;
   async function copy() {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); }
     catch { setError('تعذر النسخ. انسخ الرابط يدويًا.'); }
@@ -44,7 +44,7 @@ function Share({girls, school}: {girls: boolean; school: string}) {
     <>
       <div style={{maxWidth: 700, margin: '16px auto 0', background: 'white', padding: 30, borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)', textAlign: 'center', boxSizing: 'border-box'}}>
         <h2 style={{color: 'var(--d-side)', margin: '0 0 10px'}}>مشاركة بوابة مدار</h2>
-        <p style={{color: '#64748b', fontSize: 14, margin: '0 0 20px'}}>أرسل الرابط في {girls ? 'مجموعة المعلمات. كل معلمة تضغط على اسمها' : 'مجموعة المعلمين. كل معلم يضغط على اسمه'}، ثم توافق أنت بالأسفل مرة واحدة. بلا رمز ولا كلمة مرور.</p>
+        <p style={{color: '#64748b', fontSize: 14, margin: '0 0 20px'}}>أرسل الرابط في {girls ? 'مجموعة المعلمات. كل معلمة تضغط على اسمها' : 'مجموعة المعلمين. كل معلم يضغط على اسمه'}، ثم توافق أنت بالأسفل مرة واحدة. بلا كلمة مرور.</p>
         <div style={{display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 12}}>
           <input readOnly value={link} onFocus={e => e.target.select()} aria-label="رابط المدرسة"
             style={{flex: 1, minWidth: 200, padding: 12, border: '1px solid #cbd5e1', borderRadius: 8, textAlign: 'left', direction: 'ltr', fontSize: 15}}/>
@@ -64,7 +64,7 @@ function Share({girls, school}: {girls: boolean; school: string}) {
           {info && <button type="button" onClick={renew} style={{...btn, background: 'white', color: '#475569', border: '1px solid #cbd5e1'}}>تغيير الرابط</button>}
         </div>
       </div>
-      <StaffSignupRequests girls={girls}/>
+      <StaffSignupRequests girls={girls} onChange={() => load()}/>
       <StaffShare girls={girls} school={school}/>
       {info && <JoinRequests girls={girls} onChange={() => load()}/>}
     </>

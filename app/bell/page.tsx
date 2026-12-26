@@ -4,13 +4,15 @@ import Link from 'next/link';
 import {useSchool} from '../../lib/useSchool';
 import {activeStages, useBell} from '../../lib/bell';
 import {BellBoard} from '../_components/BellBoard';
+import {HomeLink} from '../_components/HomeLink';
+import {appHome} from '../../lib/roles';
 
 const STAGE_KEY = 'madar_bell_stage';
 
 // «جرس الفصل»: يُفتح على جهاز الفصل أو جهاز المعلم، فيرنّ الجرس بصوت عالٍ عند بداية ونهاية كل حصة وفسحة
 // حسب الأوقات التي ضبطتها الإدارة في «الجرس المدرسي».
 export default function ClassBell() {
-  const {ready, theme: t} = useSchool();
+  const {ready, profile, theme: t} = useSchool();
   const {settings, loaded} = useBell();
   const stages = activeStages(settings);
   const [stage, setStage] = useState('');
@@ -22,6 +24,7 @@ export default function ClassBell() {
   if (!ready || !loaded) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   return (
     <main style={{maxWidth: 820, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>جرس الفصل</h1>
         <p style={{margin: '6px 0 0'}}>اضغط «تشغيل الجرس» واترك هذه الصفحة مفتوحة والسماعة مرتفعة، فيرنّ الجرس عند بداية ونهاية كل حصة وفسحة.</p>
@@ -36,7 +39,7 @@ export default function ClassBell() {
         </label>
       )}
       <BellBoard theme={t} settings={settings} stageFilter={shown || undefined}/>
-      <Link href="/dashboard" style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${t.primary}`, borderRadius: 14, color: t.primary, textDecoration: 'none', fontWeight: 700}}>العودة إلى الرئيسية</Link>
+      <Link href={appHome(profile?.role)} style={{display: 'block', marginTop: 24, padding: 14, textAlign: 'center', border: `1.5px solid ${t.primary}`, borderRadius: 14, color: t.primary, textDecoration: 'none', fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

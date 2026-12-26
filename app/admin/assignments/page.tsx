@@ -40,7 +40,7 @@ export default function Assignments() {
     setClasses(c.data ?? []);
     setSubjects(s.data ?? []);
     setAssignments(a.data ?? []);
-    // من أُضيف برمز دعوة ولم ينضم بعد، وليس له اسم في التوزيع: نعرض زرًا لإضافته بالاسم.
+    // من أُضيف قديمًا برمز دعوة ولم ينضم، وليس له اسم في التوزيع: نعرض زرًا لإضافته بالاسم.
     const inv = await db.from('teacher_invites').select('full_name,role').is('used_by', null);
     const norm = (n: string) => n.trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const have = new Set((m.data ?? []).map(x => norm(x.full_name)));
@@ -146,14 +146,14 @@ export default function Assignments() {
       {classes.length === 0 && <p style={{color: '#4a6072'}}>أضف الفصول أولًا من صفحة <Link href="/classes" style={{color: t.primary}}>الفصول والطلاب</Link>.</p>}
       {invited.length > 0 && (
         <section style={{...card, padding: 16, display: 'grid', gap: 10, marginBottom: 12, border: `2px solid ${t.primary}`}}>
-          <b>{invited.length} {girls ? 'معلمة أُضيفت' : 'معلم أُضيفوا'} برمز دعوة ولم {girls ? 'ينضممن' : 'ينضموا'} بعد</b>
+          <b>{girls ? 'معلمات' : 'معلمون'} لم {girls ? 'تُضَف أسماؤهن' : 'تُضَف أسماؤهم'} إلى التوزيع بعد: {invited.length}</b>
           <small style={{color: '#4a6072'}}>{invited.join('، ')}</small>
           <button type="button" disabled={busy} onClick={() => addNames(invited)} style={{...smallBtn, justifySelf: 'start', border: 0, background: t.primary, color: 'white'}}>أضفهم للتوزيع والجدول الآن</button>
         </section>
       )}
       <section style={{...card, padding: 16, display: 'grid', gap: 10, marginBottom: 12}}>
         <b>إضافة {girls ? 'معلمات' : 'معلمين'} بالاسم فقط</b>
-        <small style={{color: '#4a6072'}}>بدون حساب ولا رمز دعوة، لبناء التوزيع والجدول الآن. اكتب اسمًا في كل سطر. وحين {girls ? 'تنضم المعلمة' : 'ينضم المعلم'} لاحقًا بالاسم نفسه ينتقل إليه إسناده وجدوله تلقائيًا.</small>
+        <small style={{color: '#4a6072'}}>بدون حساب، لبناء التوزيع والجدول الآن. اكتب اسمًا في كل سطر. وحين {girls ? 'تنضم المعلمة' : 'ينضم المعلم'} لاحقًا بالاسم نفسه ينتقل إليه إسناده وجدوله تلقائيًا.</small>
         <textarea rows={4} placeholder={'مثال:\nسالم زبران الحارثي\nبريك محمد بريك القرني'} value={names} onChange={e => setNames(e.target.value)} style={{...input, resize: 'vertical'}}/>
         <button type="button" disabled={busy} onClick={() => addNames()} style={{...smallBtn, justifySelf: 'start', border: 0, background: t.primary, color: 'white'}}>إضافة الأسماء</button>
       </section>

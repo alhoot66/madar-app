@@ -239,7 +239,7 @@ function ClassStudents() {
         </details>
       )}
 
-      <Link href="/classes" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الفصول</Link>
+      <Link href="/classes?list=1" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى الفصول</Link>
 
       {commentFor && <StudentComment student={commentFor} theme={t} onClose={() => setCommentFor(null)}/>}
 

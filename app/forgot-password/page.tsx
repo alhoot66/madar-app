@@ -33,11 +33,11 @@ export default function ForgotPassword() {
       {sent
         ? <p role="status" style={{lineHeight: 1.9}}>إن كان هذا البريد مسجّلًا فسيصلك رابط لاختيار كلمة مرور جديدة. افتح بريدك، وابحث في الرسائل غير المرغوبة إن لم تجده.</p>
         : <form onSubmit={submit} style={{display: 'grid', gap: 12}}>
-            <label>البريد الإلكتروني<input type="text" inputMode="email" required dir="ltr" autoComplete="email" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} style={{width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/></label>
+            <label>البريد الإلكتروني أو رقم الدخول<input type="text" inputMode="email" required dir="ltr" autoComplete="username" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} style={{width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/></label>
             {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
             <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإرسال...' : 'أرسل الرابط'}</button>
           </form>}
-      <p style={{color: '#4a6072', lineHeight: 1.9}}>تدخل برقم وليس ببريد؟ اطلب كلمة مرور جديدة من مدير المدرسة.</p>
+      {!error && <p style={{color: '#4a6072', lineHeight: 1.9}}>تدخل برقم وليس ببريد؟ اطلب كلمة مرور جديدة من مدير المدرسة.</p>}
       {IS_TEACHER_APP && <p style={{color: '#4a6072', lineHeight: 1.9}}>تدخل باختيار اسمك؟ لا تحتاج كلمة مرور، افتح رابط مدرستك.</p>}
       <Link href="/login" style={{display: 'block', marginTop: 16, color: t.primary, fontWeight: 700}}>العودة إلى الدخول</Link>
     </main>

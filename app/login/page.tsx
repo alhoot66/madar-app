@@ -6,6 +6,7 @@ import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {readSchoolLink} from '../../lib/school-link';
+import {ContactLine} from '../_components/ContactButton';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // شاشة الدخول كما صممها المستخدم (2026-12-20): شعارات الوزارة يمين، إدارة التعليم وسط، الرؤية يسار.
@@ -74,6 +75,7 @@ export default function Login() {
               : <>{IS_PRINCIPAL_APP ? 'وكيل أو مرشد؟' : 'معلم أو وكيل أو مرشد؟'} <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>سجّل حسابك</Link>
                 {SCHOOL_SIGNUP_OPEN && <><br/>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}</>}
           </p>
+          <ContactLine color={C.main}/>
         </div>
 
         <div style={{textAlign: 'center', padding: 14, background: C.soft, borderTop: `1px solid ${C.line}`, fontSize: 12, color: C.muted, lineHeight: 1.8}}>

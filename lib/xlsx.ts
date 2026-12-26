@@ -97,15 +97,19 @@ function zipStore(files: {name: string; data: Uint8Array}[]): Uint8Array {
   return concat([...locals, centralDir, end]);
 }
 
-/** يبني ملف xlsx بورقة واحدة ونصوص فقط (حتى لا يحوّل Excel رقم الهوية إلى رقم). */
-export function buildXlsx(rows: string[][], sheetName = 'المعلمون'): Uint8Array {
+/**
+ * يبني ملف xlsx بورقة واحدة. النص يبقى نصًا (حتى لا يحوّل Excel رقم الهوية إلى رقم)، والرقم يُكتب رقمًا يقبل الجمع.
+ * widths: عرض الأعمدة، ومعها تُفتح الورقة من اليمين إلى اليسار.
+ */
+export function buildXlsx(rows: (string | number)[][], sheetName = 'المعلمون', widths?: number[]): Uint8Array {
   const enc = new TextEncoder();
   const sheetRows = rows.map((r, ri) => {
-    const cells = r.map((v, ci) => `<c r="${colLetter(ci)}${ri + 1}" t="inlineStr"><is><t>${xmlEscape(v)}</t></is></c>`).join('');
+    const cells = r.map((v, ci) => typeof v === 'number' ? `<c r="${colLetter(ci)}${ri + 1}"><v>${v}</v></c>` : `<c r="${colLetter(ci)}${ri + 1}" t="inlineStr"><is><t>${xmlEscape(v)}</t></is></c>`).join('');
     return `<row r="${ri + 1}">${cells}</row>`;
   }).join('');
+  const view = widths ? `<sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${view}<sheetData>${sheetRows}</sheetData></worksheet>`;
   const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEscape(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
   const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -123,8 +127,8 @@ export function buildXlsx(rows: string[][], sheetName = 'المعلمون'): Uin
   ]);
 }
 
-export function downloadXlsx(filename: string, rows: string[][], sheetName?: string) {
-  const bytes = buildXlsx(rows, sheetName);
+export function downloadXlsx(filename: string, rows: (string | number)[][], sheetName?: string, widths?: number[]) {
+  const bytes = buildXlsx(rows, sheetName, widths);
   const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

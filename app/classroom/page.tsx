@@ -14,6 +14,7 @@ import {
   cacheRoom, fitSeats, flushRoom, loadRoom, localRead, localWrite, newId, pendingRoom, pointKey, push, readRoom, rollDay, shortNames,
   type Note, type Room, type Seats, type Student,
 } from '../../lib/classroom';
+import {ClassBehavior} from '../_components/ClassBehavior';
 import {SeatsTool} from './SeatsTool';
 import {PointsTool} from './PointsTool';
 import {PickerTool} from './PickerTool';
@@ -25,6 +26,7 @@ import {card, lightBtn, MUTED, type Tools} from './ui';
 const TABS = [
   {id: 'seats', icon: '🪑', label: 'المقاعد'},
   {id: 'points', icon: '⭐', label: 'المشاركة'},
+  {id: 'behavior', icon: '⚖️', label: 'السلوك'},
   {id: 'pick', icon: '🎲', label: 'اختيار عشوائي'},
   {id: 'timer', icon: '⏱️', label: 'المؤقت'},
   {id: 'groups', icon: '👥', label: 'المجموعات'},
@@ -238,9 +240,9 @@ export default function ClassroomPage() {
       {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك.</p>}
 
       {classId && (
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
           {TABS.map(x => (
-            <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 62, padding: 4, fontSize: 14}}>
+            <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 66, padding: 3, fontSize: 13.5}}>
               <span aria-hidden="true" style={{display: 'block', fontSize: 20}}>{x.icon}</span>
               {x.id === 'timer' && timer.running ? <span style={{direction: 'ltr', display: 'inline-block'}}>{clock(timer.left)}</span> : x.id === 'timer' && timer.done ? 'انتهى الوقت' : x.label}
             </button>
@@ -255,6 +257,7 @@ export default function ClassroomPage() {
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}
           {tab === 'points' && <PointsTool tools={tools}/>}
+          {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b><ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
           {tab === 'pick' && <PickerTool key={classId} tools={tools}/>}
           {tab === 'groups' && <GroupsTool key={classId} tools={tools}/>}
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}

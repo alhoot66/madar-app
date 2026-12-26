@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
+import {SCHOOL_SIGNUP_OPEN} from '../../lib/school-signup';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
@@ -71,7 +72,7 @@ export default function Login() {
                 ? <>بلا بريد ولا كلمة مرور: <Link href="/s" style={{color: C.main, fontWeight: 700}}>ادخل باختيار اسمك</Link></>
                 : 'ليس لديك بريد؟ افتح رابط مدرستك الذي أرسلته لك الإدارة، واختر اسمك.'
               : <>{IS_PRINCIPAL_APP ? 'وكيل أو مرشد؟' : 'معلم أو وكيل أو مرشد؟'} <Link href="/register-staff" style={{color: C.main, fontWeight: 700}}>سجّل حسابك</Link>
-                <br/>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}
+                {SCHOOL_SIGNUP_OPEN && <><br/>مدرسة جديدة؟ <Link href="/register" style={{color: C.main, fontWeight: 700}}>سجّل مدرستك</Link></>}</>}
           </p>
         </div>
 

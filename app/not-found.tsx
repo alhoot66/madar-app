@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 /** صفحة 404 عربية بدل رسالة Next.js الإنجليزية. */
 export default function NotFound() {
   return (
-    <main style={{maxWidth: 460, margin: '10vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center', color: '#0b2c3d'}}>
+    <main style={{maxWidth: 460, margin: '10vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center', color: '#0b2c3d', width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={LOGO_SRC} alt="شعار مدار" style={{height: 90, maxWidth: '100%', objectFit: 'contain', borderRadius: 10}}/>
       <p style={{margin: '12px 0 0', fontSize: 13, color: '#334155'}}>نظام مدرسي مستقل</p>

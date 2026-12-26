@@ -48,7 +48,7 @@ export default function RegisterSolo() {
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const label: React.CSSProperties = {fontWeight: 700, fontSize: 15};
   return (
-    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18}}>
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
       <AuthBrand title="تسجيل معلم بدون مدرسة" subtitle="تدخل مباشرة، وتضيف فصولك وطلابك بنفسك، ولا يراها غيرك. تجد فصلًا تجريبيًا جاهزًا بأسماء غير حقيقية لتجرب عليه."/>
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
         <fieldset style={{border: 0, padding: 0, margin: 0}}>

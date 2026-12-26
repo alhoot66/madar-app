@@ -17,11 +17,11 @@ export default function Register() {
 
 function SignupClosed() {
   return (
-    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center'}}>
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center', width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
       <AuthBrand title="تسجيل مدرسة جديدة"/>
       <p style={{lineHeight: 1.9}}>{SCHOOL_SIGNUP_CLOSED} المدارس المسجلة تعمل كما هي.</p>
-      <p>وكيل أو مرشد في مدرسة مسجلة؟ <Link href="/register-staff">سجّل حسابك</Link></p>
-      <p><Link href="/login">تسجيل الدخول</Link></p>
+      <p>وكيل أو مرشد في مدرسة مسجلة؟ <Link href="/register-staff" style={{color: principalTheme.primary, fontWeight: 700}}>سجّل حسابك</Link></p>
+      <p><Link href="/login" style={{color: principalTheme.primary, fontWeight: 700}}>تسجيل الدخول</Link></p>
     </main>
   );
 }
@@ -69,7 +69,7 @@ function RegisterForm() {
   }
 
   return (
-    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18}}>
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
       <AuthBrand title="تسجيل مدرسة جديدة" subtitle="جميع الحقول مطلوبة. من يسجّل المدرسة يصبح مديرها في التطبيق."/>
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
         <fieldset style={{border: 0, padding: 0, margin: 0}}>

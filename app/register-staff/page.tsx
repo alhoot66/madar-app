@@ -98,7 +98,7 @@ export default function RegisterStaff() {
 
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const label: React.CSSProperties = {fontWeight: 700, fontSize: 15};
-  const box: React.CSSProperties = {maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18};
+  const box: React.CSSProperties = {maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, width: 'calc(100% - 32px)', boxSizing: 'border-box'};
   const textBtn: React.CSSProperties = {background: 'none', border: 0, padding: 0, color: t.primary, fontFamily: 'inherit', fontSize: 15, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer'};
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;

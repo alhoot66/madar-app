@@ -39,7 +39,7 @@ export default function ResetPassword() {
 
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16, direction: 'ltr'};
   return (
-    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18, color: t.primary}}>
+    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18, color: t.primary, width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
       <AuthBrand title="كلمة مرور جديدة"/>
       {state === 'loading' && <p>جارٍ التحميل...</p>}
       {state === 'invalid' && <><p role="alert">الرابط غير صالح أو انتهت مدته.</p><Link href="/forgot-password" style={{color: t.primary, fontWeight: 700}}>اطلب رابطًا جديدًا</Link></>}

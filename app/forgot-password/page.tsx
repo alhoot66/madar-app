@@ -29,7 +29,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18, color: t.primary}}>
+    <main style={{maxWidth: 420, margin: '8vh auto', padding: 24, background: 'white', borderRadius: 18, color: t.primary, width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
       <AuthBrand title="نسيت كلمة المرور"/>
       {sent
         ? <p role="status" style={{lineHeight: 1.9}}>إن كان هذا البريد مسجّلًا فسيصلك رابط لاختيار كلمة مرور جديدة. افتح بريدك، وابحث في الرسائل غير المرغوبة إن لم تجده.</p>

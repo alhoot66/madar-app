@@ -7,9 +7,10 @@ import {roleLabel} from '../../lib/roles';
 
 type Req = {id: string; full_name: string; num: number; created_at: string; replaces: boolean; rivals: number};
 type StaffReq = Req & {role: string; stage: string | null; duty: string | null};
+type Signup = {user_id: string; full_name: string; email: string; role: string; stage: string | null; duty: string | null; num: number};
 
 /** الطلبات المعلقة من رابط المدرسة، تتحدث كل 10 ثوانٍ ما دامت الصفحة ظاهرة. */
-function usePendingJoins<T extends Req>(rpc: 'pending_joins' | 'pending_staff_joins') {
+function usePendingJoins<T extends Req | Signup>(rpc: 'pending_joins' | 'pending_staff_joins' | 'pending_staff_signups') {
   const [rows, setRows] = useState<T[]>([]);
   const load = useCallback(async () => {
     const {data, error} = await supabase().rpc(rpc);
@@ -30,9 +31,11 @@ const btn: React.CSSProperties = {minHeight: 44, padding: '0 18px', borderRadius
 export function PendingJoinsNotice({girls}: {girls: boolean}) {
   const {rows} = usePendingJoins<Req>('pending_joins');
   const {rows: staff} = usePendingJoins<StaffReq>('pending_staff_joins');
+  const {rows: signups} = usePendingJoins<Signup>('pending_staff_signups');
+  const office = staff.length + signups.length;
   return <>
     {rows.length > 0 && <Notice text={`${girls ? 'معلمات ينتظرن موافقتك' : 'معلمون ينتظرون موافقتك'}: ${rows.length}`}/>}
-    {staff.length > 0 && <Notice text={`طلبات دخول من الإدارة تنتظر موافقتك: ${staff.length}`}/>}
+    {office > 0 && <Notice text={`طلبات دخول من الإدارة تنتظر موافقتك: ${office}`}/>}
   </>;
 }
 
@@ -128,6 +131,45 @@ export function StaffJoinRequests({girls, onChange}: {girls: boolean; onChange: 
             </span>
             <button type="button" disabled={busy} onClick={() => approve(r)} style={btn}>موافقة</button>
             <button type="button" disabled={busy} onClick={() => reject(r)} style={{...btn, background: 'white', color: '#a12222', border: '1px solid #cbd5e1'}}>رفض</button>
+          </div>
+        ))}
+      </div>
+      {msg && <p role="status" style={{color: '#166534', fontWeight: 700, margin: '12px 0 0'}}>{msg}</p>}
+      {error && <p role="alert" style={{color: '#a12222', margin: '12px 0 0'}}>{error}</p>}
+    </section>
+  );
+}
+
+/** من سجّل نفسه وكيلًا أو مرشدًا من صفحة الدخول (059). كل طلب وحده، وبالبيانات الظاهرة للمدير. */
+export function StaffSignupRequests({girls}: {girls: boolean}) {
+  const {rows, load} = usePendingJoins<Signup>('pending_staff_signups');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const label = (r: Signup) => roleLabel(r.role, girls, r.stage, r.duty);
+
+  async function decide(r: Signup, approve: boolean) {
+    if (approve && !confirm(`${r.full_name}\nنوع الحساب: ${label(r)}\nالبريد: ${r.email}\nرقم الطلب: ${r.num}\n\nبعد الموافقة يرى بيانات المدرسة كلها. هل تأكدت من رقم الطلب مع صاحب الاسم؟`)) return;
+    setBusy(true); setMsg(''); setError('');
+    const {data, error} = await supabase().rpc('decide_staff_signup', {p_user_id: r.user_id, p_approve: approve, p_full_name: r.full_name, p_num: r.num, p_role: r.role, p_stage: r.stage, p_duty: r.duty});
+    setBusy(false);
+    if (error) setError(linkError(error));
+    else setMsg(!data ? 'تغيّر الطلب قبل قرارك. راجع القائمة.' : approve ? `تمت الموافقة على ${r.full_name} (${label(r)}).` : 'تم الرفض.');
+    load();
+  }
+
+  if (rows.length === 0 && !msg && !error) return null;
+  return (
+    <section style={{...card, maxWidth: 700, margin: '16px auto 0', padding: 24, boxSizing: 'border-box'}}>
+      <h2 style={{color: 'var(--d-side)', margin: '0 0 6px', fontSize: 19}}>{girls ? 'وكيلات وموجهات سجّلن من صفحة الدخول' : 'وكلاء ومرشدون سجّلوا من صفحة الدخول'}</h2>
+      {rows.length > 0 && <p style={{color: '#64748b', margin: '0 0 14px'}}>هذه الحسابات ترى المدرسة كلها. اسأل صاحب الاسم عن رقم الطلب الظاهر عنده قبل الموافقة، وارفض من لا تعرفه.</p>}
+      <div style={{display: 'grid', gap: 10}}>
+        {rows.map(r => (
+          <div key={r.user_id} style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, background: 'var(--d-bg)'}}>
+            <span style={{flex: 1, minWidth: 180}}><b>{r.full_name}</b><br/><b style={{color: 'var(--d-main)'}}>{label(r)}</b> <small style={{color: '#64748b'}}>رقم الطلب {r.num}</small>
+              <br/><small dir="ltr" style={{color: '#64748b', wordBreak: 'break-all'}}>{r.email}</small></span>
+            <button type="button" disabled={busy} onClick={() => decide(r, true)} style={btn}>موافقة</button>
+            <button type="button" disabled={busy} onClick={() => decide(r, false)} style={{...btn, background: 'white', color: '#a12222', border: '1px solid #cbd5e1'}}>رفض</button>
           </div>
         ))}
       </div>

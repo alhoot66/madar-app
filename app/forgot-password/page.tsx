@@ -32,6 +32,7 @@ export default function ForgotPassword() {
             {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
             <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700}}>{busy ? 'جارٍ الإرسال...' : 'أرسل الرابط'}</button>
           </form>}
+      <p style={{color: '#4a6072', lineHeight: 1.9}}>تدخل برقم وليس ببريد؟ اطلب كلمة مرور جديدة من مدير المدرسة.</p>
       {IS_TEACHER_APP && <p style={{color: '#4a6072', lineHeight: 1.9}}>تدخل باختيار اسمك؟ لا تحتاج كلمة مرور، افتح رابط مدرستك.</p>}
       <Link href="/login" style={{display: 'block', marginTop: 16, color: t.primary, fontWeight: 700}}>العودة إلى الدخول</Link>
     </main>

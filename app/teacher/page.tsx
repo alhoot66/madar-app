@@ -5,6 +5,7 @@ import {useSchool} from '../../lib/useSchool';
 import {isManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
 import {CurrentPeriodCard} from '../_components/CurrentPeriodCard';
+import {MyCoversCard} from '../_components/MyCoversCard';
 import {WrongApp} from '../_components/WrongApp';
 import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
@@ -34,6 +35,7 @@ export default function TeacherHome() {
       links={[{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
       modules={modules}
     >
+      <MyCoversCard theme={theme}/>
       <CurrentPeriodCard theme={theme}/>
     </RoleHome>
   );

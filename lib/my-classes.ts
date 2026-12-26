@@ -1,5 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {fetchAll} from './fetch-all';
+import {riyadhClock} from './riyadh';
 
 export type VisibleClass = {id: string; name: string; stage: string | null};
 
@@ -36,4 +37,10 @@ export async function teacherCanOpenClass(
   if (opts.manager) return true;
   const classes = await loadVisibleClasses(db, opts);
   return classes.some(c => c.id === opts.classId);
+}
+
+/** حصص الانتظار المكلَّف بها المعلم اليوم (بتوقيت الرياض، كما في قاعدة البيانات). */
+export async function loadMyCovers(db: SupabaseClient, teacherId: string): Promise<{class_id: string; period: number}[]> {
+  const {data, error} = await db.from('cover_lessons').select('class_id,period').eq('cover_teacher_id', teacherId).eq('day', riyadhClock().day);
+  return error ? [] : (data ?? []);
 }

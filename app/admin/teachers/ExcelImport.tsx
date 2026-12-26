@@ -1,5 +1,6 @@
 'use client';
 import {useMemo, useState} from 'react';
+import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {normalize} from '../../../lib/names';
 import {downloadCsv} from '../../../lib/csv';
@@ -298,6 +299,7 @@ export function ExcelImport({theme: t, girls, schoolId, schoolName, onDone}: {
         {created.length > 0 && <small style={{color: '#4a6072'}}>
           مثال الرسالة: السلام عليكم … أُنشئ لك حساب في {schoolName ?? 'المدرسة'} على تطبيق مدار. البريد وكلمة المرور المؤقتة في ورقة النتيجة.
         </small>}
+        {results.some(r => !r.email) && <Link href="/admin/logins" style={{...btn, display: 'grid', placeItems: 'center', background: t.primary, color: 'white', textDecoration: 'none'}}>الخطوة التالية: بيانات الدخول للكل</Link>}
         <button type="button" onClick={() => setResults(null)} style={{...btn, border: '1px solid #d5dee7', background: 'white'}}>رفع ملف آخر</button>
       </> : rows && <>
         <small>جديد: {rows.filter(r => r.state === 'new').length} · موجود: {rows.filter(r => r.state === 'existing').length} · غير صالح: {rows.filter(r => r.state === 'invalid').length} · مكرر: {rows.filter(r => r.state === 'duplicate').length}</small>

@@ -3,7 +3,7 @@ export function authError(err: unknown, fallback: string): string {
   const e = (err ?? {}) as {message?: string; code?: string; status?: number};
   const m = e.message ?? '', c = e.code ?? '';
   if (/[\u0600-\u06FF]/.test(m)) return m;
-  if (c === 'invalid_credentials' || /invalid login credentials/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة.';
+  if (c === 'invalid_credentials' || /invalid login credentials/i.test(m)) return 'بيانات الدخول غير صحيحة. تأكد من البريد أو الرقم، ومن كلمة المرور.';
   if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'فعّل حسابك أولًا من الرابط الذي وصلك في البريد.';
   if (c === 'user_already_exists' || c === 'email_exists' || /already (been )?registered/i.test(m)) return 'هذا البريد مسجّل من قبل. ادخل به من صفحة الدخول.';
   if (c === 'email_address_not_authorized' || /not authorized/i.test(m)) return 'إرسال البريد غير مفعّل بعد في النظام. تواصل مع مسؤول مدار.';

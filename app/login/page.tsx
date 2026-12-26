@@ -6,6 +6,7 @@ import {LOGO_SRC} from '../../lib/variant';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
+import {loginNumberFromHash, toLoginEmail} from '../../lib/login-number';
 import {readSchoolLink} from '../../lib/school-link';
 import {ContactLine} from '../_components/ContactButton';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
@@ -26,12 +27,17 @@ export default function Login() {
   const [hover, setHover] = useState(false);
   const [hasLink, setHasLink] = useState(false);
   const router = useRouter();
-  useEffect(() => { setHasLink(Boolean(readSchoolLink())); }, []);
+  useEffect(() => {
+    setHasLink(Boolean(readSchoolLink()));
+    // رسالة بيانات الدخول فيها الرابط ومعه رقم الدخول: /login#482915
+    const n = loginNumberFromHash(window.location.hash);
+    if (n) setEmail(n);
+  }, []);
 
   async function login(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
     try {
-      const {error} = await supabase().auth.signInWithPassword({email, password});
+      const {error} = await supabase().auth.signInWithPassword({email: toLoginEmail(email), password});
       if (error) throw error;
       router.push('/dashboard');
     } catch (err) { setError(authError(err, 'تعذر الدخول. حاول مرة أخرى.')); }
@@ -52,8 +58,8 @@ export default function Login() {
           <p style={{textAlign: 'center', color: C.muted, fontSize: 14, margin: '0 0 24px'}}>{SUBTITLE}</p>
           <form onSubmit={login}>
             <div style={{marginBottom: 18}}>
-              <label htmlFor="email" style={label}>البريد الإلكتروني</label>
-              <input id="email" type="email" required placeholder="أدخل البريد الإلكتروني" value={email} onChange={e => setEmail(e.target.value)} style={input}/>
+              <label htmlFor="email" style={label}>البريد الإلكتروني أو رقم الدخول</label>
+              <input id="email" type="text" inputMode="email" autoComplete="username" autoCapitalize="none" required placeholder="أدخل البريد أو رقم الدخول" value={email} onChange={e => setEmail(e.target.value)} style={input}/>
             </div>
             <div style={{marginBottom: 18}}>
               <label htmlFor="password" style={label}>كلمة المرور</label>

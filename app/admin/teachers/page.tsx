@@ -5,6 +5,7 @@ import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
 import {showPhone} from '../../../lib/phone';
+import {isLoginEmail, loginLine, loginNumber} from '../../../lib/login-number';
 import {ExcelImport} from './ExcelImport';
 import {addStaffByName} from '../../../lib/staff-records';
 import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
@@ -54,6 +55,7 @@ export default function Teachers() {
   async function createOne(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(''); setCreated(null); setAdded('');
+    if (isLoginEmail(email)) { setBusy(false); setError('هذا النطاق محجوز لأرقام الدخول. اترك البريد فارغًا أو اكتب بريدًا حقيقيًا.'); return; }
     if (!email.trim()) {
       // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
       if (role !== 'teacher') {
@@ -120,6 +122,7 @@ export default function Teachers() {
     const next = editing!.email.trim().toLowerCase();
     const old = emails?.get(m.user_id);
     if (next === old) { setEditing(null); return; }
+    if (isLoginEmail(next)) { setError('هذا النطاق محجوز لأرقام الدخول. اكتب بريدًا حقيقيًا.'); return; }
     if (!confirm(`${m.full_name}\nالبريد: ${next}\n\n${old ? 'سيدخل بالبريد الجديد وكلمة مروره الحالية.' : 'سيصبح دخوله بهذا البريد وكلمة مرور مؤقتة تظهر لك.'} هل البريد صحيح؟`)) return;
     account(m, {action: 'set_email', email: next});
   }
@@ -130,7 +133,7 @@ export default function Teachers() {
   }
   function loginText(l: {full_name: string; email: string; password: string; isNew: boolean}) {
     if (l.isNew) return accountText(l);
-    return `السلام عليكم ${l.full_name}\nهذه كلمة مرور جديدة لحسابك في تطبيق مدار.\nالبريد: ${l.email}\nكلمة المرور المؤقتة: ${l.password}\nادخل بهما من شاشة الدخول، وسيُطلب منك اختيار كلمة مرور جديدة.`;
+    return `السلام عليكم ${l.full_name}\nهذه كلمة مرور جديدة لحسابك في تطبيق مدار.\n${loginLine(l.email)}\nكلمة المرور المؤقتة: ${l.password}\nادخل بهما من شاشة الدخول، وسيُطلب منك اختيار كلمة مرور جديدة.`;
   }
   async function copyText(text: string, key: string) {
     try { await navigator.clipboard.writeText(text); setCopied(key); setTimeout(() => setCopied(''), 2500); }
@@ -150,6 +153,10 @@ export default function Teachers() {
 
       <Link href="/principal/share" style={{...card, display: 'block', marginTop: 18, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
         الأسهل: رابط واحد {girls ? 'لكل المعلمات' : 'لكل المعلمين'}، بلا بريد ولا كلمة مرور ←
+      </Link>
+
+      <Link href="/admin/logins" style={{...card, display: 'block', marginTop: 10, padding: 16, color: t.primary, fontWeight: 700, textDecoration: 'none'}}>
+        بيانات الدخول {girls ? 'لكل المنسوبات' : 'لكل المنسوبين'}: رقم وكلمة مرور، للطباعة أو الواتساب ←
       </Link>
 
       <form onSubmit={createOne} style={{...card, marginTop: 18, padding: 16, display: 'grid', gap: 12}}>
@@ -185,9 +192,10 @@ export default function Teachers() {
               <small style={{color: m.active ? '#1d6f6b' : '#a12222'}}>{m.active ? 'نشط' : 'موقوف'}</small>
               {phones.has(m.user_id) && <a href={`tel:+${phones.get(m.user_id)}`} dir="ltr" style={{marginRight: 10, fontSize: 14, color: t.primary}}>{showPhone(phones.get(m.user_id)!)}</a>}
               {emails && <><br/>{emails.has(m.user_id)
-                ? <small dir="ltr" style={{wordBreak: 'break-all'}}>{emails.get(m.user_id)}</small>
+                ? loginNumber(emails.get(m.user_id)) ? <small>{loginLine(emails.get(m.user_id)!)}</small>
+                  : <small dir="ltr" style={{wordBreak: 'break-all'}}>{emails.get(m.user_id)}</small>
                 : <small style={{color: '#4a6072'}}>بلا بريد</small>}</>}</span>
-            {emails && <button type="button" disabled={busy} onClick={() => { setNotice(null); setEditing({id: m.user_id, email: emails.get(m.user_id) ?? ''}); }} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: t.primary}}>{emails.has(m.user_id) ? 'تعديل البريد' : 'إضافة بريد'}</button>}
+            {emails && <button type="button" disabled={busy} onClick={() => { setNotice(null); setEditing({id: m.user_id, email: loginNumber(emails.get(m.user_id)) ? '' : emails.get(m.user_id) ?? ''}); }} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: t.primary}}>{emails.has(m.user_id) && !loginNumber(emails.get(m.user_id)) ? 'تعديل البريد' : 'إضافة بريد'}</button>}
             {emails?.has(m.user_id) && <button type="button" disabled={busy} onClick={() => resetPassword(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: t.primary}}>كلمة مرور جديدة</button>}
             <button type="button" onClick={() => toggle(m)} style={{...smallBtn, border: '1px solid #d5dee7', background: 'white', color: m.active ? '#a12222' : t.primary}}>{m.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
             <button type="button" onClick={() => removeMember(m)} style={{...smallBtn, border: 0, background: '#a12222', color: 'white'}}>حذف</button>

@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
+import {isLoginEmail} from '../../lib/login-number';
 import {principalTheme as t} from '../../lib/theme';
 import {choiceLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../lib/roles';
 import {IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
@@ -69,6 +70,7 @@ export default function RegisterStaff() {
     setError('');
     if (!school) { setError('اكتب اسم المدرسة ثم اخترها من القائمة.'); return; }
     if (!role) { setError('اختر نوع الحساب.'); return; }
+    if (isLoginEmail(email)) { setError('هذا النطاق محجوز لأرقام الدخول. اكتب بريدك الحقيقي.'); return; }
     setBusy(true);
     try {
       const db = supabase();

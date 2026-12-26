@@ -12,7 +12,7 @@ import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 const modules: {label: string; href?: string}[] = [
   {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
-  {label: 'الدرجات والكشوف'},
+  {label: 'الدرجات والكشوف', href: '/grades'},
   {label: 'الإدارة الصفية: السلوك والمشاركة والمقاعد والمؤقت', href: '/classroom'},
 ];
 

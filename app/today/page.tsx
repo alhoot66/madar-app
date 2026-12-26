@@ -81,7 +81,7 @@ export default function Today() {
       }
       setAtt(a); setBeh(b); setAbsentHist(h); setSlots(tt); setLoaded(true);
     } catch { setError('تعذر تحميل بيانات اليوم. تحقق من الاتصال وحاول مرة أخرى.'); }
-  }, [day]);
+  }, [day, profile?.role, profile?.school_id]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
   useEffect(() => {
     if (!ready || isManager(profile?.role)) return;

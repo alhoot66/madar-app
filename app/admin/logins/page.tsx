@@ -48,7 +48,7 @@ export default function Logins() {
     if (p.error || st.error) { setError(st.error || 'تعذر تحميل الأسماء. حاول مرة أخرى.'); return; }
     const states = new Map(st.results.map(x => [x.user_id, x.state]));
     // الوكلاء والمرشدون أولًا، ثم المعلمون بالترتيب الهجائي.
-    const list = p.data.map(m => ({...m, state: states.get(m.user_id) ?? 'error'}) as Member);
+    const list = (p.data ?? []).map(m => ({...m, state: states.get(m.user_id) ?? 'error'}) as Member);
     setMembers([...list.filter(m => m.role !== 'teacher'), ...list.filter(m => m.role === 'teacher')]);
     setPhones(new Map(((ph.data ?? []) as {user_id: string; phone: string}[]).map(x => [x.user_id, x.phone])));
   }, []);

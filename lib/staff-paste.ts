@@ -1,6 +1,7 @@
 // قراءة قائمة المعلمين الملصوقة من Excel أو نور أو مدرستي (أعمدة مفصولة بـ Tab أو فاصلة).
 
 import type {StaffChoice} from './roles';
+import {isLoginEmail} from './login-number';
 export type ParsedStaff = {full_name: string; email: string; role: StaffChoice; state: 'new' | 'invalid' | 'duplicate'};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -80,7 +81,7 @@ export function parseStaff(text: string): ParsedStaff[] {
     // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا بالرابط (المعلم برابط المدرسة، والوكيل والمرشد برابط الإدارة).
     const key = email || `name:${full_name}`;
     let state: ParsedStaff['state'] = 'new';
-    if (!full_name || (email && !EMAIL_RE.test(email))) state = 'invalid';
+    if (!full_name || (email && (!EMAIL_RE.test(email) || isLoginEmail(email)))) state = 'invalid';
     else if (seen.has(key)) state = 'duplicate';
     else seen.add(key);
     return {full_name, email, role, state};

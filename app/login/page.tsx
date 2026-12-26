@@ -6,7 +6,7 @@ import {LOGO_SRC} from '../../lib/variant';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
-import {toLoginEmail} from '../../lib/login-number';
+import {loginNumberFromHash, toLoginEmail} from '../../lib/login-number';
 import {readSchoolLink} from '../../lib/school-link';
 import {ContactLine} from '../_components/ContactButton';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
@@ -30,8 +30,8 @@ export default function Login() {
   useEffect(() => {
     setHasLink(Boolean(readSchoolLink()));
     // رسالة بيانات الدخول فيها الرابط ومعه رقم الدخول: /login#482915
-    const n = window.location.hash.slice(1);
-    if (/^\d{6}$/.test(n)) setEmail(n);
+    const n = loginNumberFromHash(window.location.hash);
+    if (n) setEmail(n);
   }, []);
 
   async function login(e: React.FormEvent) {

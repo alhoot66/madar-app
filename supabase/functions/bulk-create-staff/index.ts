@@ -23,9 +23,15 @@ const STAGES = ['ابتدائي', 'متوسط', 'ثانوي'];
 // اختصاص الوكيل: شؤون الطلاب، أو شؤون المعلمين، أو الشؤون المدرسية والتعليمية (profiles.staff_duty، ملفا 052 و053).
 const DUTIES = ['students', 'teachers', 'school'];
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-// من ليس له بريد يدخل برقم من 6 أرقام، محفوظ بريدًا على نطاق محجوز لا يستقبل شيئًا (انظر lib/login-number.ts).
-const LOGIN_DOMAIN = '@login.madar.invalid';
+// من ليس له بريد يدخل برقم من 6 أرقام، محفوظ بريدًا على نطاق مدار (انظر lib/login-number.ts).
+// لا تُضبط سجلات بريد لـ login.madarschool.net. النطاق القديم .invalid يُقبل للقراءة فقط.
+const LOGIN_DOMAIN = '@login.madarschool.net';
+const LEGACY_LOGIN_DOMAIN = '@login.madar.invalid';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const reservedLoginEmail = (email: string) => {
+  const e = email.trim().toLowerCase();
+  return e.endsWith(LOGIN_DOMAIN) || e.endsWith(LEGACY_LOGIN_DOMAIN);
+};
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -95,7 +101,7 @@ async function accountAction(admin: SupabaseClient, schoolId: string, input: Rec
 
   if (input.action !== 'set_email') return reply({error: 'طلب غير صالح'}, 400);
   const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-  if (!EMAIL_RE.test(email)) return reply({error: 'البريد غير صالح'}, 400);
+  if (!EMAIL_RE.test(email) || reservedLoginEmail(email)) return reply({error: 'البريد غير صالح'}, 400);
   // من له بريد من قبل تبقى كلمة مروره كما هي. وغيره يحتاج كلمة مرور مؤقتة.
   const first = !account?.email;
   const login = first ? {password, user_metadata: {must_change_password: true, full_name: target.full_name}} : {};
@@ -131,8 +137,9 @@ async function loginsAction(admin: SupabaseClient, schoolId: string, input: Reco
   let query = admin.from('profiles').select('user_id,full_name,role,no_account')
     .eq('school_id', schoolId).neq('role', 'admin').eq('active', true).order('full_name');
   if (input.action === 'issue_logins') {
-    const ids = input.user_ids;
-    if (!Array.isArray(ids) || !ids.length || ids.length > MAX_LOGINS || !ids.every(x => typeof x === 'string' && UUID_RE.test(x))) return reply({error: 'طلب غير صالح'}, 400);
+    const raw = input.user_ids;
+    if (!Array.isArray(raw) || !raw.length || raw.length > MAX_LOGINS || !raw.every(x => typeof x === 'string' && UUID_RE.test(x))) return reply({error: 'طلب غير صالح'}, 400);
+    const ids = [...new Set(raw)];
     query = query.in('user_id', ids);
   }
   const {data: members, error} = await query;
@@ -205,7 +212,7 @@ Deno.serve(async req => {
     const stage = role !== 'teacher' && STAGES.includes(raw?.stage as string) ? raw.stage as string : undefined;
     const duty = role === 'deputy' && DUTIES.includes(raw?.duty as string) ? raw.duty as string : undefined;
     const base = {email, full_name, role, ...(stage ? {stage} : {}), ...(duty ? {duty} : {})};
-    if (!full_name || !EMAIL_RE.test(email)) { results.push({...base, status: 'invalid', message: 'الاسم أو البريد غير صالح'}); continue; }
+    if (!full_name || !EMAIL_RE.test(email) || reservedLoginEmail(email)) { results.push({...base, status: 'invalid', message: 'الاسم أو البريد غير صالح'}); continue; }
     if (seen.has(email)) { results.push({...base, status: 'duplicate', message: 'مكرر في القائمة'}); continue; }
     seen.add(email);
 

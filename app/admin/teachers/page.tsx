@@ -5,7 +5,7 @@ import {supabase} from '../../../lib/supabase';
 import {useAdmin} from '../../../lib/useAdmin';
 import {BulkStaff} from './BulkStaff';
 import {showPhone} from '../../../lib/phone';
-import {loginLine, loginNumber} from '../../../lib/login-number';
+import {isLoginEmail, loginLine, loginNumber} from '../../../lib/login-number';
 import {ExcelImport} from './ExcelImport';
 import {addStaffByName} from '../../../lib/staff-records';
 import {choiceLabel, roleLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../../lib/roles';
@@ -55,6 +55,7 @@ export default function Teachers() {
   async function createOne(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(''); setCreated(null); setAdded('');
+    if (isLoginEmail(email)) { setBusy(false); setError('هذا النطاق محجوز لأرقام الدخول. اترك البريد فارغًا أو اكتب بريدًا حقيقيًا.'); return; }
     if (!email.trim()) {
       // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا برابط المدرسة.
       if (role !== 'teacher') {
@@ -121,6 +122,7 @@ export default function Teachers() {
     const next = editing!.email.trim().toLowerCase();
     const old = emails?.get(m.user_id);
     if (next === old) { setEditing(null); return; }
+    if (isLoginEmail(next)) { setError('هذا النطاق محجوز لأرقام الدخول. اكتب بريدًا حقيقيًا.'); return; }
     if (!confirm(`${m.full_name}\nالبريد: ${next}\n\n${old ? 'سيدخل بالبريد الجديد وكلمة مروره الحالية.' : 'سيصبح دخوله بهذا البريد وكلمة مرور مؤقتة تظهر لك.'} هل البريد صحيح؟`)) return;
     account(m, {action: 'set_email', email: next});
   }

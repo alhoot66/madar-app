@@ -3,6 +3,7 @@ import {normalize} from './names';
 import {normalizePhone} from './phone';
 import {roleLabel, splitChoice, type StaffChoice} from './roles';
 import {roleFromText} from './staff-paste';
+import {isLoginEmail} from './login-number';
 
 export const TEACHER_TEMPLATE_HEADERS = ['الاسم الكامل', 'نوع الحساب', 'البريد الإلكتروني', 'كلمة المرور', 'الفصل المسند', 'المادة', 'رقم الجوال'] as const;
 
@@ -160,6 +161,7 @@ export function parseTeacherGrid(
     // الأرقام وحدها ملف قديم بلا عناوين كان عموده الثاني رقم الهوية: يُتجاهل.
     if (role_text && !/^\d+$/.test(role_text) && role === 'teacher' && !/معلم|مدرس|teacher/i.test(role_text)) issues.push('نوع الحساب غير معروف. اكتب: معلم أو وكيل أو مرشد');
     if (email && !EMAIL_RE.test(email)) issues.push('البريد غير صالح');
+    if (isLoginEmail(email)) issues.push('هذا النطاق محجوز لأرقام الدخول');
     if (/@example\.com$/.test(email)) issues.push('هذا صف المثال. احذفه أو اكتب بريدًا حقيقيًا');
     const phone = phone_text ? normalizePhone(phone_text) ?? '' : '';
     if (phone_text && !/^9665\d{8}$/.test(phone)) issues.push('رقم الجوال غير صحيح. مثال: 0501234567');

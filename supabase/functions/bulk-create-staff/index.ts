@@ -10,16 +10,21 @@
 //
 // وللمدير أيضًا على حساب واحد في مدرسته (action): كلمة مرور جديدة، أو إضافة البريد وتعديله.
 //
+// ولكل المنسوبين (action): حالة الدخول، وإصدار رقم دخول وكلمة مرور مؤقتة لمن لم يدخل بعد.
+//
 // النشر: انظر README.md في هذا المجلد.
 
 import {createClient, type SupabaseClient} from 'npm:@supabase/supabase-js@2.49.0';
 
 const MAX_ROWS = 200;
+const MAX_LOGINS = 40;
 // مراحل الوكيل والمرشد الطلابي (profiles.staff_stage، ملف 050).
 const STAGES = ['ابتدائي', 'متوسط', 'ثانوي'];
 // اختصاص الوكيل: شؤون الطلاب، أو شؤون المعلمين، أو الشؤون المدرسية والتعليمية (profiles.staff_duty، ملفا 052 و053).
 const DUTIES = ['students', 'teachers', 'school'];
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// من ليس له بريد يدخل برقم من 6 أرقام، محفوظ بريدًا على نطاق محجوز لا يستقبل شيئًا (انظر lib/login-number.ts).
+const LOGIN_DOMAIN = '@login.madar.invalid';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cors = {
@@ -38,6 +43,23 @@ function tempPassword(len = 10): string {
   const bytes = new Uint32Array(len);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join('');
+}
+
+function loginNumber(): string {
+  // 20 بتًا عشوائيًا (حتى 1048575)، ونعيد إن لم يكن من 6 أرقام، فتتساوى فرص كل الأرقام.
+  for (;;) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] >>> 12;
+    if (n >= 100000 && n <= 999999) return String(n);
+  }
+}
+
+const isTaken = (e: {code?: string; message: string}) => e.code === 'email_exists' || /already (been )?registered|already exists/i.test(e.message);
+
+/** ينفّذ العمل على القائمة، خمسة في كل مرة، ويحفظ الترتيب. */
+async function inBatches<T, R>(list: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < list.length; i += 5) out.push(...await Promise.all(list.slice(i, i + 5).map(work)));
+  return out;
 }
 
 type Row = {full_name: string; email: string; role: 'teacher' | 'deputy' | 'counselor'};
@@ -82,14 +104,66 @@ async function accountAction(admin: SupabaseClient, schoolId: string, input: Rec
     ? await admin.auth.admin.updateUserById(id, {email, email_confirm: true, ...login})
     : await admin.auth.admin.createUser({id, email, email_confirm: true, ...login});
   if (error) {
-    const exists = error.code === 'email_exists' || /already (been )?registered|already exists/i.test(error.message);
-    return exists ? reply({error: 'هذا البريد مسجّل لحساب آخر'}, 409) : reply({error: 'تعذر حفظ البريد. حاول مرة أخرى'}, 500);
+    return isTaken(error) ? reply({error: 'هذا البريد مسجّل لحساب آخر'}, 409) : reply({error: 'تعذر حفظ البريد. حاول مرة أخرى'}, 500);
   }
   if (target.no_account && !await linkAccount(admin, schoolId, id)) {
     // لا نحذف حساب الدخول عند الفشل: حذفه يحذف الاسم وجدوله (041).
     return reply({error: 'حُفظ البريد ولم يكتمل ربط الحساب. اضغط «كلمة مرور جديدة» للمحاولة مرة أخرى'}, 500);
   }
   return reply(first ? {email, temp_password: password} : {email});
+}
+
+type Member = {user_id: string; full_name: string; role: string; no_account: boolean};
+type LoginState = 'none' | 'waiting' | 'entered' | 'phone' | 'error';
+
+/** none بلا حساب، waiting له حساب ولم يدخل، entered دخل من قبل، phone يدخل من جواله برابط المدرسة. */
+async function loginState(admin: SupabaseClient, m: Member): Promise<{state: LoginState; email?: string}> {
+  const {data, error} = await admin.auth.admin.getUserById(m.user_id);
+  if (error && error.status !== 404) return {state: 'error'};
+  const user = data?.user;
+  if (!user) return {state: 'none'};
+  if (!user.email) return {state: 'phone'};
+  return {state: user.last_sign_in_at ? 'entered' : 'waiting', email: user.email};
+}
+
+/** logins_status لكل المدرسة، أو issue_logins لقائمة محددة. من دخل من قبل لا يُلمس حسابه أبدًا. */
+async function loginsAction(admin: SupabaseClient, schoolId: string, input: Record<string, unknown>): Promise<Response> {
+  let query = admin.from('profiles').select('user_id,full_name,role,no_account')
+    .eq('school_id', schoolId).neq('role', 'admin').eq('active', true).order('full_name');
+  if (input.action === 'issue_logins') {
+    const ids = input.user_ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > MAX_LOGINS || !ids.every(x => typeof x === 'string' && UUID_RE.test(x))) return reply({error: 'طلب غير صالح'}, 400);
+    query = query.in('user_id', ids);
+  }
+  const {data: members, error} = await query;
+  if (error) return reply({error: 'تعذرت قراءة الأسماء. حاول مرة أخرى'}, 500);
+
+  const results = await inBatches((members ?? []) as Member[], async m => {
+    const now = await loginState(admin, m);
+    if (input.action === 'logins_status') return {user_id: m.user_id, state: now.state};
+    if (now.state !== 'none' && now.state !== 'waiting') return {user_id: m.user_id, state: now.state};
+
+    const password = tempPassword();
+    const user_metadata = {must_change_password: true, full_name: m.full_name};
+    let email = now.email;
+    if (email) {
+      const {error} = await admin.auth.admin.updateUserById(m.user_id, {password, user_metadata});
+      if (error) return {user_id: m.user_id, state: 'error'};
+    } else {
+      // الرقم العشوائي قد يكون مستخدمًا، فنجرب غيره.
+      for (let i = 0; i < 5 && !email; i++) {
+        const next = loginNumber() + LOGIN_DOMAIN;
+        const {error} = await admin.auth.admin.createUser({id: m.user_id, email: next, email_confirm: true, password, user_metadata});
+        if (!error) email = next;
+        else if (!isTaken(error)) break;
+      }
+      if (!email) return {user_id: m.user_id, state: 'error'};
+    }
+    // عند الفشل يبقى الحساب بحالة waiting، فتكفي إعادة الإصدار.
+    if (m.no_account && !await linkAccount(admin, schoolId, m.user_id)) return {user_id: m.user_id, state: 'error'};
+    return {user_id: m.user_id, state: 'waiting', email, temp_password: password};
+  });
+  return reply({results});
 }
 
 Deno.serve(async req => {
@@ -116,6 +190,7 @@ Deno.serve(async req => {
   let input: Record<string, unknown>;
   try { input = await req.json(); } catch { return reply({error: 'طلب غير صالح'}, 400); }
   if (!input || typeof input !== 'object') return reply({error: 'طلب غير صالح'}, 400);
+  if (input.action === 'logins_status' || input.action === 'issue_logins') return loginsAction(admin, schoolId, input);
   if (input.action !== undefined) return accountAction(admin, schoolId, input);
   if (!Array.isArray(input.staff) || input.staff.length === 0) return reply({error: 'لا توجد أسماء'}, 400);
   if (input.staff.length > MAX_ROWS) return reply({error: `الحد ${MAX_ROWS} حساب في المرة الواحدة`}, 400);

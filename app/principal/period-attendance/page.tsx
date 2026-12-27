@@ -4,13 +4,14 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
-import {isManager} from '../../../lib/roles';
+import {isSchoolManager} from '../../../lib/roles';
 import {currentUserId} from '../../../lib/session';
 import {savePeriods} from '../../../lib/attendance';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
 import {schoolWeekday, WEEKDAYS} from '../../../lib/schedule';
 import {periodName} from '../../../lib/bell';
 import {fetchAll} from '../../../lib/fetch-all';
+import {sortGrades} from '../../../lib/exams';
 import {IS_TEACHER_APP} from '../../../lib/variant';
 import {WrongApp} from '../../_components/WrongApp';
 
@@ -23,7 +24,7 @@ type Mark = 'present' | 'absent' | 'late' | 'excused';
 export default function PeriodAttendancePage() {
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const manager = isManager(profile?.role);
+  const manager = isSchoolManager(profile?.role, profile?.schools?.solo);
   const girls = profile?.schools?.school_type === 'girls';
   const [classes, setClasses] = useState<Cls[]>([]);
   const [stage, setStage] = useState('');
@@ -59,7 +60,7 @@ export default function PeriodAttendancePage() {
     })();
   }, [ready, manager, profile]);
 
-  const stages = useMemo(() => [...new Set(classes.map(c => c.stage || 'بدون مرحلة'))], [classes]);
+  const stages = useMemo(() => sortGrades(classes.map(c => c.stage || 'بدون مرحلة')), [classes]);
   const stageClasses = classes.filter(c => (c.stage || 'بدون مرحلة') === stage);
 
   useEffect(() => {

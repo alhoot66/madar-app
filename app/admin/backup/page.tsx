@@ -18,7 +18,9 @@ const TABLES: {name: string; label: string}[] = [
   {name: 'attendance', label: 'الحضور والغياب'},
   {name: 'behavior', label: 'السلوك والملاحظات'},
   {name: 'student_violations', label: 'المخالفات السلوكية'},
-  {name: 'grades', label: 'الدرجات'},
+  {name: 'grade_sheets', label: 'توزيع الدرجات'},
+  {name: 'grade_scores', label: 'الدرجات'},
+  {name: 'grades', label: 'الدرجات (الجدول القديم)'},
   {name: 'timetable', label: 'جدول الحصص'},
   {name: 'teacher_blocked_periods', label: 'الحصص المحجوزة'},
   {name: 'teacher_absences', label: 'غياب المعلمين'},
@@ -30,6 +32,8 @@ const TABLES: {name: string; label: string}[] = [
   {name: 'approvals', label: 'الاعتمادات'},
   {name: 'teacher_invites', label: 'دعوات المعلمين'},
   {name: 'student_merits', label: 'السلوك المتميز'},
+  {name: 'participation_points', label: 'نقاط المشاركة'},
+  // ملاحظات الحصة ومخطط الجلوس خاصان بالمعلم، فلا تصل إليهما الإدارة ولا يُنسخان.
   {name: 'exam_terms', label: 'فترات الاختبارات'},
   {name: 'exam_sessions', label: 'جدول الاختبارات'},
   {name: 'exam_rooms', label: 'لجان الاختبارات'},
@@ -66,7 +70,9 @@ export default function Backup() {
         if (tb.name === 'profiles') {
           const {data: ids} = await db.rpc('teacher_national_ids');
           const map = new Map(((ids ?? []) as {user_id: string; national_id: string}[]).map(x => [x.user_id, x.national_id]));
-          data[tb.name] = rows.map(r => ({...r, national_id: map.get(String(r.user_id)) ?? null}));
+          const {data: ph} = await db.rpc('staff_phones');
+          const phones = new Map(((ph ?? []) as {user_id: string; phone: string}[]).map(x => [x.user_id, x.phone]));
+          data[tb.name] = rows.map(r => ({...r, national_id: map.get(String(r.user_id)) ?? null, phone: phones.get(String(r.user_id)) ?? null}));
         } else data[tb.name] = rows;
         out.push({label: tb.label, count: rows.length});
       } catch (e) {

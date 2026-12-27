@@ -12,7 +12,7 @@ export type Room = {id: string; term_id: string; number: number; place: string |
 export type SeatRow = {id: string; room_id: string; student_id: string; seat_no: number};
 export type Invig = {id: string; day: string; slot: number; room_id: string; teacher_id: string};
 export type Absence = {id: string; session_id: string; student_id: string; reason: string | null; excused: boolean; makeup_day: string | null; makeup_done: boolean};
-export type Student = {id: string; full_name: string; class_id: string; grade: string; class_name: string};
+export type Student = {id: string; full_name: string; class_id: string; grade: string; class_name: string; guardian_phone?: string | null};
 export type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Cls = {id: string; name: string; stage: string | null};
 type Asg = {teacher_id: string; class_id: string; subject_id: string};
@@ -28,7 +28,7 @@ export function useExamData(schoolId: string) {
   const [invig, setInvig] = useState<Invig[]>([]);
   const [absences, setAbsences] = useState<Absence[]>([]);
   const [classes, setClasses] = useState<Cls[]>([]);
-  const [rawStudents, setRawStudents] = useState<{id: string; full_name: string; class_id: string}[]>([]);
+  const [rawStudents, setRawStudents] = useState<{id: string; full_name: string; class_id: string; guardian_phone?: string | null}[]>([]);
   const [subjects, setSubjects] = useState<{id: string; name: string}[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [assignments, setAssignments] = useState<Asg[]>([]);
@@ -41,9 +41,16 @@ export function useExamData(schoolId: string) {
     const db = supabase();
     (async () => {
       try {
+        const loadStudents = async () => {
+          try {
+            return await fetchAll<{id: string; full_name: string; class_id: string; guardian_phone?: string | null}>((f, e) => db.from('students').select('id,full_name,class_id,guardian_phone').order('full_name').range(f, e));
+          } catch {
+            return await fetchAll<{id: string; full_name: string; class_id: string; guardian_phone?: string | null}>((f, e) => db.from('students').select('id,full_name,class_id').order('full_name').range(f, e));
+          }
+        };
         const [c, s, sub, m, a, t, sc] = await Promise.all([
           fetchAll<Cls>((f, e) => db.from('classes').select('id,name,stage').order('name').range(f, e)),
-          fetchAll<{id: string; full_name: string; class_id: string}>((f, e) => db.from('students').select('id,full_name,class_id').order('full_name').range(f, e)),
+          loadStudents(),
           fetchAll<{id: string; name: string}>((f, e) => db.from('subjects').select('id,name').order('name').range(f, e)),
           fetchAll<Member>((f, e) => db.from('profiles').select('user_id,full_name,role,active').order('full_name').range(f, e)),
           fetchAll<Asg>((f, e) => db.from('teacher_assignments').select('teacher_id,class_id,subject_id').order('id').range(f, e)),
@@ -54,7 +61,7 @@ export function useExamData(schoolId: string) {
         setEduOffice((sc.data as {edu_office?: string | null} | null)?.edu_office ?? null);
         setTermId(id => id || t[0]?.id || '');
       } catch {
-        setError('تعذر تحميل قسم الاختبارات. تأكد من تنفيذ ملف 042_exams.sql في Supabase (موجود في ملف SQL الشامل).');
+        setError('تعذر تحميل قسم الاختبارات. تأكد من تنفيذ ملف 042_exams.sql ثم 065_exam_rls_and_seats.sql في Supabase (موجودان في ملف SQL الشامل).');
       }
       setLoaded(true);
     })();

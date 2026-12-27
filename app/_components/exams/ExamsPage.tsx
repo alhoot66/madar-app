@@ -1,5 +1,5 @@
 'use client';
-// قسم الاختبارات: فترة الاختبارات ← الجدول ← اللجان وأرقام الجلوس ← الملاحظة ← الغياب ← النماذج.
+// قسم الاختبارات: فترة الاختبارات ← الجدول ← اللجان وأرقام الجلوس ← الملاحظة ← الغياب ← النماذج ← التصدير ومشاركة ولي الأمر.
 import {useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import type {Theme} from '../../../lib/theme';
@@ -10,6 +10,7 @@ import {RoomsTab} from './RoomsTab';
 import {InvigilationTab} from './InvigilationTab';
 import {AbsencesTab} from './AbsencesTab';
 import {FormsTab} from './FormsTab';
+import {ShareTab} from './ShareTab';
 
 export type TabProps = {d: ReturnType<typeof useExamData>; t: Theme; girls: boolean; school?: string | null};
 
@@ -19,6 +20,7 @@ const TABS = [
   {k: 'invig', label: '٣. الملاحظة'},
   {k: 'absences', label: '٤. غياب الاختبارات'},
   {k: 'forms', label: '٥. المحاضر والنماذج'},
+  {k: 'share', label: '٦. التصدير ومشاركة ولي الأمر'},
 ] as const;
 
 export function ExamsPage({theme: t, girls, schoolId, school}: {theme: Theme; girls: boolean; schoolId: string; school?: string | null}) {
@@ -97,6 +99,7 @@ export function ExamsPage({theme: t, girls, schoolId, school}: {theme: Theme; gi
           {tab === 'invig' && <InvigilationTab d={d} t={t} girls={girls} school={school}/>}
           {tab === 'absences' && <AbsencesTab d={d} t={t} girls={girls} school={school}/>}
           {tab === 'forms' && <FormsTab d={d} t={t} girls={girls} school={school}/>}
+          {tab === 'share' && <ShareTab d={d} t={t} girls={girls} school={school}/>}
         </>
       )}
     </>

@@ -4,6 +4,7 @@ import {supabase} from './supabase';
 import {Back, Button, Card, ErrorText, Field, Heading, Muted, OkText} from './ui';
 import {BRAND, DANGER, OK, isManager, rtlRow, rtlText} from './theme';
 import type {Profile, Student} from './types';
+import {stageKey} from './stageKey';
 
 type Row = {id: string; student_id: string; category: 'positive' | 'negative'; points: number; notes: string | null; created_at: string; recorded_by: string};
 
@@ -20,15 +21,18 @@ export function Behavior({profile, classId, className, onBack}: {profile: Profil
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [classStage, setClassStage] = useState('');
 
   async function load() {
     const {teacherOwnsClass} = await import('./classesApi');
     if (!await teacherOwnsClass(profile, classId)) { setError('هذا الفصل ليس من فصولك'); setLoading(false); return; }
-    const [s, {data: {user}}] = await Promise.all([
+    const [c, s, {data: {user}}] = await Promise.all([
+      supabase.from('classes').select('stage').eq('id', classId).single(),
       supabase.from('students').select('id,full_name').eq('class_id', classId).order('full_name'),
       supabase.auth.getUser(),
     ]);
     if (s.error) { setError('تعذر تحميل الفصل'); setLoading(false); return; }
+    setClassStage((c.data as {stage?: string | null} | null)?.stage ?? '');
     setMe(user?.id ?? ''); setStudents(s.data ?? []);
     const ids = (s.data ?? []).map(x => x.id);
     if (ids.length) {
@@ -68,7 +72,7 @@ export function Behavior({profile, classId, className, onBack}: {profile: Profil
     <>
       <Back onPress={onBack}/>
       <Heading>السلوك</Heading>
-      <Muted>فصل: {className}</Muted>
+      <Muted>فصل: {className}{classStage ? ` — ${stageKey(classStage)}` : ''}</Muted>
       <Card>
         <Muted>اختر الطالب</Muted>
         {students.map(s => (

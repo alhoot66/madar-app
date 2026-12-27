@@ -6,9 +6,10 @@ import {fetchAll} from '../../lib/fetch-all';
 import {todayLocal, monthStart} from '../../lib/dates';
 import {downloadCsv} from '../../lib/csv';
 import {normalizePhone} from '../../lib/phone';
+import {waLink} from '../../lib/messages';
 import type {Theme} from '../../lib/theme';
 import {
-  DEGREES, DEGREE_COLOR, DEGREE_LABEL, VIOLATIONS, absenceStep, attendanceScore, behaviorScore, calcDeduction, getProcedure, procedureSteps, responsible, stageKey,
+  DEGREES, DEGREE_COLOR, DEGREE_LABEL, STAGES, VIOLATIONS, absenceStep, attendanceScore, behaviorScore, calcDeduction, getProcedure, procedureSteps, responsible, stageKey,
   MERIT_MAX, POSITIVE_MAX, type Degree,
 } from '../../lib/violations';
 import {CommitmentForm, MeritForm, ReferralForm, RulesView} from './BehaviorForms';
@@ -118,7 +119,10 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     const phone = s?.guardian_phone ? normalizePhone(s.guardian_phone) : null;
     if (!s || !phone) { setError('لا يوجد رقم جوال صحيح لولي الأمر. أضفه من صفحة الفصل.'); return; }
     const msg = `ولي أمر ${studentWord} ${s.full_name}، نحيطكم علمًا بأنه تم رصد مخالفة سلوكية: «${v.violation}» من الدرجة ${v.degree} بتاريخ ${v.day}. عدد التكرار: ${v.occurrence}. الحسم لهذه المرة: ${v.deduction} درجة. الإجراء النظامي: ${v.procedure ?? ''} — ${school ?? ''}`;
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    // رابط حقيقي وليس window.open: برامج سطح المكتب وأندرويد تلتقط الروابط فقط وتفتحها في واتساب.
+    const a = document.createElement('a');
+    a.href = waLink(msg, phone); a.target = '_blank'; a.rel = 'noreferrer';
+    document.body.append(a); a.click(); a.remove();
     setNotified(v);
   }
 
@@ -450,7 +454,7 @@ function Reports({theme: t, violations, stu, cls, school, girls}: {theme: Theme;
   }
   return <>
     <section className="no-print" style={{...cardStyle, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end'}}>
-      <label>المرحلة<br/><select value={stage} onChange={e => setStage(e.target.value)} style={inputStyle}><option value="">الكل</option><option>ابتدائي</option><option>متوسط</option></select></label>
+      <label>المرحلة<br/><select value={stage} onChange={e => setStage(e.target.value)} style={inputStyle}><option value="">الكل</option>{STAGES.map(s => <option key={s}>{s}</option>)}</select></label>
       <label>الدرجة<br/><select value={degree} onChange={e => setDegree(e.target.value)} style={inputStyle}><option value="">الكل</option>{DEGREES.map(d => <option key={d}>{d}</option>)}</select></label>
       <label>من<br/><input type="date" value={from} onChange={e => setFrom(e.target.value)} style={inputStyle}/></label>
       <label>إلى<br/><input type="date" value={to} onChange={e => setTo(e.target.value)} style={inputStyle}/></label>

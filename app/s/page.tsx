@@ -6,13 +6,19 @@ import {supabase} from '../../lib/supabase';
 import {themeFor} from '../../lib/theme';
 import {linkError, takeSchoolLink} from '../../lib/school-link';
 import {readProfile, isOffline} from '../../lib/offline';
+import {IS_PRINCIPAL_APP} from '../../lib/variant';
+
+// في موقع الإدارة: رابط الوكلاء والمرشدين (054). وفي غيره: رابط المعلمين (043). لكل منهما مفتاحه وأسماؤه.
+const STAFF = IS_PRINCIPAL_APP;
+const INFO_RPC = STAFF ? 'staff_link_info' : 'school_link_info';
+const REQUEST_RPC = STAFF ? 'request_staff_join' : 'request_link_join';
 
 type Teacher = {id: string; name: string};
 type Info = {school: string; school_type: string | null; teachers: Teacher[]};
 type Status = {status: 'none' | 'pending' | 'rejected' | 'approved'; name?: string; num?: number};
 
 /**
- * رابط المدرسة للمعلمين: يختار المعلم اسمه، ثم ينتظر موافقة المدير مرة واحدة.
+ * رابط المدرسة: يختار المعلم (أو الوكيل والمرشد في موقع الإدارة) اسمه، ثم ينتظر موافقة المدير مرة واحدة.
  * بعدها يفتح الرابط نفسه على مدار مباشرة. لا رمز ولا بريد ولا كلمة مرور.
  */
 export default function SchoolLink() {
@@ -29,7 +35,7 @@ export default function SchoolLink() {
     const t = takeSchoolLink();
     setToken(t);
     try {
-      if (isOffline() && readProfile()) { router.replace('/today'); return; }
+      if (isOffline() && readProfile()) { router.replace(STAFF ? '/principal' : '/today'); return; }
       const db = supabase();
       let st: Status = {status: 'none'};
       const {data: {session}} = await db.auth.getSession();
@@ -46,7 +52,7 @@ export default function SchoolLink() {
       }
       if (st.status === 'approved') { router.replace('/dashboard'); return; }
       if (t) {
-        const {data, error} = await db.rpc('school_link_info', {p_token: t});
+        const {data, error} = await db.rpc(INFO_RPC, {p_token: t});
         if (error) throw error;
         setInfo(data as Info | null);
       }
@@ -82,7 +88,7 @@ export default function SchoolLink() {
         const {error} = await db.auth.signInAnonymously();
         if (error) throw error;
       }
-      const {data, error} = await db.rpc('request_link_join', {p_token: token, p_record: picked.id});
+      const {data, error} = await db.rpc(REQUEST_RPC, {p_token: token, p_record: picked.id});
       if (error) throw error;
       const st = data as Status;
       setPicked(null);
@@ -110,7 +116,9 @@ export default function SchoolLink() {
       <h1 style={{marginTop: 0, color: t.primary, fontSize: 24}}>وصل طلبك إلى {girls ? 'المديرة' : 'المدير'}</h1>
       <p style={{fontSize: 20, fontWeight: 700, margin: '8px 0'}}>{status.name}</p>
       <p role="status" style={{color: '#4a6072', lineHeight: 1.9}}>بعد الموافقة يفتح مدار وحده. تقدر تقفل الصفحة وترجع لها من الرابط نفسه.</p>
-      <p style={{color: '#4a6072', fontSize: 14}}>رقم طلبك {status.num} (للتأكد فقط، لا تحتاج إلى كتابته)</p>
+      {STAFF
+        ? <p style={{fontSize: 16}}>أخبر {girls ? 'المديرة' : 'المدير'} برقم طلبك: <b style={{fontSize: 22}}>{status.num}</b></p>
+        : <p style={{color: '#4a6072', fontSize: 14}}>رقم طلبك {status.num} (للتأكد فقط، لا تحتاج إلى كتابته)</p>}
       <button type="button" onClick={() => setStatus({status: 'none'})} style={{background: 'none', border: 0, color: t.primary, fontFamily: 'inherit', fontSize: 15, textDecoration: 'underline', cursor: 'pointer'}}>اخترت اسمًا بالخطأ؟ غيّره</button>
     </main>
   );

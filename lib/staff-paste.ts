@@ -1,8 +1,8 @@
 // قراءة قائمة المعلمين الملصوقة من Excel أو نور أو مدرستي (أعمدة مفصولة بـ Tab أو فاصلة).
 
-import type {StaffRole} from './roles';
-export type {StaffRole};
-export type ParsedStaff = {full_name: string; email: string; role: StaffRole; state: 'new' | 'invalid' | 'duplicate'};
+import type {StaffChoice} from './roles';
+import {isLoginEmail} from './login-number';
+export type ParsedStaff = {full_name: string; email: string; role: StaffChoice; state: 'new' | 'invalid' | 'duplicate'};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME_HEADERS = ['الاسم', 'اسم', 'الاسم الكامل', 'اسم المعلم', 'اسم المعلمة', 'اسم الموظف', 'name', 'full name', 'full_name', 'teacher'];
@@ -14,9 +14,18 @@ const matches = (cell: string, list: string[]) => { const c = norm(cell); return
 // للعناوين فقط: مطابقة كاملة أو بداية الخلية، حتى لا يُحسب اسم مثل «قاسم» عنوانًا.
 const isHeader = (cell: string, list: string[]) => { const c = norm(cell); return list.some(h => c === h || c.startsWith(h + ' ') || c.startsWith(h + '(')); };
 
-export function roleFromText(s: string): StaffRole {
-  if (/مرشد|موجه|counsel/i.test(s)) return 'counselor';
-  return /وكيل|deputy|vice/i.test(s) ? 'deputy' : 'teacher';
+export function roleFromText(s: string): StaffChoice {
+  const role = /مرشد|موجه|counsel/i.test(s) ? 'counselor' : /وكيل|deputy|vice/i.test(s) ? 'deputy' : null;
+  if (!role) return 'teacher';
+  if (role === 'deputy' && /ش[ؤئ]ون/.test(s)) {
+    if (/طلاب|طالب/.test(s)) return 'deputy:students';
+    if (/معلم|مدرسين/.test(s)) return 'deputy:teachers';
+    if (/مدرسي|تعليم/.test(s)) return 'deputy:school';
+  }
+  if (/ابتدائ/.test(s)) return `${role}:ابتدائي`;
+  if (/متوسط/.test(s)) return `${role}:متوسط`;
+  if (/ثانو/.test(s)) return `${role}:ثانوي`;
+  return role;
 }
 
 function splitRow(line: string, delim: string): string[] {
@@ -69,10 +78,10 @@ export function parseStaff(text: string): ParsedStaff[] {
     const full_name = (nameCol >= 0 ? r[nameCol] : '')?.replace(/\s+/g, ' ').trim() ?? '';
     const email = (emailCol >= 0 ? r[emailCol] : '')?.trim().toLowerCase() ?? '';
     const role = roleCol >= 0 ? roleFromText(r[roleCol] ?? '') : roleFromText(r.filter((_, i) => i !== nameCol && i !== emailCol).join(' '));
-    // بلا بريد: يُضاف المعلم بالاسم فقط (يدخل لاحقًا برابط المدرسة). الوكيل والمرشد يحتاجان بريدًا.
+    // بلا بريد: يُضاف بالاسم فقط، ويدخل لاحقًا بالرابط (المعلم برابط المدرسة، والوكيل والمرشد برابط الإدارة).
     const key = email || `name:${full_name}`;
     let state: ParsedStaff['state'] = 'new';
-    if (!full_name || (email && !EMAIL_RE.test(email)) || (!email && role !== 'teacher')) state = 'invalid';
+    if (!full_name || (email && (!EMAIL_RE.test(email) || isLoginEmail(email)))) state = 'invalid';
     else if (seen.has(key)) state = 'duplicate';
     else seen.add(key);
     return {full_name, email, role, state};

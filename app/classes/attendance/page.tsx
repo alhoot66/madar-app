@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {isManager} from '../../../lib/roles';
-import {teacherCanOpenClass} from '../../../lib/my-classes';
+import {loadMyCovers, teacherCanOpenClass} from '../../../lib/my-classes';
 import {currentUserId} from '../../../lib/session';
 import {savePeriods} from '../../../lib/attendance';
 import {todayLocal, STATUS_LABEL} from '../../../lib/dates';
@@ -13,6 +13,7 @@ import {parentMessage, waLink} from '../../../lib/messages';
 import {cacheClass, enqueuePeriods, flush, flushPeriods, isOffline, pendingCount, queuedPeriods, readClass, type PeriodRow} from '../../../lib/offline';
 import {normalizePhone} from '../../../lib/phone';
 import {activeStages, normalizeBell, periodName, stageIndex, stagePeriods, toMin, type Period} from '../../../lib/bell';
+import {HomeLink} from '../../_components/HomeLink';
 
 type Student = {id: string; full_name: string; guardian_phone: string | null};
 type Status = 'present' | 'absent' | 'late' | 'excused';
@@ -36,6 +37,8 @@ function Attendance() {
   const [students, setStudents] = useState<Student[]>([]);
   const [periods, setPeriods] = useState<Period[]>(DEFAULT_PERIODS);
   const [timed, setTimed] = useState(false);
+  // حصص الانتظار فقط حين يكون الفصل لزميل؛ null يعني أن الفصل من فصول المستخدم.
+  const [coverOnly, setCoverOnly] = useState<number[] | null>(null);
   const [day, setDay] = useState(todayLocal());
   // marks[طالب][حصة]
   const [marks, setMarks] = useState<Record<string, Record<number, Status>>>({});
@@ -86,9 +89,13 @@ function Attendance() {
       if (isOffline() && useCached()) return;
       const db = supabase();
       const {data: {user}} = await db.auth.getUser();
+      let cover: number[] | null = null;
       if (profile && !await teacherCanOpenClass(db, {schoolId: profile.school_id, manager: isManager(profile.role), teacherId: user?.id, classId: id})) {
-        setError('هذا الفصل ليس من فصولك'); return;
+        const mine = user ? (await loadMyCovers(db, user.id)).filter(x => x.class_id === id).map(x => x.period) : [];
+        if (!mine.length) { setError('هذا الفصل ليس من فصولك'); return; }
+        cover = mine;
       }
+      setCoverOnly(cover);
       const [c, s, b] = await Promise.all([
         db.from('classes').select('name,stage').eq('id', id).single(),
         db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
@@ -104,7 +111,8 @@ function Attendance() {
         return;
       }
       setClassName(c.data.name); setStudents(s.data ?? []);
-      cacheClass(id, {name: c.data.name, students: s.data ?? []});
+      // فصل الزميل لا يُحفظ على الجهاز، فالوصول إليه ينتهي بنهاية اليوم.
+      if (!cover) cacheClass(id, {name: c.data.name, students: s.data ?? []});
     })();
   }, [ready, id]);
 
@@ -142,7 +150,8 @@ function Attendance() {
   // الحصة التي لم يبدأ وقتها اليوم مقفلة.
   const minutes = now.getHours() * 60 + now.getMinutes();
   const isToday = day === todayLocal();
-  const locked = (p: Period) => timed && isToday && toMin(p.start) > minutes;
+  const notMine = (p: Period) => coverOnly !== null && !coverOnly.includes(p.n);
+  const locked = (p: Period) => notMine(p) || (timed && isToday && toMin(p.start) > minutes);
   const current = timed && isToday ? periods.find(p => minutes >= toMin(p.start) && minutes < toMin(p.end))?.n : undefined;
 
   const statusOf = (sid: string, n: number): Status => marks[sid]?.[n] ?? 'present';
@@ -211,6 +220,7 @@ function Attendance() {
   const cell: React.CSSProperties = {padding: '6px 4px', textAlign: 'center', borderBottom: '1px solid #e6edf4'};
   return (
     <main style={{maxWidth: 1100, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>تسجيل الغياب بالحصة</h1>
         <p style={{margin: '6px 0 0'}}>فصل: {className} — {students.length} {girls ? 'طالبة' : 'طالب'}</p>
@@ -225,10 +235,11 @@ function Attendance() {
 
       <div style={{display: 'flex', gap: 10, alignItems: 'center', margin: '14px 0', flexWrap: 'wrap'}}>
         <label htmlFor="day" style={{fontWeight: 700}}>التاريخ</label>
-        <input id="day" type="date" value={day} max={todayLocal()} onChange={e => e.target.value && setDay(e.target.value)} style={{padding: 10, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
+        <input id="day" type="date" disabled={coverOnly !== null} value={day} max={todayLocal()} onChange={e => e.target.value && setDay(e.target.value)} style={{padding: 10, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
         <small style={{color: '#4a6072'}}>اضغط على الخانة لتغيير الحالة: حاضر ← غائب ← متأخر ← بعذر</small>
       </div>
 
+      {coverOnly && <p role="status" style={{fontWeight: 700}}>حصة انتظار: يمكنك رصد {coverOnly.map(n => `الحصة ${periodName(n)}`).join('، ')} في هذا الفصل اليوم فقط.</p>}
       {focusPeriod > 0 && <p role="status" style={{fontWeight: 700}}>الحصة المحددة للتحضير: {periodName(focusPeriod)}</p>}
       {students.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل بعد. أضفهم من صفحة الفصل.</p>}
       {students.length > 0 && (
@@ -243,7 +254,7 @@ function Attendance() {
                     {timed && <small style={{fontWeight: 400, color: '#4a6072'}}>{p.start}</small>}
                     <div style={{marginTop: 4}}>
                       {locked(p)
-                        ? <small style={{color: '#8a99a8'}}>🔒 لم يحن وقتها</small>
+                        ? <small style={{color: '#8a99a8'}}>🔒 {notMine(p) ? 'ليست حصتك' : 'لم يحن وقتها'}</small>
                         : <button type="button" onClick={() => allPresent(p.n)} style={{fontSize: 12, padding: '3px 8px', borderRadius: 8, border: `1px solid ${t.primary}`, background: savedCols.has(p.n) && !dirty.has(p.n) ? t.primary : 'white', color: savedCols.has(p.n) && !dirty.has(p.n) ? 'white' : t.primary, fontFamily: 'inherit', cursor: 'pointer'}}>
                             {savedCols.has(p.n) && !dirty.has(p.n) ? '✓ مرصودة' : 'الكل حاضر'}
                           </button>}
@@ -308,10 +319,10 @@ function Attendance() {
         </section>
       )}
 
-      <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 20}}>
+      {!coverOnly && <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 20}}>
         <Link href={`/classes/report?id=${id}`} style={{color: t.primary, fontWeight: 700}}>تقرير الغياب الشهري</Link>
         <Link href={`/classes/view?id=${id}`} style={{color: t.primary, fontWeight: 700}}>العودة إلى الفصل</Link>
-      </div>
+      </div>}
     </main>
   );
 }

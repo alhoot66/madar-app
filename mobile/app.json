@@ -47,8 +47,8 @@
       "expo-status-bar"
     ],
     "extra": {
-      "privacyUrl": "https://madar-idara.vercel.app/privacy",
-      "siteUrl": "https://madar-idara.vercel.app"
+      "privacyUrl": "https://manager.madarschool.net/privacy",
+      "siteUrl": "https://manager.madarschool.net"
     }
   }
 }

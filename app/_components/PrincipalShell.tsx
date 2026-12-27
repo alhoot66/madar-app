@@ -3,7 +3,7 @@ import {useEffect} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useSchool, type SchoolProfile} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {isSchoolManager} from '../../lib/roles';
 import type {Theme} from '../../lib/theme';
 import {PrincipalName} from './PrincipalName';
 
@@ -29,7 +29,7 @@ type Ctx = {profile: SchoolProfile; theme: Theme; girls: boolean};
 export function PrincipalShell({title, children}: {title: string; children: (ctx: Ctx) => React.ReactNode}) {
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const manager = isManager(profile?.role);
+  const manager = isSchoolManager(profile?.role, profile?.schools?.solo);
   useEffect(() => { if (ready && !manager) router.replace('/teacher'); }, [ready, manager, router]);
   if (!ready || !manager || !profile) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const girls = profile.schools?.school_type === 'girls';
@@ -59,12 +59,12 @@ export function PrintHeader({school, title, subtitle}: {school?: string | null; 
 }
 
 /** خانات التوقيع أسفل التقرير المطبوع. */
-export function Signatures({girls, who = ['teacher', 'deputy', 'admin']}: {girls: boolean; who?: ('teacher' | 'deputy' | 'admin')[]}) {
+export function Signatures({girls, who = ['teacher', 'deputy', 'admin'], teacherName}: {girls: boolean; who?: ('teacher' | 'deputy' | 'admin')[]; teacherName?: string}) {
   const label = {teacher: girls ? 'المعلمة' : 'المعلم', deputy: girls ? 'الوكيلة' : 'الوكيل', admin: girls ? 'المديرة' : 'المدير'};
   return (
     <div className="print-only" style={{marginTop: 40, color: 'black'}}>
       <div style={{display: 'flex', justifyContent: 'space-around', gap: 20}}>
-        {who.map(w => <div key={w} style={{textAlign: 'center', minWidth: 160}}><b>{label[w]}</b><div style={{marginTop: 10}}>الاسم: {w === 'admin' ? <PrincipalName fallback=".........................."/> : '..........................'}</div><div style={{marginTop: 10}}>التوقيع: ........................</div></div>)}
+        {who.map(w => <div key={w} style={{textAlign: 'center', minWidth: 160}}><b>{label[w]}</b><div style={{marginTop: 10}}>الاسم: {w === 'admin' ? <PrincipalName fallback=".........................."/> : (w === 'teacher' && teacherName) || '..........................'}</div><div style={{marginTop: 10}}>التوقيع: ........................</div></div>)}
       </div>
     </div>
   );

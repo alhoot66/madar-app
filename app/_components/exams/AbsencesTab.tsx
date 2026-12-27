@@ -5,6 +5,8 @@ import {supabase} from '../../../lib/supabase';
 import {formatDay} from '../../../lib/dates';
 import {SLOT_NAMES} from '../../../lib/exams';
 import {Signatures, btnStyle, cardStyle, cellStyle, inputStyle, tableStyle} from '../PrincipalShell';
+import {downloadXlsx} from '../../../lib/xlsx';
+import {absenceExport} from '../../../lib/exam-export';
 import {ExamAbsenceForm} from './ExamForms';
 import type {TabProps} from './ExamsPage';
 import type {Absence} from './data';
@@ -85,6 +87,7 @@ export function AbsencesTab({d, t, girls, school}: TabProps) {
             <button type="button" onClick={() => setFilter('all')} style={btnStyle(t, filter === 'all')}>الكل</button>
             <button type="button" onClick={() => setFilter('pending')} style={btnStyle(t, filter === 'pending')}>بانتظار الاختبار البديل</button>
             {d.absences.length > 0 && <button type="button" onClick={() => window.print()} style={btnStyle(t)}>طباعة القائمة</button>}
+            {d.absences.length > 0 && <button type="button" onClick={() => { const x = absenceExport({school, term: d.term?.title, girls, absences: d.absences, sessions: d.sessions, students: d.students, seats: d.seats, rooms: d.rooms}); downloadXlsx(x.filename, x.rows, x.sheet, x.widths); }} style={btnStyle(t)}>تصدير لنور (Excel)</button>}
           </div>
         </div>
         {list.length === 0 && <p style={{margin: 0, color: '#4a6072'}}>لا يوجد غياب مسجّل.</p>}

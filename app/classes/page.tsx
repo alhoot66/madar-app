@@ -5,20 +5,22 @@ import {useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
 import {loadVisibleClasses} from '../../lib/my-classes';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {appHome, isManager} from '../../lib/roles';
+import {HomeLink} from '../_components/HomeLink';
 
 type ClassRow = {id: string; name: string; stage: string};
 
 export default function Classes() {
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
-  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [classes, setClasses] = useState<ClassRow[] | null>(null); // null = لم تُحمَّل بعد
   const [name, setName] = useState('');
   const [stage, setStage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mySubjects, setMySubjects] = useState<Record<string, string[]>>({});
   const canManage = isManager(profile?.role);
+  const solo = Boolean(profile?.schools?.solo);
   const girls = profile?.schools?.school_type === 'girls';
 
   async function load() {
@@ -26,7 +28,8 @@ export default function Classes() {
     try {
       const {data: {user}} = await db.auth.getUser();
       const data = await loadVisibleClasses(db, {schoolId: profile!.school_id, manager: canManage, teacherId: user?.id});
-      if (!canManage && data.length === 1) {
+      // «العودة إلى الفصول» تفتح القائمة نفسها (?list=1)، وإلا يعود المعلم ذو الفصل الواحد إلى الصفحة التي خرج منها.
+      if (!canManage && data.length === 1 && !new URLSearchParams(window.location.search).has('list')) {
         router.replace(`/classes/view?id=${encodeURIComponent(data[0].id)}`);
         return;
       }
@@ -63,14 +66,16 @@ export default function Classes() {
 
   return (
     <main style={{maxWidth: 620, margin: 'auto', padding: 20}}>
+      <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
-        <h1 style={{margin: 0}}>{canManage ? 'الفصول' : 'فصولي'}</h1>
+        <h1 style={{margin: 0}}>{canManage && !solo ? 'الفصول' : 'فصولي'}</h1>
         <p style={{margin: '6px 0 0'}}>{profile?.schools?.name}</p>
       </div>
 
       <div style={{display: 'grid', gap: 10, marginTop: 18}}>
-        {classes.length === 0 && <p style={{color: '#4a6072'}}>{canManage ? 'لا توجد فصول بعد. أضف أول فصل من الأسفل.' : `لم تُسند ${girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك وموادك.`}</p>}
-        {classes.map(c => (
+        {!classes && !error && <p style={{color: '#4a6072'}}>جارٍ تحميل الفصول...</p>}
+        {classes?.length === 0 && <p style={{color: '#4a6072'}}>{canManage ? 'لا توجد فصول بعد. أضف أول فصل من الأسفل.' : `لم تُسند ${girls ? 'إليكِ' : 'إليك'} فصول بعد. اطلب من إدارة المدرسة إسناد فصولك وموادك.`}</p>}
+        {classes?.map(c => (
           <Link key={c.id} href={`/classes/view?id=${encodeURIComponent(c.id)}`} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 18px', minHeight: 56, boxSizing: 'border-box', background: 'white', borderRadius: 16, boxShadow: '0 4px 14px rgba(74,15,36,0.07)', color: t.primary, textDecoration: 'none'}}>
             <span><b>{c.name}</b><br/><small style={{color: '#4a6072'}}>{c.stage}{mySubjects[c.id]?.length ? ` — ${mySubjects[c.id].join('، ')}` : ''}</small></span>
             <span aria-hidden="true">‹</span>
@@ -78,7 +83,7 @@ export default function Classes() {
         ))}
       </div>
 
-      {canManage && <Link href="/principal/import-students" style={{display: 'block', marginTop: 22, padding: 16, textAlign: 'center', borderRadius: 16, background: t.primary, color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: 17}}>📥 استيراد الطلاب من ملف Excel (كل الفصول مرة واحدة)</Link>}
+      {canManage && !solo && <Link href="/principal/import-students" style={{display: 'block', marginTop: 22, padding: 16, textAlign: 'center', borderRadius: 16, background: t.primary, color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: 17}}>📥 استيراد الطلاب من ملف Excel (كل الفصول مرة واحدة)</Link>}
 
       {canManage && <form onSubmit={add} style={{marginTop: 22, padding: 16, background: 'white', borderRadius: 16, display: 'grid', gap: 12}}>
         <b>إضافة فصل</b>
@@ -89,7 +94,7 @@ export default function Classes() {
       </form>}
       {!canManage && error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
-      <Link href="/dashboard" style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
     </main>
   );
 }

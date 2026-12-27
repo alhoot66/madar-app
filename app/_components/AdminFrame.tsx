@@ -3,9 +3,11 @@ import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {supabase} from '../../lib/supabase';
-import {isManager} from '../../lib/roles';
+import {confirmSignOut} from '../../lib/sign-out';
+import {isSchoolManager} from '../../lib/roles';
 import {APP_VERSION, IS_TEACHER_APP} from '../../lib/variant';
 import {applySchoolType} from '../../lib/designTheme';
+import {useSupport} from '../../lib/support';
 
 // «صفحة واحدة» (قرار المستخدم 2026-12-20): القائمة الجانبية ثابتة دائمًا للمدير والوكيل،
 // والضغط عليها يغيّر المحتوى في مكانه بدل الانتقال إلى صفحة منفصلة.
@@ -26,10 +28,14 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
       const db = supabase();
       const {data: {session}} = await db.auth.getSession();
       if (!session) return;
-      const {data} = await db.from('profiles').select('role,schools(school_type)').eq('user_id', session.user.id).maybeSingle();
-      const r = (data as {role?: string; schools?: {school_type?: string | null} | null} | null);
+      let {data, error} = await db.from('profiles').select('role,schools(school_type,solo)').eq('user_id', session.user.id).maybeSingle();
+      if (error && /solo/i.test(error.message ?? '')) {
+        ({data, error} = await db.from('profiles').select('role,schools(school_type)').eq('user_id', session.user.id).maybeSingle());
+      }
+      const r = (data as {role?: string; schools?: {school_type?: string | null; solo?: boolean} | null} | null);
       applySchoolType(r?.schools?.school_type);
-      setRole({manager: isManager(r?.role), admin: r?.role === 'admin', girls: r?.schools?.school_type === 'girls'});
+      const solo = Boolean(r?.schools?.solo);
+      setRole({manager: isSchoolManager(r?.role, solo), admin: r?.role === 'admin' && !solo, girls: r?.schools?.school_type === 'girls'});
     })();
   }, [inArea, role]);
 
@@ -44,6 +50,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
     {href: '/classes', label: g ? 'الفصول والطالبات' : 'الفصول والطلاب', match: ['/classes', '/principal/import-students']},
     {href: role.admin ? '/admin/timetable' : '/principal/cover', label: g ? 'جدول المعلمات والانتظار' : 'جدول المعلمين والانتظار', match: ['/admin/timetable', '/principal/cover', '/admin/assignments', '/admin/teachers']},
     {href: '/principal/exams', label: 'الاختبارات'},
+    {href: '/principal/grades', label: 'الدرجات والكشوف'},
     {href: '/principal/reports', label: 'التقارير'},
     {href: '/principal/bell', label: 'الجرس المدرسي'},
     {href: '/admin', label: 'بيانات المدرسة', match: ['/admin/school', '/admin/backup'], adminOnly: true},
@@ -59,13 +66,19 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
       <aside style={{width: 250, flex: 'none', background: D.side, color: 'white', padding: 20, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto'}}>
         <h2 style={{fontSize: 20, margin: '0 0 24px', textAlign: 'center', color: '#38bdf8'}}>نظام مدار</h2>
         {items.filter(i => !i.adminOnly || role.admin).map(i => <SideLink key={i.href} href={i.href} label={i.label} active={isActive(i)}/>)}
-        <button type="button" onClick={async () => { await supabase().auth.signOut(); setRole(null); router.replace('/login'); }}
+        <ContactItem active={path.startsWith('/principal/contact')}/>
+        <button type="button" onClick={async () => { if (!await confirmSignOut()) return; setRole(null); router.replace('/login'); }}
           style={{marginTop: 'auto', background: '#be123c', color: 'white', border: 0, padding: '12px 15px', borderRadius: 8, fontFamily: 'inherit', fontSize: 15, cursor: 'pointer'}}>تسجيل الخروج</button>
         {APP_VERSION && <small style={{textAlign: 'center', opacity: .6, marginTop: 10}}>الإصدار {APP_VERSION}</small>}
       </aside>
       <div style={{flex: 1, minWidth: 0}}>{children}</div>
     </div>
   );
+}
+
+/** لا يظهر حتى يُضبط رقم الدعم. */
+function ContactItem({active}: {active: boolean}) {
+  return useSupport() ? <SideLink href="/principal/contact" label="اتصل بنا والاقتراحات" active={active}/> : null;
 }
 
 function SideLink({href, label, active}: {href: string; label: string; active: boolean}) {

@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import {APP_VERSION} from '../../lib/variant';
 import {useRouter} from 'next/navigation';
-import {supabase} from '../../lib/supabase';
+import {confirmSignOut} from '../../lib/sign-out';
 import type {Theme} from '../../lib/theme';
+import {useSupport} from '../../lib/support';
 
 type Props = {
   title: string;
@@ -21,19 +22,15 @@ type Props = {
 const ICONS: Record<string, string> = {
   '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/my-timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔',
   '/principal/admin-followup': '📋', '/principal/followup': '⚖️', '/principal/approvals': '✅', '/principal/reports': '🖨️',
-  '/requests': '✍️', '/classroom': '🪑', '/principal/exams': '📝', '/my-exams': '📝', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
+  '/requests': '✍️', '/account': '👤', '/classroom': '🪑', '/grades': '💯', '/principal/exams': '📝', '/my-exams': '📝', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
 };
 
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */
 export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, groups = [], children}: Props) {
   const router = useRouter();
+  const support = useSupport(); // «اتصل بنا» لا يظهر حتى يُضبط رقم الدعم
   async function signOut() {
-    const db = supabase();
-    const {data: {session}} = await db.auth.getSession();
-    // من دخل برابط المدرسة ليس له بريد يعود به: الخروج يحتاج موافقة المدير من جديد.
-    if (session?.user.is_anonymous && !confirm('إذا خرجت ستحتاج إلى اختيار اسمك وموافقة المدير مرة أخرى. هل تريد الخروج؟')) return;
-    await db.auth.signOut();
-    router.replace('/login');
+    if (await confirmSignOut()) router.replace('/login');
   }
   return (
     <main style={{maxWidth: 950, margin: 'auto', padding: 30}}>
@@ -61,11 +58,11 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
             </div>
           </section>
         ))}
-        {[...links.map(l => ({href: l.href, label: l.label})), ...modules].map(m => {
+        {[...links.map(l => ({href: l.href, label: l.label})), ...modules, ...(support ? [{label: 'اتصل بنا: مشكلة أو اقتراح', href: '/contact'}] : [])].map(m => {
           const [head, ...rest] = m.label.split(':');
           const sub = rest.join(':').trim();
           const inner = <>
-            <span aria-hidden="true" style={{fontSize: 34, lineHeight: 1}}>{ICONS[m.href ?? ''] ?? '📁'}</span>
+            <span aria-hidden="true" style={{fontSize: 34, lineHeight: 1}}>{ICONS[m.href ?? ''] ?? (m.href === '/contact' ? '💬' : '📁')}</span>
             <b style={{fontSize: 17, lineHeight: 1.4}}>{head.trim()}</b>
             {sub && <small style={{color: '#4a6072', lineHeight: 1.5}}>{sub}</small>}
             {!m.href && <small style={{color: '#9fb0c0'}}>قيد التطوير</small>}

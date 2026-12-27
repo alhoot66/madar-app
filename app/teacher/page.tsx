@@ -2,26 +2,27 @@
 import {useEffect} from 'react';
 import {useRouter} from 'next/navigation';
 import {useSchool} from '../../lib/useSchool';
-import {isManager} from '../../lib/roles';
+import {isSchoolManager} from '../../lib/roles';
 import {RoleHome} from '../_components/RoleHome';
 import {CurrentPeriodCard} from '../_components/CurrentPeriodCard';
+import {MyCoversCard} from '../_components/MyCoversCard';
 import {WrongApp} from '../_components/WrongApp';
 import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // كل قسم جاهز له رابط؛ ما ليس له رابط يظهر «قيد التطوير».
 const modules: {label: string; href?: string}[] = [
   {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
-  {label: 'السلوك والمواظبة', href: '/classes/pick?to=behavior'},
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
-  {label: 'الدرجات والكشوف'},
-  {label: 'الإدارة الصفية: معاينة قريبًا', href: '/classroom'},
+  {label: 'الدرجات والكشوف', href: '/grades'},
+  {label: 'الإدارة الصفية: السلوك والمشاركة والمقاعد والمؤقت', href: '/classroom'},
 ];
 
 /** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */
 export default function TeacherHome() {
   const router = useRouter();
   const {ready, profile, theme} = useSchool();
-  const manager = isManager(profile?.role);
+  const solo = Boolean(profile?.schools?.solo); // معلم بلا مدرسة: لا جدول معتمد ولا طلبات ولا اختبارات من إدارة
+  const manager = isSchoolManager(profile?.role, solo);
   useEffect(() => { if (ready && manager) router.replace('/principal'); }, [ready, manager, router]);
   if (!ready || manager) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   if (IS_PRINCIPAL_APP) return <WrongApp/>;
@@ -32,10 +33,11 @@ export default function TeacherHome() {
       roleLabel={girls ? 'المعلمة' : 'المعلم'}
       schoolName={profile?.schools?.name}
       theme={theme}
-      links={[{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
-      modules={modules}
+      links={solo ? [{href: '/classes', label: 'فصولي وطلابي: إضافة وتعديل', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}] : [{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
+      modules={solo ? [...modules, {label: 'حسابي: حذف الحساب', href: '/account'}] : modules}
     >
-      <CurrentPeriodCard theme={theme}/>
+      {!solo && <MyCoversCard theme={theme}/>}
+      {!solo && <CurrentPeriodCard theme={theme}/>}
     </RoleHome>
   );
 }

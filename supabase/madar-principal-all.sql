@@ -876,3 +876,576 @@ begin
 end $$;
 revoke all on function public.save_school_timetable(jsonb) from public;
 grant execute on function public.save_school_timetable(jsonb) to authenticated;
+
+-- مرحلة الوكيل والمرشد الطلابي: وكيل ابتدائي، مرشد متوسط، وهكذا. آمن للتكرار.
+-- الدور يبقى deputy أو counselor، والمرحلة في عمود مستقل.
+-- الفارغ يعني كل المراحل، فلا يتغير أي حساب موجود.
+alter table public.profiles add column if not exists staff_stage text;
+alter table public.profiles drop constraint if exists profiles_staff_stage_check;
+alter table public.profiles add constraint profiles_staff_stage_check
+  check (staff_stage is null or (role in ('deputy', 'counselor') and staff_stage in ('ابتدائي', 'متوسط', 'ثانوي')));
+
+-- تكملة 038: requester_name عمود قديم إلزامي، والمشغّل approval_requester_stamp يضع فيه NULL
+-- لأن التطبيق يرسل requested_by لا requester_id، فيُرفض كل طلب. آمن للتكرار.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'approval_requests' and column_name = 'requester_name') then
+    alter table public.approval_requests alter column requester_name drop not null;
+  end if;
+end $$;
+
+-- اختصاص الوكيل: وكيل شؤون الطلاب (students)، وكيل شؤون المعلمين (teachers)، وكيل الشؤون المدرسية والتعليمية (school). آمن للتكرار.
+-- الدور يبقى deputy بالصلاحيات نفسها، والفارغ يعني وكيلًا عامًا، فلا يتغير أي حساب موجود.
+alter table public.profiles add column if not exists staff_duty text;
+alter table public.profiles drop constraint if exists profiles_staff_duty_check;
+alter table public.profiles add constraint profiles_staff_duty_check
+  check (staff_duty is null or (role = 'deputy' and staff_duty in ('students', 'teachers', 'school')));
+notify pgrst, 'reload schema';
+
+-- 054: الوكيل والمرشد الطلابي بالاسم فقط (بلا بريد)، ودخولهما برابط خاص بالإدارة بعد موافقة المدير.
+-- نفّذه بعد 053. آمن للتكرار. لا يغيّر رابط المعلمين (043) ولا أي حساب موجود.
+--
+-- هذه الحسابات ترى المدرسة كلها، لذلك:
+--   1) لها رابط مستقل بمفتاح مختلف، وأسماؤها لا تظهر أبدًا في رابط المعلمين ولا يمكن طلبها منه.
+--   2) كل طلب يُعرض بدوره، ويوافق عليه المدير وحده وواحدًا واحدًا. «موافقة على الكل» (decide_joins) لا تشمله.
+--   3) الدور يُؤخذ من السجل الذي كتبه المدير لا من الطلب، ويجب أن يطابق الدور الذي رآه المدير وقت الموافقة.
+--   4) من له بريد وكلمة مرور لا يظهر في الرابط، فلا يُستبدل حسابه من هنا.
+
+create table if not exists public.staff_links(
+  school_id uuid primary key references public.schools(id) on delete cascade,
+  token text not null unique,
+  created_at timestamptz not null default now()
+);
+alter table public.staff_links enable row level security;
+revoke all on public.staff_links from public, anon, authenticated;
+
+create or replace function public.madar_staff_link_eligible(p public.profiles) returns boolean
+language sql immutable set search_path = '' as $$
+  select p.role in ('deputy', 'counselor') and p.active and (p.no_account or p.via_link)
+$$;
+revoke all on function public.madar_staff_link_eligible(public.profiles) from public, anon, authenticated;
+
+-- 1) إضافة وكلاء ومرشدين بالاسم (للمدير فقط). كل عنصر: {full_name, role, stage?, duty?}.
+--    يعيد لكل اسم: added أو exists (مع دور السجل الموجود).
+create or replace function public.add_staff_records(p_staff jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+  v_out jsonb := '[]'::jsonb;
+  v_name text; v_role text; v_stage text; v_duty text; v_have text;
+  r jsonb;
+begin
+  if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  if p_staff is null or jsonb_typeof(p_staff) <> 'array' then raise exception 'لا توجد أسماء'; end if;
+  if jsonb_array_length(p_staff) > 200 then raise exception 'الأسماء كثيرة. أضفها على دفعات'; end if;
+  for r in select value from jsonb_array_elements(p_staff) loop
+    v_name := regexp_replace(trim(coalesce(r ->> 'full_name', '')), '\s+', ' ', 'g');
+    v_role := r ->> 'role'; v_stage := nullif(r ->> 'stage', ''); v_duty := nullif(r ->> 'duty', '');
+    if v_name = '' or length(v_name) > 120 then raise exception 'اكتب الاسم الكامل'; end if;
+    if v_role is null or v_role not in ('deputy', 'counselor') then raise exception 'نوع الحساب غير صحيح: %', v_name; end if;
+    select p.role into v_have from public.profiles p
+     where p.school_id = v_school and public.madar_norm_name(p.full_name) = public.madar_norm_name(v_name) limit 1;
+    if found then
+      v_out := v_out || jsonb_build_object('full_name', v_name, 'status', 'exists', 'role', v_have);
+      continue;
+    end if;
+    -- قيود profiles (050 و052 و053) ترفض أي مرحلة أو اختصاص غير معروف.
+    insert into public.profiles(user_id, school_id, full_name, role, staff_stage, staff_duty, no_account)
+    values (gen_random_uuid(), v_school, v_name, v_role, v_stage, v_duty, true);
+    v_out := v_out || jsonb_build_object('full_name', v_name, 'status', 'added', 'role', v_role);
+  end loop;
+  return v_out;
+end $$;
+revoke all on function public.add_staff_records(jsonb) from public, anon;
+grant execute on function public.add_staff_records(jsonb) to authenticated;
+
+-- 2) رابط الإدارة (للمدير). p_renew = true يلغي الرابط القديم وطلبات الوكلاء والمرشدين المعلقة.
+create or replace function public.staff_link(p_renew boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+begin
+  if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  if p_renew then
+    delete from public.staff_links where school_id = v_school;
+    delete from public.link_requests q using public.profiles p
+     where q.school_id = v_school and p.user_id = q.record_id and p.role <> 'teacher';
+  end if;
+  insert into public.staff_links(school_id, token)
+  values (v_school, replace(gen_random_uuid()::text, '-', ''))
+  on conflict (school_id) do nothing;
+  return jsonb_build_object(
+    'token', (select token from public.staff_links where school_id = v_school),
+    'names', (select count(*) from public.profiles p where p.school_id = v_school and public.madar_staff_link_eligible(p)),
+    'joined', (select count(*) from public.profiles p where p.school_id = v_school and public.madar_staff_link_eligible(p) and not p.no_account));
+end $$;
+revoke all on function public.staff_link(boolean) from public, anon;
+grant execute on function public.staff_link(boolean) to authenticated;
+
+-- 3) ما يراه من يفتح رابط الإدارة: اسم المدرسة وأسماء الوكلاء والمرشدين، بلا أدوارهم.
+create or replace function public.staff_link_info(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_school uuid;
+begin
+  select school_id into v_school from public.staff_links where token = p_token;
+  if v_school is null then return null; end if;
+  return (select jsonb_build_object(
+    'school', s.name, 'school_type', s.school_type,
+    'teachers', coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.full_name) order by p.full_name)
+                            from public.profiles p where p.school_id = v_school and public.madar_staff_link_eligible(p)), '[]'::jsonb))
+    from public.schools s where s.id = v_school);
+end $$;
+revoke all on function public.staff_link_info(text) from public;
+grant execute on function public.staff_link_info(text) to anon, authenticated;
+
+-- 4) الوكيل أو المرشد يختار اسمه. لا يُرسل دورًا، ولا يحصل على شيء قبل الموافقة.
+create or replace function public.request_staff_join(p_token text, p_record uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_school uuid;
+begin
+  if v_uid is null then raise exception 'تعذر الدخول. افتح الرابط مرة أخرى'; end if;
+  if exists (select 1 from public.profiles where user_id = v_uid) then return public.my_join_status(); end if;
+  select school_id into v_school from public.staff_links where token = p_token;
+  if v_school is null then raise exception 'الرابط قديم أو غير صحيح. اطلب الرابط الجديد من إدارة المدرسة'; end if;
+  if not exists (select 1 from public.profiles p
+                  where p.user_id = p_record and p.school_id = v_school and public.madar_staff_link_eligible(p)) then
+    raise exception 'الاسم غير موجود. حدّث الصفحة واختر اسمك';
+  end if;
+  delete from public.link_requests where user_id = v_uid;
+  if (select count(*) from public.link_requests where school_id = v_school and status = 'pending') >= 300 then
+    raise exception 'الطلبات المعلقة كثيرة. تواصل مع إدارة المدرسة';
+  end if;
+  insert into public.link_requests(school_id, record_id, user_id, num)
+  values (v_school, p_record, v_uid, 100 + floor(random() * 900)::int);
+  return public.my_join_status();
+end $$;
+revoke all on function public.request_staff_join(text, uuid) from public, anon;
+grant execute on function public.request_staff_join(text, uuid) to authenticated;
+
+-- 5) قائمة طلبات المعلمين (043) تبقى للمعلمين فقط، حتى لا يظهر فيها وكيل بلا دوره في نسخة قديمة من البرنامج.
+create or replace function public.pending_joins() returns table(id uuid, full_name text, num smallint, created_at timestamptz, replaces boolean, rivals integer)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  return query
+    select r.id, p.full_name, r.num, r.created_at, not p.no_account,
+           (count(*) over (partition by r.record_id))::int - 1
+      from public.link_requests r join public.profiles p on p.user_id = r.record_id
+     where r.school_id = public.my_school_id() and r.status = 'pending' and p.role = 'teacher'
+     order by p.full_name, r.created_at;
+end $$;
+revoke all on function public.pending_joins() from public, anon;
+grant execute on function public.pending_joins() to authenticated;
+
+create or replace function public.pending_staff_joins()
+returns table(id uuid, full_name text, role text, stage text, duty text, num smallint, created_at timestamptz, replaces boolean, rivals integer)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  return query
+    select r.id, p.full_name, p.role::text, p.staff_stage, p.staff_duty, r.num, r.created_at, not p.no_account,
+           (count(*) over (partition by r.record_id))::int - 1
+      from public.link_requests r join public.profiles p on p.user_id = r.record_id
+     where r.school_id = public.my_school_id() and r.status = 'pending' and p.role in ('deputy', 'counselor')
+     order by p.full_name, r.created_at;
+end $$;
+revoke all on function public.pending_staff_joins() from public, anon;
+grant execute on function public.pending_staff_joins() to authenticated;
+
+-- 6) موافقة المدير على وكيل أو مرشد واحد. p_role وp_stage وp_duty هي ما رآه المدير على الشاشة؛
+--    إن تغيّر السجل بعدها تُرفض العملية. الرفض يتم بالدالة الحالية decide_joins(ids, false).
+create or replace function public.approve_staff_join(p_id uuid, p_role text, p_stage text default null, p_duty text default null) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+  v_req public.link_requests%rowtype;
+  v_rec public.profiles%rowtype;
+  r record;
+begin
+  if not public.is_school_admin() then raise exception 'هذه العملية للمدير فقط'; end if;
+  select * into v_req from public.link_requests where id = p_id and school_id = v_school and status = 'pending' for update;
+  if not found then return false; end if;
+  select * into v_rec from public.profiles where user_id = v_req.record_id and school_id = v_school for update;
+  if not found or not public.madar_staff_link_eligible(v_rec) then return false; end if;
+  if v_rec.role::text is distinct from p_role or v_rec.staff_stage is distinct from nullif(p_stage, '')
+     or v_rec.staff_duty is distinct from nullif(p_duty, '') then
+    raise exception 'تغيّر نوع الحساب بعد فتح الصفحة. حدّثها ثم راجع الطلب';
+  end if;
+  if exists (select 1 from public.profiles where user_id = v_req.user_id) then return false; end if;
+
+  delete from public.link_requests where id = v_req.id;
+  update public.link_requests set status = 'rejected' where record_id = v_req.record_id;
+
+  insert into public.profiles(user_id, school_id, full_name, role, staff_stage, staff_duty, created_at, no_account, via_link)
+  values (v_req.user_id, v_school, v_rec.full_name, v_rec.role, v_rec.staff_stage, v_rec.staff_duty, v_rec.created_at, true, true);
+  if not v_rec.no_account then
+    -- جهاز بديل: ما سجله من دخوله القديم يُنسب إليه، ثم يتوقف القديم.
+    perform set_config('madar.moving', '1', true);
+    for r in select c.table_name, c.column_name from information_schema.columns c
+               join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
+              where c.table_schema = 'public' and c.data_type = 'uuid' and c.column_name in ('recorded_by', 'requested_by') loop
+      execute format('update public.%I set %I = $1 where %I = $2', r.table_name, r.column_name, r.column_name)
+        using v_req.user_id, v_req.record_id;
+    end loop;
+    perform set_config('madar.moving', '', true);
+    update public.profiles set no_account = true where user_id = v_req.record_id;
+  end if;
+  perform public.madar_move_teacher(v_req.record_id, v_req.user_id, v_school);
+  update public.profiles set no_account = false where user_id = v_req.user_id;
+  delete from auth.users where id = v_req.record_id and is_anonymous;
+  return true;
+end $$;
+revoke all on function public.approve_staff_join(uuid, text, text, text) from public, anon;
+grant execute on function public.approve_staff_join(uuid, text, text, text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ===== migrations/042_exams.sql =====
+-- 042: قسم الاختبارات: جدول الاختبارات، اللجان وأرقام الجلوس، توزيع الملاحظة، غياب الاختبارات.
+-- آمن للتكرار: يمكن تنفيذه أكثر من مرة. بعد هذا الملف نفّذ 065_exam_rls_and_seats.sql
+-- (إعادة التوزيع الذرّية وتثبيت الصلاحيات). الملفان ضمن madar-principal-all.sql.
+--
+--   - الإدارة (المدير والوكيل والمرشد) تُنشئ فترة الاختبارات وتعدّل كل شيء فيها.
+--   - أعضاء المدرسة يقرؤون الجدول واللجان (جدول معلن).
+--   - المعلم يقرأ تكليفه بالملاحظة فقط، ومقاعد لجانه التي يلاحظ فيها، ولا يقرأ غياب الاختبارات ولا الأعذار ولا كشف الجلوس كاملًا.
+--   - المعلم لا يُكلَّف بالملاحظة في فترة اختبار مادته (تتحقق منه الواجهة عند التوزيع).
+
+-- 1) فترة الاختبارات (مثل: اختبارات نهاية الفصل الدراسي الأول 1448هـ)
+create table if not exists public.exam_terms (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  start_seat int not null default 1 check (start_seat between 1 and 999999),
+  invigilators_per_room smallint not null default 1 check (invigilators_per_room between 1 and 4),
+  created_at timestamptz not null default now(),
+  unique (id, school_id)
+);
+create index if not exists exam_terms_school_idx on public.exam_terms (school_id);
+
+-- 2) جدول الاختبارات: لكل صف (مثل «الأول المتوسط») مادة في يوم وفترة
+create table if not exists public.exam_sessions (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  term_id uuid not null,
+  day date not null,
+  slot smallint not null default 1 check (slot between 1 and 3),
+  grade text not null check (char_length(grade) between 1 and 80),
+  subject_id uuid references public.subjects(id) on delete set null,
+  subject_name text not null check (char_length(subject_name) between 1 and 80),
+  start_time text check (start_time is null or start_time ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  end_time text check (end_time is null or end_time ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  created_at timestamptz not null default now(),
+  unique (term_id, day, slot, grade),
+  unique (id, school_id),
+  foreign key (term_id, school_id) references public.exam_terms(id, school_id) on delete cascade
+);
+create index if not exists exam_sessions_term_idx on public.exam_sessions (term_id, day);
+
+-- 3) اللجان (القاعات)
+create table if not exists public.exam_rooms (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  term_id uuid not null,
+  number smallint not null check (number between 1 and 200),
+  place text check (place is null or char_length(place) <= 80),
+  capacity smallint not null default 20 check (capacity between 1 and 200),
+  unique (term_id, number),
+  unique (id, school_id),
+  foreign key (term_id, school_id) references public.exam_terms(id, school_id) on delete cascade
+);
+
+-- 4) أرقام الجلوس: لكل طالب لجنة ورقم جلوس في الفترة
+create table if not exists public.exam_seats (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  term_id uuid not null,
+  room_id uuid not null,
+  student_id uuid not null,
+  seat_no int not null,
+  unique (term_id, student_id),
+  unique (term_id, seat_no),
+  foreign key (term_id, school_id) references public.exam_terms(id, school_id) on delete cascade,
+  foreign key (room_id, school_id) references public.exam_rooms(id, school_id) on delete cascade,
+  foreign key (student_id, school_id) references public.students(id, school_id) on delete cascade
+);
+create index if not exists exam_seats_room_idx on public.exam_seats (room_id);
+
+-- 5) الملاحظة: معلم في لجنة في يوم وفترة، ولا يُكلَّف بلجنتين في الوقت نفسه
+create table if not exists public.exam_invigilators (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  term_id uuid not null,
+  day date not null,
+  slot smallint not null default 1 check (slot between 1 and 3),
+  room_id uuid not null,
+  teacher_id uuid not null,
+  unique (term_id, day, slot, teacher_id),
+  foreign key (term_id, school_id) references public.exam_terms(id, school_id) on delete cascade,
+  foreign key (room_id, school_id) references public.exam_rooms(id, school_id) on delete cascade,
+  foreign key (teacher_id, school_id) references public.profiles(user_id, school_id) on delete cascade
+);
+create index if not exists exam_invigilators_teacher_idx on public.exam_invigilators (teacher_id);
+create index if not exists exam_invigilators_term_idx on public.exam_invigilators (term_id, day);
+
+-- 6) غياب الطالب عن اختبار، والاختبار البديل
+create table if not exists public.exam_absences (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  session_id uuid not null,
+  student_id uuid not null,
+  reason text check (reason is null or char_length(reason) <= 200),
+  excused boolean not null default false,
+  makeup_day date,
+  makeup_done boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (session_id, student_id),
+  foreign key (session_id, school_id) references public.exam_sessions(id, school_id) on delete cascade,
+  foreign key (student_id, school_id) references public.students(id, school_id) on delete cascade
+);
+
+-- الصلاحيات: الجدول واللجان لكل أعضاء المدرسة، وما يخص الطلاب للإدارة، والتعديل للإدارة فقط.
+-- المعلم يرى ملاحظته ومقاعد لجانه. التفاصيل والدالة الذرّية في 065.
+do $$
+declare t text;
+begin
+  foreach t in array array['exam_terms', 'exam_sessions', 'exam_rooms', 'exam_seats', 'exam_invigilators', 'exam_absences'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_manage', t);
+    execute format('create policy %I on public.%I for all to authenticated using (school_id = (select public.my_school_id()) and (select public.is_school_manager())) with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()))', t || '_manage', t);
+  end loop;
+end $$;
+
+drop policy if exists exam_terms_read on public.exam_terms;
+create policy exam_terms_read on public.exam_terms for select to authenticated
+  using (school_id = (select public.my_school_id()));
+drop policy if exists exam_sessions_read on public.exam_sessions;
+create policy exam_sessions_read on public.exam_sessions for select to authenticated
+  using (school_id = (select public.my_school_id()));
+drop policy if exists exam_rooms_read on public.exam_rooms;
+create policy exam_rooms_read on public.exam_rooms for select to authenticated
+  using (school_id = (select public.my_school_id()));
+
+drop policy if exists exam_invigilators_read on public.exam_invigilators;
+create policy exam_invigilators_read on public.exam_invigilators for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or teacher_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists exam_seats_read on public.exam_seats;
+create policy exam_seats_read on public.exam_seats for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or exists (
+        select 1 from public.exam_invigilators i
+         where i.room_id = exam_seats.room_id
+           and i.teacher_id = (select auth.uid())
+           and i.school_id = exam_seats.school_id
+      )
+    )
+  );
+
+drop policy if exists exam_absences_read on public.exam_absences;
+create policy exam_absences_read on public.exam_absences for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (select public.is_school_manager())
+  );
+
+-- ===== migrations/065_exam_rls_and_seats.sql =====
+-- 065: صلاحيات الاختبارات وإعادة توزيع أرقام الجلوس في معاملة واحدة.
+-- نفّذ هذا الملف بعد 042_exams.sql (وبعد 062 إن كان منفَّذًا). آمن للتكرار، ولا يحذف بيانات قائمة.
+-- الملفان 042 و065 ضمن madar-principal-all.sql.
+--
+-- الصلاحيات بعد هذا الملف:
+--   - الإدارة (المدير والوكيل والمرشد عبر is_school_manager) تقرأ وتعدّل كل جداول الاختبارات.
+--   - أعضاء المدرسة يقرؤون فترات الاختبارات والجدول واللجان (جدول معلن يحتاجه المعلم في «ملاحظتي»).
+--   - المعلم يقرأ صفوف ملاحظته هو فقط، لا جدول ملاحظة المدرسة كلها.
+--   - المعلم الملاحظ يقرأ أرقام جلوس لجانه التي كُلِّف فيها فقط، ولا يقرأ كشف الجلوس كاملًا.
+--   - غياب الاختبارات وأسبابه وأعذاره ومواعيد البديل للإدارة فقط.
+--
+-- إعادة التوزيع: الدالة replace_exam_seats تحذف مقاعد الفترة وتدرج التوزيع الجديد في معاملة واحدة.
+-- إن فشل الإدراج أو التحقق تُلغى العملية كلها، وتبقى أرقام الجلوس السابقة كما هي.
+
+-- 1) هل المستخدم الحالي ملاحظ في هذه اللجنة؟ دالة ثابتة حتى لا تعتمد سياسة المقاعد على صلاحية قراءة صفوف الملاحظة.
+create or replace function public.is_exam_room_invigilator(p_room_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.exam_invigilators i
+     where i.room_id = p_room_id
+       and i.teacher_id = (select auth.uid())
+       and i.school_id = public.my_school_id()
+  )
+$$;
+revoke all on function public.is_exam_room_invigilator(uuid) from public, anon;
+grant execute on function public.is_exam_room_invigilator(uuid) to authenticated;
+
+-- 2) سياسات القراءة
+alter table public.exam_terms enable row level security;
+alter table public.exam_sessions enable row level security;
+alter table public.exam_rooms enable row level security;
+alter table public.exam_seats enable row level security;
+alter table public.exam_invigilators enable row level security;
+alter table public.exam_absences enable row level security;
+
+drop policy if exists exam_terms_read on public.exam_terms;
+create policy exam_terms_read on public.exam_terms for select to authenticated
+  using (school_id = (select public.my_school_id()));
+drop policy if exists exam_sessions_read on public.exam_sessions;
+create policy exam_sessions_read on public.exam_sessions for select to authenticated
+  using (school_id = (select public.my_school_id()));
+drop policy if exists exam_rooms_read on public.exam_rooms;
+create policy exam_rooms_read on public.exam_rooms for select to authenticated
+  using (school_id = (select public.my_school_id()));
+
+drop policy if exists exam_invigilators_read on public.exam_invigilators;
+create policy exam_invigilators_read on public.exam_invigilators for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or teacher_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists exam_seats_read on public.exam_seats;
+create policy exam_seats_read on public.exam_seats for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (
+      (select public.is_school_manager())
+      or public.is_exam_room_invigilator(room_id)
+    )
+  );
+
+drop policy if exists exam_absences_read on public.exam_absences;
+create policy exam_absences_read on public.exam_absences for select to authenticated
+  using (
+    school_id = (select public.my_school_id())
+    and (select public.is_school_manager())
+  );
+
+-- سياسات التعديل تبقى للإدارة (كما في 042). نعيد إنشاءها حتى يثبت الملف وحده الصلاحيات.
+do $$
+declare t text;
+begin
+  foreach t in array array['exam_terms', 'exam_sessions', 'exam_rooms', 'exam_seats', 'exam_invigilators', 'exam_absences'] loop
+    execute format('drop policy if exists %I on public.%I', t || '_manage', t);
+    execute format('create policy %I on public.%I for all to authenticated using (school_id = (select public.my_school_id()) and (select public.is_school_manager())) with check (school_id = (select public.my_school_id()) and (select public.is_school_manager()))', t || '_manage', t);
+  end loop;
+end $$;
+
+-- 3) إعادة توزيع أرقام الجلوس ذرّيًا. p_seats مصفوفة [{room_id, student_id, seat_no}, ...].
+create or replace function public.replace_exam_seats(p_term_id uuid, p_seats jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+  v_term uuid;
+  v_n int := 0;
+  v_len int;
+begin
+  if v_school is null or not coalesce(public.is_school_manager(), false) then
+    raise exception 'توزيع أرقام الجلوس لإدارة المدرسة فقط';
+  end if;
+  if p_term_id is null then
+    raise exception 'فترة الاختبارات غير محددة';
+  end if;
+  if p_seats is null or jsonb_typeof(p_seats) <> 'array' then
+    raise exception 'صيغة التوزيع غير صحيحة';
+  end if;
+
+  v_len := jsonb_array_length(p_seats);
+  if v_len > 5000 then
+    raise exception 'عدد صفوف التوزيع أكبر من الحد المسموح';
+  end if;
+
+  -- قفل الفترة حتى لا تتداخل عمليتا توزيع في الوقت نفسه.
+  select t.id into v_term
+    from public.exam_terms t
+   where t.id = p_term_id and t.school_id = v_school
+   for update;
+  if v_term is null then
+    raise exception 'فترة الاختبارات غير موجودة في مدرستك';
+  end if;
+
+  if exists (
+    select 1
+      from jsonb_to_recordset(p_seats) as r(room_id uuid, student_id uuid, seat_no int)
+     where r.room_id is null or r.student_id is null or r.seat_no is null
+        or r.seat_no < 1 or r.seat_no > 999999
+  ) then
+    raise exception 'صف توزيع غير مكتمل أو رقم جلوس غير صالح';
+  end if;
+
+  if exists (
+    select 1 from jsonb_to_recordset(p_seats) as r(student_id uuid)
+     group by r.student_id having count(*) > 1
+  ) then
+    raise exception 'طالب مكرر في التوزيع';
+  end if;
+
+  if exists (
+    select 1 from jsonb_to_recordset(p_seats) as r(seat_no int)
+     group by r.seat_no having count(*) > 1
+  ) then
+    raise exception 'رقم جلوس مكرر في التوزيع';
+  end if;
+
+  if exists (
+    select 1
+      from jsonb_to_recordset(p_seats) as r(room_id uuid)
+      left join public.exam_rooms rm
+        on rm.id = r.room_id and rm.term_id = p_term_id and rm.school_id = v_school
+     where rm.id is null
+  ) then
+    raise exception 'لجنة غير موجودة في هذه الفترة';
+  end if;
+
+  if exists (
+    select 1
+      from jsonb_to_recordset(p_seats) as r(student_id uuid)
+      left join public.students s
+        on s.id = r.student_id and s.school_id = v_school
+     where s.id is null
+  ) then
+    raise exception 'طالب غير موجود في مدرستك';
+  end if;
+
+  if exists (
+    select 1
+      from jsonb_to_recordset(p_seats) as r(room_id uuid)
+      join public.exam_rooms rm on rm.id = r.room_id and rm.school_id = v_school
+     group by rm.id, rm.capacity
+    having count(*) > rm.capacity
+  ) then
+    raise exception 'عدد الطلاب في لجنة أكبر من سعتها';
+  end if;
+
+  delete from public.exam_seats
+   where term_id = p_term_id and school_id = v_school;
+
+  insert into public.exam_seats (school_id, term_id, room_id, student_id, seat_no)
+  select v_school, p_term_id, r.room_id, r.student_id, r.seat_no
+    from jsonb_to_recordset(p_seats) as r(room_id uuid, student_id uuid, seat_no int);
+
+  get diagnostics v_n = row_count;
+  if v_n <> v_len then
+    raise exception 'تعذر حفظ كل أرقام الجلوس';
+  end if;
+  return v_n;
+end $$;
+revoke all on function public.replace_exam_seats(uuid, jsonb) from public, anon;
+grant execute on function public.replace_exam_seats(uuid, jsonb) to authenticated;
+
+revoke all on public.exam_terms, public.exam_sessions, public.exam_rooms, public.exam_seats, public.exam_invigilators, public.exam_absences from anon;
+grant select, insert, update, delete on public.exam_terms, public.exam_sessions, public.exam_rooms, public.exam_seats, public.exam_invigilators, public.exam_absences to authenticated;
+
+notify pgrst, 'reload schema';

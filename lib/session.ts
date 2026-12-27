@@ -36,7 +36,11 @@ export async function loadSession(db: SupabaseClient): Promise<SessionState> {
       return down && hasStoredSession() ? fallback() : {state: 'signed-out'};
     }
     if (user.user_metadata?.must_change_password) return {state: 'password'};
-    const {data, error: e} = await db.from('profiles').select('role,school_id,active,schools(name,school_type)').eq('user_id', user.id).maybeSingle();
+    // عمود solo من ملف 061. إن لم يُنفَّذ بعد نقرأ الملف بدونه حتى لا يتوقف دخول المدارس القائمة.
+    let {data, error: e} = await db.from('profiles').select('role,school_id,active,schools(name,school_type,solo)').eq('user_id', user.id).maybeSingle();
+    if (e && /solo/i.test(e.message ?? '')) {
+      ({data, error: e} = await db.from('profiles').select('role,school_id,active,schools(name,school_type)').eq('user_id', user.id).maybeSingle());
+    }
     if (e) return fallback(user.id);
     return data ? {state: 'ok', user, profile: data as unknown as LoadedProfile} : {state: 'no-school', user};
   } catch { return hasStoredSession() ? fallback() : {state: 'signed-out'}; }

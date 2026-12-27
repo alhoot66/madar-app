@@ -25,6 +25,11 @@ function assert(cond, msg) {
 }
 
 const namesUrl = await loadTs('lib/names.ts');
+await loadTs('lib/phone.ts');
+await loadTs('lib/variant.ts');
+await loadTs('lib/roles.ts');
+await loadTs('lib/login-number.ts');
+await loadTs('lib/staff-paste.ts');
 const xlsxUrl = await loadTs('lib/xlsx.ts');
 const importUrl = await loadTs('lib/teacher-import.ts');
 const {buildXlsx, decodeCsv, parseCsv} = await import(xlsxUrl.href);
@@ -37,39 +42,38 @@ const ctx = {
   teachers: [{user_id: 't1', full_name: 'سالم محمد', role: 'teacher'}],
   classes: [{id: 'c1', name: 'الأول المتوسط / أ'}, {id: 'c2', name: 'الثاني المتوسط / ب'}],
   subjects: [{id: 's1', name: 'الرياضيات'}, {id: 's2', name: 'العلوم'}],
-  nationalIds: new Map([['1012345678', 't1']]),
 };
 
 const grid = [
-  ['الاسم الكامل', 'رقم الهوية', 'البريد الإلكتروني', 'كلمة المرور', 'الفصل المسند', 'المادة'],
-  ['نورة أحمد العتيبي', '١٠٩٨٧٦٥٤٣٢', 'noura@example.com', '', 'الأول المتوسط / أ', 'الرياضيات'],
-  ['نورة أحمد العتيبي', '1098765432', 'noura@example.com', '', 'الثاني المتوسط / ب', 'العلوم'],
-  ['سالم محمد', '1012345678', '', '', 'الأول المتوسط / أ', 'الرياضيات'],
-  ['هند علي', '123', '', '', '', ''],
-  ['فهد سعد', '', 'not-an-email', '', '', ''],
-  ['منى خالد', '', '', '', 'فصل غير موجود', 'الرياضيات'],
-  ['نورة أحمد العتيبي', '1098765432', 'noura@example.com', '', 'الأول المتوسط / أ', 'الرياضيات'],
-  ['ريم يوسف', '', 'noura@example.com', '', '', ''],
+  ['الاسم الكامل', 'نوع الحساب', 'البريد الإلكتروني', 'كلمة المرور', 'الفصل المسند', 'المادة', 'رقم الجوال'],
+  ['نورة أحمد العتيبي', 'معلمة', 'noura@school.sa', '', 'الأول المتوسط / أ', 'الرياضيات', '٠٥٠١٢٣٤٥٦٧'],
+  ['نورة أحمد العتيبي', 'معلمة', 'noura@school.sa', '', 'الثاني المتوسط / ب', 'العلوم', ''],
+  ['سالم محمد', 'معلم', '', '', 'الأول المتوسط / أ', 'الرياضيات', ''],
+  ['فهد سعد', 'معلم', 'not-an-email', '', '', '', ''],
+  ['منى خالد', 'معلمة', '', '', 'فصل غير موجود', 'الرياضيات', ''],
+  ['نورة أحمد العتيبي', 'معلمة', 'noura@school.sa', '', 'الأول المتوسط / أ', 'الرياضيات', ''],
+  ['ريم يوسف', 'معلمة', 'noura@school.sa', '', '', '', ''],
+  ['هند علي', 'معلمة', '482915@login.madarschool.net', '', '', '', ''],
 ];
 
 const rows = parseTeacherGrid(grid, ctx);
-assert(rows[0].state === 'new' && rows[0].national_id === '1098765432' && rows[0].class_id === 'c1', 'صف جديد صالح مع أرقام عربية');
+assert(rows[0].state === 'new' && rows[0].class_id === 'c1' && rows[0].phone === '966501234567', 'صف جديد صالح مع أرقام عربية');
 assert(rows[1].state === 'new' && rows[1].class_id === 'c2', 'صف ثان لنفس المعلمة بإسناد آخر');
 assert(rows[2].state === 'existing', 'معلم موجود');
-assert(rows[3].state === 'invalid' && rows[3].issues.some(x => x.includes('الهوية')), 'هوية قصيرة');
-assert(rows[4].state === 'invalid' && rows[4].issues.some(x => x.includes('البريد')), 'بريد غير صالح');
-assert(rows[5].state === 'invalid' && rows[5].issues.some(x => x.includes('الفصل')), 'فصل غير معروف');
-assert(rows[6].state === 'duplicate', 'إسناد مكرر');
-assert(rows[7].state === 'duplicate' || rows[7].state === 'invalid', 'بريد مكرر لاسم مختلف');
+assert(rows[3].state === 'invalid' && rows[3].issues.some(x => x.includes('البريد')), 'بريد غير صالح');
+assert(rows[4].state === 'invalid' && rows[4].issues.some(x => x.includes('الفصل')), 'فصل غير معروف');
+assert(rows[5].state === 'duplicate', 'إسناد مكرر');
+assert(rows[6].state === 'duplicate' || rows[6].state === 'invalid', 'بريد مكرر لاسم مختلف');
+assert(rows[7].state === 'invalid' && rows[7].issues.some(x => x.includes('أرقام الدخول')), 'بريد رقم الدخول مرفوض');
 
 const xlsx = buildXlsx(templateRows(true));
 writeFileSync(new URL('../.tmp-test/template.xlsx', import.meta.url), xlsx);
 const readExcel = (await import('read-excel-file/node')).default;
 const sheets = await readExcel(Buffer.from(xlsx));
-const parsed = parseTeacherGrid(sheets[0].data, {...ctx, teachers: [], nationalIds: new Map()});
-assert(parsed.length === 1 && parsed[0].full_name.includes('نورة') && parsed[0].class_id === 'c1', 'قراءة ملف النموذج');
+const parsed = parseTeacherGrid(sheets[0].data, {...ctx, teachers: []});
+assert(parsed.length === 3 && parsed[0].full_name.includes('نورة') && parsed[0].issues.some(x => x.includes('المثال')), 'قراءة ملف النموذج');
 
-const csvUtf = 'الاسم الكامل,رقم الهوية,البريد الإلكتروني,كلمة المرور,الفصل المسند,المادة\nنورة أحمد العتيبي,1098765432,,,الأول المتوسط / أ,الرياضيات\n';
+const csvUtf = 'الاسم الكامل,نوع الحساب,البريد الإلكتروني,كلمة المرور,الفصل المسند,المادة,رقم الجوال\nنورة أحمد العتيبي,معلمة,,,الأول المتوسط / أ,الرياضيات,\n';
 const csvRows = parseTeacherGrid(parseCsv(csvUtf), ctx);
 assert(csvRows[0].state === 'new', 'CSV UTF-8');
 

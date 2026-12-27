@@ -49,7 +49,10 @@ export function Splash() {
           <b style={{width: 7, height: 7, transform: 'rotate(45deg)', background: '#c9a469'}}/>
           <i style={{flex: 1, height: 1, background: 'linear-gradient(90deg,transparent,#c9a469,transparent)'}}/>
         </div> : <div style={{height: 18}}/>}
-        <p style={{margin: 0, fontWeight: 600, fontSize: 'clamp(15px,3.4vw,21px)', lineHeight: 1.8, color: '#e9e4d6'}}>{SPLASH_CREDIT[0]}<br/>{SPLASH_CREDIT[1]}</p>
+        <p style={{margin: 0, fontWeight: 600, fontSize: 'clamp(15px,3.4vw,21px)', lineHeight: 1.8, color: '#e9e4d6'}}>
+          <span style={{display: 'block'}}>{SPLASH_CREDIT[0]}</span>
+          <span style={{display: 'block'}}>{SPLASH_CREDIT[1]}</span>
+        </p>
       </main>
     </div>
   );

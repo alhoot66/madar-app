@@ -9,6 +9,7 @@ import {authError} from '../../lib/auth-error';
 import {loginNumberFromHash, toLoginEmail} from '../../lib/login-number';
 import {readSchoolLink} from '../../lib/school-link';
 import {ContactLine} from '../_components/ContactButton';
+import {PasswordField} from '../_components/PasswordField';
 import {APP_VERSION, DESIGN_CREDIT, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
 
 // شاشة الدخول من تصميم المستخدم (2026-12-20). أُزيل منها شعارا الوزارة والرؤية ومربع «إدارة التعليم»
@@ -62,7 +63,7 @@ export default function Login() {
             </div>
             <div style={{marginBottom: 18}}>
               <label htmlFor="password" style={label}>كلمة المرور</label>
-              <input id="password" type="password" required placeholder="أدخل كلمة المرور" value={password} onChange={e => setPassword(e.target.value)} style={input}/>
+              <PasswordField id="password" required autoComplete="current-password" placeholder="أدخل كلمة المرور" value={password} onChange={setPassword} style={input}/>
             </div>
             <button disabled={busy} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
               style={{width: '100%', padding: 13, background: hover ? C.mainHover : C.main, color: 'white', border: 'none', borderRadius: 8, fontSize: 16, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer'}}>
@@ -85,7 +86,8 @@ export default function Login() {
 
         <div style={{textAlign: 'center', padding: 14, background: C.soft, borderTop: `1px solid ${C.line}`, fontSize: 12, color: C.muted, lineHeight: 1.8}}>
           جميع الحقوق محفوظة &copy; 2026 - نظام مدار
-          <br/>{DESIGN_CREDIT[0]}<br/>{DESIGN_CREDIT[1]}
+          <br/><span style={{display: 'block'}}>{DESIGN_CREDIT[0]}</span>
+          <span style={{display: 'block'}}>{DESIGN_CREDIT[1]}</span>
           {APP_VERSION && <><br/>الإصدار {APP_VERSION}</>}
         </div>
       </main>

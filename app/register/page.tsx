@@ -6,6 +6,8 @@ import {supabase} from '../../lib/supabase';
 import {authError} from '../../lib/auth-error';
 import {principalTheme} from '../../lib/theme';
 import {SCHOOL_SIGNUP_CLOSED, SCHOOL_SIGNUP_OPEN} from '../../lib/school-signup';
+import {AuthBrand} from '../_components/AuthBrand';
+import {PasswordField} from '../_components/PasswordField';
 
 type SchoolType = 'boys' | 'girls';
 
@@ -15,11 +17,11 @@ export default function Register() {
 
 function SignupClosed() {
   return (
-    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center'}}>
-      <h1 style={{marginTop: 0, color: principalTheme.primary}}>تسجيل مدرسة جديدة</h1>
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, textAlign: 'center', width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
+      <AuthBrand title="تسجيل مدرسة جديدة"/>
       <p style={{lineHeight: 1.9}}>{SCHOOL_SIGNUP_CLOSED} المدارس المسجلة تعمل كما هي.</p>
-      <p>وكيل أو مرشد في مدرسة مسجلة؟ <Link href="/register-staff">سجّل حسابك</Link></p>
-      <p><Link href="/login">تسجيل الدخول</Link></p>
+      <p>وكيل أو مرشد في مدرسة مسجلة؟ <Link href="/register-staff" style={{color: principalTheme.primary, fontWeight: 700}}>سجّل حسابك</Link></p>
+      <p><Link href="/login" style={{color: principalTheme.primary, fontWeight: 700}}>تسجيل الدخول</Link></p>
     </main>
   );
 }
@@ -67,9 +69,8 @@ function RegisterForm() {
   }
 
   return (
-    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18}}>
-      <h1 style={{marginTop: 0, color: t.primary}}>تسجيل مدرسة جديدة</h1>
-      <p style={{color: '#4a6072'}}>جميع الحقول مطلوبة. من يسجّل المدرسة يصبح مديرها في التطبيق.</p>
+    <main style={{maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, width: 'calc(100% - 32px)', boxSizing: 'border-box'}}>
+      <AuthBrand title="تسجيل مدرسة جديدة" subtitle="جميع الحقول مطلوبة. من يسجّل المدرسة يصبح مديرها في التطبيق."/>
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
         <fieldset style={{border: 0, padding: 0, margin: 0}}>
           <legend style={label}>نوع المدرسة</legend>
@@ -89,7 +90,10 @@ function RegisterForm() {
         <label style={label}>{type === 'girls' ? 'اسم المديرة' : 'اسم المدير'}<input required value={principal} onChange={e => setPrincipal(e.target.value)} style={input}/></label>
         <label style={label}>رقم الجوال<input required type="tel" inputMode="numeric" placeholder="05xxxxxxxx" value={phone} onChange={e => setPhone(e.target.value)} style={{...input, direction: 'ltr', textAlign: 'right'}}/></label>
         <label style={label}>البريد الإلكتروني<input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={{...input, direction: 'ltr', textAlign: 'right'}}/></label>
-        <label style={label}>كلمة المرور<input required type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} style={input}/></label>
+        <div>
+          <label htmlFor="school-password" style={label}>كلمة المرور</label>
+          <PasswordField id="school-password" required minLength={8} autoComplete="new-password" value={password} onChange={setPassword} style={input}/>
+        </div>
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700}}>{busy ? 'جارٍ التسجيل' : 'تسجيل المدرسة'}</button>
         {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}
         {info && <p role="status" style={{margin: 0}}>{info}</p>}

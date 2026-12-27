@@ -9,6 +9,8 @@ import {isLoginEmail} from '../../lib/login-number';
 import {principalTheme as t} from '../../lib/theme';
 import {choiceLabel, splitChoice, STAFF_CHOICES, type StaffChoice} from '../../lib/roles';
 import {IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
+import {AuthBrand} from '../_components/AuthBrand';
+import {PasswordField} from '../_components/PasswordField';
 
 type School = {id: string; name: string; school_type: string | null};
 type Status = {status: 'none' | 'pending' | 'rejected' | 'approved'; name?: string; num?: number; school?: string; school_type?: string | null};
@@ -97,7 +99,7 @@ export default function RegisterStaff() {
 
   const input: React.CSSProperties = {width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 6, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16};
   const label: React.CSSProperties = {fontWeight: 700, fontSize: 15};
-  const box: React.CSSProperties = {maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18};
+  const box: React.CSSProperties = {maxWidth: 460, margin: '6vh auto', padding: 28, background: 'white', borderRadius: 18, width: 'calc(100% - 32px)', boxSizing: 'border-box'};
   const textBtn: React.CSSProperties = {background: 'none', border: 0, padding: 0, color: t.primary, fontFamily: 'inherit', fontSize: 15, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer'};
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
@@ -117,8 +119,7 @@ export default function RegisterStaff() {
 
   return (
     <main style={box}>
-      <h1 style={{marginTop: 0, color: t.primary}}>{TITLE}</h1>
-      <p style={{color: '#4a6072'}}>بعد التسجيل يصل طلبك إلى مدير المدرسة، وتدخل بعد موافقته.</p>
+      <AuthBrand title={TITLE} subtitle="بعد التسجيل يصل طلبك إلى مدير المدرسة، وتدخل بعد موافقته."/>
       {status.status === 'rejected' && <p role="alert" style={{color: '#a12222'}}>لم تتم الموافقة على طلبك السابق. تأكد من البيانات أو راجع مدير المدرسة.</p>}
       <form onSubmit={submit} style={{display: 'grid', gap: 14}}>
         {school
@@ -142,7 +143,10 @@ export default function RegisterStaff() {
           ? <p style={{margin: 0, padding: '10px 14px', borderRadius: 12, background: t.soft, fontSize: 14}}>البريد: <b dir="ltr" style={{display: 'inline-block'}}>{signedInAs}</b>. <button type="button" onClick={signOut} style={{...textBtn, fontSize: 14}}>استخدم بريدًا آخر</button></p>
           : <>
               <label style={label}>البريد الإلكتروني<input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={{...input, direction: 'ltr', textAlign: 'right'}}/></label>
-              <label style={label}>كلمة المرور<input required type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} style={input}/></label>
+              <div>
+                <label htmlFor="staff-password" style={label}>كلمة المرور</label>
+                <PasswordField id="staff-password" required autoComplete="new-password" minLength={8} value={password} onChange={setPassword} style={input}/>
+              </div>
             </>}
         <button disabled={busy} style={{padding: 14, border: 0, borderRadius: 12, background: t.primary, color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700}}>{busy ? 'جارٍ الإرسال' : 'إرسال الطلب'}</button>
         {error && <p role="alert" style={{color: '#a12222', margin: 0}}>{error}</p>}

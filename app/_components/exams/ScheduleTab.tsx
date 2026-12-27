@@ -21,7 +21,7 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
   const [start, setStart] = useState('07:30');
   const [end, setEnd] = useState('09:00');
   const [busy, setBusy] = useState(false);
-  const [print, setPrint] = useState(false);
+  const [print, setPrint] = useState<false | 'all' | string>(false);
   const [copied, setCopied] = useState('');
 
   const days = useMemo(() => [...new Set(d.sessions.map(s => s.day))].sort(), [d.sessions]);
@@ -61,6 +61,7 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
         </div>
         <div style={{color: 'black', background: 'white'}}>
           <OfficialHeader school={school} eduOffice={d.eduOffice}/>
+          {print === 'all' ? <>
           <h2 style={{textAlign: 'center', margin: '4px 0 12px'}}>جدول {d.term?.title}</h2>
           <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 14}}>
             <thead><tr>
@@ -76,6 +77,25 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
               </tr>
             ))}</tbody>
           </table>
+          </> : <>
+          <h2 style={{textAlign: 'center', margin: '4px 0 12px'}}>جدول اختبارات {print}</h2>
+          <div style={{textAlign: 'center', marginBottom: 10}}>{d.term?.title}</div>
+          <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 14}}>
+            <thead><tr>
+              <th style={{...pcell, background: '#e9eef2'}}>اليوم</th><th style={{...pcell, background: '#e9eef2'}}>التاريخ</th><th style={{...pcell, background: '#e9eef2'}}>الفترة</th>
+              <th style={{...pcell, background: '#e9eef2'}}>المادة</th><th style={{...pcell, background: '#e9eef2'}}>الوقت</th>
+            </tr></thead>
+            <tbody>{d.sessions.filter(s => s.grade === print).sort((a, b) => a.day.localeCompare(b.day) || a.slot - b.slot).map(s => (
+              <tr key={s.id}>
+                <td style={pcell}><b>{formatDay(s.day).split('،')[0]}</b></td>
+                <td style={pcell}>{hijri(s.day)}</td>
+                <td style={pcell}>{SLOT_NAMES[s.slot - 1]}</td>
+                <td style={pcell}>{s.subject_name}</td>
+                <td style={pcell}>{s.start_time ?? ''}{s.end_time ? ` - ${s.end_time}` : ''}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          </>}
           <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 30, textAlign: 'center'}}>
             <div><b>{girls ? 'رئيسة لجنة الاختبارات' : 'رئيس لجنة الاختبارات'}</b><br/>..............................</div>
             <div><PrincipalSign girls={girls}/></div>
@@ -113,7 +133,7 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
       <section style={cardStyle}>
         <div className="no-print" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10}}>
           <b>الجدول ({d.sessions.length} اختبار)</b>
-          {d.sessions.length > 0 && <button type="button" onClick={() => setPrint(true)} style={btnStyle(t, true)}>طباعة الجدول</button>}
+          {d.sessions.length > 0 && <button type="button" onClick={() => setPrint('all')} style={btnStyle(t, true)}>طباعة الجدول</button>}
         </div>
         {d.sessions.length === 0 && <p style={{margin: 0, color: '#4a6072'}}>لم يُضف أي اختبار بعد.</p>}
         {days.map(dy => (
@@ -138,7 +158,10 @@ export function ScheduleTab({d, t, girls, school}: TabProps) {
         <section className="no-print" style={cardStyle}>
           <b>إرسال الجدول لأولياء الأمور</b> <small style={{color: '#4a6072'}}>(ينسخ جدول الصف نصًّا لتلصقه في واتساب)</small>
           <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10}}>
-            {usedGrades.map(g => <button key={g} type="button" onClick={() => copy(g)} style={btnStyle(t)}>{copied === g ? 'تم النسخ ✓' : `نسخ جدول ${g}`}</button>)}
+            {usedGrades.map(g => <span key={g} style={{display: 'inline-flex', gap: 6}}>
+              <button type="button" onClick={() => setPrint(g)} style={btnStyle(t)}>طباعة جدول {g}</button>
+              <button type="button" onClick={() => copy(g)} style={btnStyle(t)}>{copied === g ? 'تم النسخ ✓' : `نسخ جدول ${g}`}</button>
+            </span>)}
           </div>
         </section>
       )}

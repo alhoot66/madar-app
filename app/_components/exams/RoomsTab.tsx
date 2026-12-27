@@ -4,6 +4,8 @@
 import {useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
 import {distributeSeats, sortGrades} from '../../../lib/exams';
+import {downloadXlsx} from '../../../lib/xlsx';
+import {seatingExport} from '../../../lib/exam-export';
 import {OfficialHeader} from '../BehaviorForms';
 import {btnStyle, cardStyle, cellStyle, inputStyle, tableStyle} from '../PrincipalShell';
 import type {TabProps} from './ExamsPage';
@@ -196,6 +198,7 @@ export function RoomsTab({d, t, girls, school}: TabProps) {
             <button type="button" onClick={() => setPrint({kind: 'cards', room: ''})} style={btnStyle(t, true)}>بطاقات الجلوس (تُلصق على الطاولات)</button>
             <button type="button" onClick={() => setPrint({kind: 'lists', room: ''})} style={btnStyle(t, true)}>كشوف اللجان (حضور وتوقيع)</button>
             <button type="button" onClick={() => setPrint({kind: 'doors', room: ''})} style={btnStyle(t, true)}>ملصقات أبواب اللجان</button>
+            <button type="button" onClick={() => { const x = seatingExport({school, term: d.term?.title, girls, seats: d.seats, rooms: d.rooms, students: d.students}); downloadXlsx(x.filename, x.rows, x.sheet, x.widths); }} style={btnStyle(t, true)}>تصدير كشف الجلوس لنور (Excel)</button>
           </div>
         </section>
       )}

@@ -19,6 +19,7 @@ on:
     paths:
       - '.github/workflows/ios.yml'
       - 'src-tauri/icons/teacher-ios/**'
+      - 'src-tauri/Info.ios.plist'
 
 permissions:
   contents: read

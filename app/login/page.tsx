@@ -50,7 +50,6 @@ export default function Login() {
         <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '20px 24px', background: C.soft, borderBottom: `1px solid ${C.line}`}}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_SRC} alt="شعار مدار" style={{height: 90, maxWidth: '100%', objectFit: 'contain', borderRadius: 10}}/>
-          <div style={{fontSize: 13, color: C.text, textAlign: 'center'}}>نظام مدرسي مستقل</div>
         </div>
 
         <div style={{padding: '30px 28px'}}>

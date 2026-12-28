@@ -33,7 +33,7 @@ export default function TeacherHome() {
       roleLabel={girls ? 'المعلمة' : 'المعلم'}
       schoolName={profile?.schools?.name}
       theme={theme}
-      links={solo ? [{href: '/classes', label: 'فصولي وطلابي: إضافة وتعديل', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}] : [{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
+      links={solo ? [{href: '/classes', label: 'فصولي وطلابي: إضافة وتعديل', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}] : [{href: '/my-timetable', label: 'جدولي: حصصي هذا الأسبوع', primary: true}, {href: '/classes', label: 'فصولي وملاحظات الطلاب', primary: true}, {href: '/bell', label: 'جرس الفصل: يرنّ بصوت عالٍ عند كل حصة'}, {href: '/meetings', label: 'قاعة الاجتماعات'}, {href: '/requests', label: 'طلب اعتماد'}, {href: '/my-exams', label: 'ملاحظتي في الاختبارات'}]}
       modules={solo ? [...modules, {label: 'حسابي: حذف الحساب', href: '/account'}] : modules}
     >
       {!solo && <MyCoversCard theme={theme}/>}

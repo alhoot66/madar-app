@@ -14,6 +14,7 @@ import {Report} from './src/Report';
 import {StudentNote} from './src/ClassNotes';
 import {TodayAbsences} from './src/Today';
 import {Approvals} from './src/Approvals';
+import {Meetings} from './src/Meetings';
 import {Account} from './src/Account';
 import {Button, ErrorText, Heading, Muted} from './src/ui';
 import {BG, BRAND, MUTED, rtlText} from './src/theme';
@@ -87,6 +88,7 @@ export default function App() {
   else if (screen.name === 'notes') body = <StudentNote studentId={screen.studentId} studentName={screen.studentName} onBack={() => go({name: 'class', classId: screen.classId, className: screen.className})}/>;
   else if (screen.name === 'today') body = <TodayAbsences profile={profile} onBack={home}/>;
   else if (screen.name === 'approvals') body = <Approvals profile={profile} onBack={home}/>;
+  else if (screen.name === 'meetings') body = <Meetings profile={profile} onBack={home}/>;
   else if (screen.name === 'account') body = <Account profile={profile} onBack={home}/>;
 
   return (

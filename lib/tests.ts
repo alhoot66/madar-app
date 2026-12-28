@@ -79,3 +79,23 @@ export function testError(message: string, fallback: string): string {
   if (/failed to fetch|network|load failed/i.test(message)) return 'لا يوجد اتصال بالإنترنت. ما كتبته باقٍ في الصفحة، اضغط «حفظ» عند رجوع الاتصال.';
   return fallback;
 }
+
+/** سؤال من بنك مدار أو من اختبارات المعلم السابقة. */
+export type BankQuestion = Omit<Question, 'id'> & {key: string; subject: string; grade: string; branch: string; unit: string};
+
+export const toQuestion = ({type, text, marks, options, answer, lines}: BankQuestion): Question =>
+  ({...newQuestion(type), text, marks: Number(marks), ...(options ? {options} : {}), ...(answer != null ? {answer} : {}), ...(lines != null ? {lines} : {})});
+
+/** نموذج جاهز: n سؤالًا عشوائيًا موزعة بالتساوي على الأنواع المتاحة. */
+export function pickModel(list: BankQuestion[], n: number): BankQuestion[] {
+  const groups = TYPES.map(t => shuffle(list.filter(q => q.type === t.value))).filter(g => g.length);
+  const out: BankQuestion[] = [];
+  while (out.length < n && groups.some(g => g.length)) for (const g of groups) { const q = g.pop(); if (q && out.length < n) out.push(q); }
+  return out;
+}
+
+function shuffle<T>(a: T[]): T[] {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+}

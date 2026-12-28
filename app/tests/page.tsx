@@ -11,7 +11,7 @@ import {KINDS, TEST_COLUMNS, kindLabel, sumMarks, testError, type TeacherTest, t
 import {HomeLink} from '../_components/HomeLink';
 import {btnStyle} from '../_components/PrincipalShell';
 
-/** «إعداد الاختبارات» للمعلم: إنشاء اختبار جديد، واختباراته السابقة. */
+/** «الاختبارات» للمعلم: إنشاء اختبار جديد، واختباراته السابقة. */
 export default function TestsPage() {
   const router = useRouter();
   const {ready, profile, theme: t} = useSchool();
@@ -54,8 +54,8 @@ export default function TestsPage() {
     <main style={{maxWidth: 760, margin: 'auto', padding: 20}}>
       <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
-        <h1 style={{margin: 0, fontSize: 24}}>إعداد الاختبارات</h1>
-        <p style={{margin: '6px 0 0'}}>اكتب أسئلتك واطبع ورقة الاختبار ونموذج الإجابة</p>
+        <h1 style={{margin: 0, fontSize: 24}}>الاختبارات</h1>
+        <p style={{margin: '6px 0 0'}}>اختر من بنك الأسئلة أو اكتب أسئلتك، ثم اطبع</p>
       </div>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 

@@ -7,6 +7,7 @@ import {currentUserId} from '../../../lib/session';
 import {loadMyPairs} from '../../../lib/grades';
 import {KINDS, MAX_QUESTIONS, TEST_COLUMNS, TYPES, kindLabel, missing, newQuestion, sumMarks, testError, type Question, type TeacherTest, type TestKind} from '../../../lib/tests';
 import {QuestionCard} from '../../_components/tests/QuestionCard';
+import {BankPicker} from '../../_components/tests/BankPicker';
 import {TestPaper} from '../../_components/tests/TestPaper';
 import {TermPicker} from '../../_components/grades/TermPicker';
 import {PRINT_CSS, btnStyle, cardStyle, inputStyle} from '../../_components/PrincipalShell';
@@ -28,6 +29,7 @@ function Editor() {
   const [teacher, setTeacher] = useState('');
   const [known, setKnown] = useState<{subjects: string[]; grades: string[]}>({subjects: [], grades: []});
   const [view, setView] = useState<'edit' | 'paper' | 'answers'>('edit');
+  const [bank, setBank] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -135,12 +137,16 @@ function Editor() {
         <datalist id="my-grades">{known.grades.map(x => <option key={x} value={x}/>)}</datalist>
       </section>
 
+      {bank
+        ? <BankPicker theme={t} test={test} room={MAX_QUESTIONS - test.questions.length} onClose={() => setBank(false)} onAdd={qs => { setQs(x => [...x, ...qs]); setBank(false); }}/>
+        : <button type="button" onClick={() => setBank(true)} style={{...btnStyle(t, true), width: '100%', minHeight: 56, marginTop: 16, fontSize: 17}}>📚 بنك الأسئلة والنماذج الجاهزة</button>}
+
       {test.questions.map((q, i) => <QuestionCard key={q.id} theme={t} q={q} index={i + 1} first={i === 0} last={i === test.questions.length - 1}
         onChange={patch => setQs(qs => qs.map(x => x.id === q.id ? {...x, ...patch} : x))} onMove={by => move(i, by)}
         onRemove={() => { if (!q.text.trim() || confirm('حذف هذا السؤال؟')) setQs(qs => qs.filter(x => x.id !== q.id)); }}/>)}
 
       <section style={cardStyle}>
-        <b>إضافة سؤال</b>
+        <b>اكتب سؤالًا بنفسك</b>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, marginTop: 10}}>
           {TYPES.map(x => <button key={x.value} type="button" disabled={test.questions.length >= MAX_QUESTIONS} onClick={() => setQs(qs => [...qs, newQuestion(x.value)])} style={{...btnStyle(t), minHeight: 48}}>+ {x.label}</button>)}
         </div>
@@ -148,11 +154,11 @@ function Editor() {
       </section>
 
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
-      <div style={{position: 'sticky', bottom: 0, zIndex: 2, marginTop: 12, padding: 12, background: 'white', borderRadius: 16, boxShadow: '0 -4px 14px rgba(12,36,33,0.10)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center'}}>
+      {!bank && <div style={{position: 'sticky', bottom: 0, zIndex: 2, marginTop: 12, padding: 12, background: 'white', borderRadius: 16, boxShadow: '0 -4px 14px rgba(12,36,33,0.10)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center'}}>
         <span role="status" style={{flex: 1, minWidth: 150, color: '#4a6072', fontWeight: 700}}>المجموع: {sumMarks(test.questions)} درجة<br/><small>{dirty ? 'لم يُحفظ بعد' : 'محفوظ'}</small></span>
         <button type="button" onClick={save} disabled={busy || !dirty} style={{...btnStyle(t), minHeight: 48, opacity: busy || !dirty ? .55 : 1}}>{busy ? 'جارٍ الحفظ' : 'حفظ'}</button>
         <button type="button" disabled={busy || !test.questions.length} onClick={async () => { if (await save()) { setView('paper'); window.scrollTo(0, 0); } }} style={{...btnStyle(t, true), minHeight: 48, opacity: busy || !test.questions.length ? .55 : 1}}>معاينة وطباعة</button>
-      </div>
+      </div>}
     </main>
   );
 }

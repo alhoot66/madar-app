@@ -14,7 +14,7 @@ const modules: {label: string; href?: string}[] = [
   {label: 'الحضور والغياب', href: '/classes/pick?to=attendance'},
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
   {label: 'الدرجات والكشوف', href: '/grades'},
-  {label: 'إعداد الاختبارات: تشخيصي وفتري ونهائي', href: '/tests'},
+  {label: 'الاختبارات: نماذج جاهزة وبنك أسئلة', href: '/tests'},
   {label: 'الإدارة الصفية: السلوك والمشاركة والمقاعد والمؤقت', href: '/classroom'},
 ];
 

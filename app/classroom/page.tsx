@@ -18,6 +18,7 @@ import {ClassBehavior} from '../_components/ClassBehavior';
 import {SeatsTool} from './SeatsTool';
 import {PointsTool} from './PointsTool';
 import {PickerTool} from './PickerTool';
+import {BookTool} from './BookTool';
 import {AskTool} from './AskTool';
 import {clock, TimerTool, useLessonTimer} from './TimerTool';
 import {GroupsTool} from './GroupsTool';
@@ -28,6 +29,7 @@ import {stageKey} from '../../lib/violations';
 
 const TABS = [
   {id: 'seats', icon: '🪑', label: 'المقاعد'},
+  {id: 'book', icon: '📖', label: 'الكتاب'},
   {id: 'points', icon: '⭐', label: 'المشاركة'},
   {id: 'behavior', icon: '⚖️', label: 'السلوك'},
   {id: 'pick', icon: '🎲', label: 'اختيار عشوائي'},
@@ -245,7 +247,7 @@ export default function ClassroomPage() {
       {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. {profile?.schools?.solo ? 'أضف فصلك من «فصولي وطلابي».' : 'اطلب من إدارة المدرسة إسناد فصولك.'}</p>}
 
       {classId && (
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
           {TABS.map(x => (
             <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 66, padding: 3, fontSize: 13.5}}>
               <span aria-hidden="true" style={{display: 'block', fontSize: 20}}>{x.icon}</span>
@@ -256,8 +258,9 @@ export default function ClassroomPage() {
       )}
 
       {classId && tab === 'timer' && <TimerTool t={t} timer={timer}/>}
-      {classId && !room && !error && tab !== 'timer' && <p>جارٍ تحميل الفصل...</p>}
-      {tools && tab !== 'timer' && (room!.students.length === 0
+      {setup && classId && tab === 'book' && <BookTool key={`${classId}|${subject}`} t={t} girls={girls} userId={userId} className={setup.classes.find(c => c.id === classId)?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>}
+      {classId && !room && !error && tab !== 'timer' && tab !== 'book' && <p>جارٍ تحميل الفصل...</p>}
+      {tools && tab !== 'timer' && tab !== 'book' && (room!.students.length === 0
         ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. {profile?.schools?.solo ? 'أضف الأسماء من «فصولي وطلابي».' : 'تضيف الإدارة الأسماء.'}</section>
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}

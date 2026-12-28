@@ -1,8 +1,7 @@
 'use client';
 import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
-import {fetchAll} from '../../../lib/fetch-all';
-import {LETTERS, TYPES, kindLabel, pickModel, testError, toQuestion, type BankQuestion, type Question, type QuestionType, type TeacherTest} from '../../../lib/tests';
+import {LETTERS, TYPES, loadBank, pickModel, sameSubject, testError, toQuestion, type BankQuestion, type Question, type QuestionType, type TeacherTest} from '../../../lib/tests';
 import type {Theme} from '../../../lib/theme';
 import {btnStyle, cardStyle, inputStyle} from '../PrincipalShell';
 
@@ -26,22 +25,11 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
   useEffect(() => {
     let on = true;
     (async () => {
-      const db = supabase();
-      const [bank, mine] = await Promise.all([
-        fetchAll<Omit<BankQuestion, 'key'> & {code: string}>((a, b) => db.from('test_bank').select('code,subject,grade,branch,unit,type,text,options,answer,marks').order('code').range(a, b)),
-        db.from('teacher_tests').select('id,kind,subject,grade,questions').neq('id', test.id).order('updated_at', {ascending: false}).limit(200),
-      ]);
-      if (mine.error) throw new Error(mine.error.message);
+      const {madar, mine} = await loadBank(supabase(), test.id);
       if (!on) return;
-      const seen = new Set<string>(); // السؤال المنسوخ بين اختبارين يظهر مرة واحدة
-      const own = ((mine.data ?? []) as Pick<TeacherTest, 'id' | 'kind' | 'subject' | 'grade' | 'questions'>[]).flatMap(x => x.questions
-        .filter(q => { const k = `${q.type}|${q.text.trim()}`; if (!q.text.trim() || seen.has(k)) return false; seen.add(k); return true; })
-        .map(({id, ...q}) => ({...q, key: `${x.id}|${id}`, subject: x.subject, grade: x.grade, branch: '', unit: kindLabel(x.kind)})));
-      const madar = bank.map(({code, ...q}) => ({...q, options: q.options ?? undefined, key: code}));
-      setData({madar, mine: own});
-      // نبدأ بمادة الاختبار وصفّه إن كانا في البنك. «إسلامية» تطابق «الدراسات الإسلامية».
-      const word = test.subject.trim();
-      if (word) setSubject(uniq(madar.map(q => q.subject)).find(s => s.includes(word) || word.includes(s)) ?? '');
+      setData({madar, mine});
+      // نبدأ بمادة الاختبار وصفّه إن كانا في البنك.
+      setSubject(uniq(madar.map(q => q.subject)).find(s => sameSubject(s, test.subject)) ?? '');
       setGrade(uniq(madar.map(q => q.grade)).find(g => g === test.grade.trim()) ?? '');
     })().catch(e => { if (on) setError(testError((e as Error).message, 'تعذر تحميل بنك الأسئلة. حاول مرة أخرى.')); });
     return () => { on = false; };

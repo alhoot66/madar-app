@@ -18,6 +18,7 @@ import {ClassBehavior} from '../_components/ClassBehavior';
 import {SeatsTool} from './SeatsTool';
 import {PointsTool} from './PointsTool';
 import {PickerTool} from './PickerTool';
+import {AskTool} from './AskTool';
 import {clock, TimerTool, useLessonTimer} from './TimerTool';
 import {GroupsTool} from './GroupsTool';
 import {NotesTool, StudentSheet} from './NotesTool';
@@ -30,6 +31,7 @@ const TABS = [
   {id: 'points', icon: '⭐', label: 'المشاركة'},
   {id: 'behavior', icon: '⚖️', label: 'السلوك'},
   {id: 'pick', icon: '🎲', label: 'اختيار عشوائي'},
+  {id: 'ask', icon: '❓', label: 'سؤال وطالب'},
   {id: 'timer', icon: '⏱️', label: 'المؤقت'},
   {id: 'groups', icon: '👥', label: 'المجموعات'},
   {id: 'notes', icon: '📝', label: 'الملاحظات'},
@@ -262,6 +264,7 @@ export default function ClassroomPage() {
           {tab === 'points' && <PointsTool tools={tools}/>}
           {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b>{setup?.classes.find(c => c.id === classId)?.stage ? <p style={{margin: '6px 0 0', color: MUTED}}>المرحلة: {stageKey(setup.classes.find(c => c.id === classId)?.stage)}</p> : null}<ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
           {tab === 'pick' && <PickerTool key={classId} tools={tools}/>}
+          {tab === 'ask' && <AskTool key={`${classId}|${subject}`} tools={tools} className={setup?.classes.find(c => c.id === classId)?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>}
           {tab === 'groups' && <GroupsTool key={classId} tools={tools}/>}
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
         </>)}

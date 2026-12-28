@@ -1,4 +1,6 @@
 // إعداد الاختبارات: أنواع الاختبار والأسئلة، وحساب الدرجات، وما ينقص الورقة قبل الطباعة.
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {fetchAll} from './fetch-all';
 
 export type TestKind = 'diagnostic' | 'periodic' | 'final';
 export const KINDS: {value: TestKind; label: string; icon: string; hint: string}[] = [
@@ -82,6 +84,24 @@ export function testError(message: string, fallback: string): string {
 
 /** سؤال من بنك مدار أو من اختبارات المعلم السابقة. */
 export type BankQuestion = Omit<Question, 'id'> & {key: string; subject: string; grade: string; branch: string; unit: string};
+
+/** بنك مدار، وأسئلة المعلم في اختباراته (ما عدا الاختبار المفتوح). */
+export async function loadBank(db: SupabaseClient, exceptTest?: string): Promise<{madar: BankQuestion[]; mine: BankQuestion[]}> {
+  const tests = db.from('teacher_tests').select('id,kind,subject,grade,questions');
+  const [bank, own] = await Promise.all([
+    fetchAll<Omit<BankQuestion, 'key'> & {code: string}>((a, b) => db.from('test_bank').select('code,subject,grade,branch,unit,type,text,options,answer,marks').order('code').range(a, b)),
+    (exceptTest ? tests.neq('id', exceptTest) : tests).order('updated_at', {ascending: false}).limit(200),
+  ]);
+  if (own.error) throw new Error(own.error.message);
+  const seen = new Set<string>(); // السؤال المنسوخ بين اختبارين يظهر مرة واحدة
+  const mine = ((own.data ?? []) as Pick<TeacherTest, 'id' | 'kind' | 'subject' | 'grade' | 'questions'>[]).flatMap(x => x.questions
+    .filter(q => { const k = `${q.type}|${q.text.trim()}`; if (!q.text.trim() || seen.has(k)) return false; seen.add(k); return true; })
+    .map(({id, ...q}) => ({...q, key: `${x.id}|${id}`, subject: x.subject, grade: x.grade, branch: '', unit: kindLabel(x.kind)})));
+  return {madar: bank.map(({code, ...q}) => ({...q, options: q.options ?? undefined, key: code})), mine};
+}
+
+/** «إسلامية» تطابق «الدراسات الإسلامية». */
+export const sameSubject = (a: string, b: string) => { const x = a.trim(), y = b.trim(); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 
 export const toQuestion = ({type, text, marks, options, answer, lines}: BankQuestion): Question =>
   ({...newQuestion(type), text, marks: Number(marks), ...(options ? {options} : {}), ...(answer != null ? {answer} : {}), ...(lines != null ? {lines} : {})});

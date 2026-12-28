@@ -11,7 +11,7 @@ type Asked = Pick<BankQuestion, 'text' | 'type' | 'options' | 'answer'>;
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
 
 /** «سؤال وطالب»: بضغطة واحدة يظهر سؤال ويُختار من يجيب عنه تلقائيًا من الحاضرين. */
-export function AskTool({tools: {t, girls, room, store, addPoint, undoPoint}, className, subject}: {tools: Tools; className: string; subject: string}) {
+export function AskTool({tools: {t, girls, room, store, addPoint, undoPoint, celebrate}, praise, className, subject}: {tools: Tools; praise: string; className: string; subject: string}) {
   const picker = usePicker(room, store);
   const bankKey = `madar_ask_bank_${store}_${subject}`, askedKey = `madar_ask_done_${store}_${subject}`;
   const [bank, setBank] = useState<BankQuestion[] | null>(() => localRead<BankQuestion[]>(bankKey));
@@ -103,7 +103,7 @@ export function AskTool({tools: {t, girls, room, store, addPoint, undoPoint}, cl
           <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8}}>
             {correct
               ? <button type="button" onClick={() => { undoPoint(who.id); setCorrect(false); }} style={lightBtn(t)}>سُجّلت النقطة ✓ (تراجع)</button>
-              : <button type="button" onClick={() => { addPoint(who.id); setCorrect(true); }} style={lightBtn(t, true)}>إجابة صحيحة + نقطة</button>}
+              : <button type="button" onClick={() => { addPoint(who.id); setCorrect(true); celebrate(praise, [who.full_name]); }} style={lightBtn(t, true)}>إجابة صحيحة + نقطة</button>}
             {!correct && <button type="button" onClick={another} style={lightBtn(t)}>{girls ? 'طالبة أخرى' : 'طالب آخر'} لنفس السؤال</button>}
             {answer && !reveal && <button type="button" onClick={() => setReveal(true)} style={lightBtn(t)}>إظهار الإجابة</button>}
           </div>

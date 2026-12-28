@@ -18,6 +18,8 @@ import {ClassBehavior} from '../_components/ClassBehavior';
 import {SeatsTool} from './SeatsTool';
 import {PointsTool} from './PointsTool';
 import {PickerTool} from './PickerTool';
+import {Celebration, type Cheer} from './Celebration';
+import {CheerTool, firstPraise, soundOn} from './CheerTool';
 import {BookTool} from './BookTool';
 import {AskTool} from './AskTool';
 import {clock, TimerTool, useLessonTimer} from './TimerTool';
@@ -34,6 +36,7 @@ const TABS = [
   {id: 'behavior', icon: '⚖️', label: 'السلوك'},
   {id: 'pick', icon: '🎲', label: 'اختيار عشوائي'},
   {id: 'ask', icon: '❓', label: 'سؤال وطالب'},
+  {id: 'cheer', icon: '🎉', label: 'التحفيز'},
   {id: 'timer', icon: '⏱️', label: 'المؤقت'},
   {id: 'groups', icon: '👥', label: 'المجموعات'},
   {id: 'notes', icon: '📝', label: 'الملاحظات'},
@@ -87,6 +90,7 @@ export default function ClassroomPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [tab, setTab] = useState<Tab>('seats');
   const [sheet, setSheet] = useState<Student | null>(null);
+  const [cheer, setCheer] = useState<Cheer | null>(null);
   const [pending, setPending] = useState(0);
   const [offline, setOffline] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -208,15 +212,18 @@ export default function ClassroomPage() {
 
   const short = useMemo(() => shortNames(room?.students ?? []), [room?.students]);
   const seats = useMemo(() => room && fitSeats(room.seats, room.students), [room]);
+  const closeCheer = useCallback(() => setCheer(null), []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
   if (!ready) return <main style={{padding: 28}}>جارٍ التحميل...</main>;
   const subjects = setup?.subjects[classId] ?? [];
+  const current = setup?.classes.find(c => c.id === classId);
+  const young = stageKey(current?.stage) === 'ابتدائي';
   const today = (id: string) => room?.points.filter(p => p.student_id === id && p.subject_id === subject).length ?? 0;
   const tools: Tools | null = room && {
     t, girls, room, store: `${userId}_${classId}`, short, today,
     total: id => (room.before[pointKey(id, subject)] ?? 0) + today(id),
-    addPoint, undoPoint, open: setSheet,
+    addPoint, undoPoint, open: setSheet, celebrate: (title, names) => setCheer({title, names, sound: soundOn()}),
   };
   return (
     <main style={{maxWidth: 860, margin: 'auto', padding: '18px 14px 40px'}}>
@@ -247,7 +254,7 @@ export default function ClassroomPage() {
       {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. {profile?.schools?.solo ? 'أضف فصلك من «فصولي وطلابي».' : 'اطلب من إدارة المدرسة إسناد فصولك.'}</p>}
 
       {classId && (
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 7, marginTop: 14}}>
           {TABS.map(x => (
             <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 66, padding: 3, fontSize: 13.5}}>
               <span aria-hidden="true" style={{display: 'block', fontSize: 20}}>{x.icon}</span>
@@ -267,12 +274,14 @@ export default function ClassroomPage() {
           {tab === 'points' && <PointsTool tools={tools}/>}
           {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b>{setup?.classes.find(c => c.id === classId)?.stage ? <p style={{margin: '6px 0 0', color: MUTED}}>المرحلة: {stageKey(setup.classes.find(c => c.id === classId)?.stage)}</p> : null}<ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
           {tab === 'pick' && <PickerTool key={classId} tools={tools}/>}
-          {tab === 'ask' && <AskTool key={`${classId}|${subject}`} tools={tools} className={setup?.classes.find(c => c.id === classId)?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>}
+          {tab === 'cheer' && <CheerTool key={classId} tools={tools} young={young} className={current?.name ?? ''} school={profile?.schools?.name ?? ''} userId={userId}/>}
+          {tab === 'ask' && <AskTool praise={firstPraise(girls, young)} key={`${classId}|${subject}`} tools={tools} className={setup?.classes.find(c => c.id === classId)?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>}
           {tab === 'groups' && <GroupsTool key={classId} tools={tools}/>}
           {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
         </>)}
 
       <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>
+      {cheer && <Celebration t={t} cheer={cheer} close={closeCheer}/>}
       {sheet && tools && <StudentSheet key={sheet.id} tools={tools} student={sheet} add={text => addNote(sheet.id, text)} remove={removeNote} close={closeSheet}/>}
     </main>
   );

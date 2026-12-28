@@ -18,7 +18,7 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
   const [subject, setSubject] = useState('');
   const [grade, setGrade] = useState('');
   const [branch, setBranch] = useState('');
-  const [unit, setUnit] = useState('');
+  const [units, setUnits] = useState<Set<string>>(new Set()); // فارغ = كل الوحدات
   const [type, setType] = useState<QuestionType | ''>('');
   const [count, setCount] = useState(10);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -50,11 +50,11 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
   const all = useMemo(() => data?.[source] ?? [], [data, source]);
   const bySubject = all.filter(q => (!subject || q.subject === subject) && (!grade || q.grade === grade));
   const byBranch = bySubject.filter(q => !branch || q.branch === branch);
-  const shown = byBranch.filter(q => (!unit || q.unit === unit) && (!type || q.type === type));
+  const shown = byBranch.filter(q => (!units.size || units.has(q.unit)) && (!type || q.type === type));
   const chosen = all.filter(q => picked.has(q.key));
   const over = chosen.length > room;
 
-  const reset = (s: Source) => { setSource(s); setSubject(''); setGrade(''); setBranch(''); setUnit(''); setType(''); setPicked(new Set()); };
+  const reset = (s: Source) => { setSource(s); setSubject(''); setGrade(''); setBranch(''); setUnits(new Set()); setType(''); setPicked(new Set()); };
   const toggle = (k: string) => setPicked(p => { const n = new Set(p); if (!n.delete(k)) n.add(k); return n; });
   const pick = (label: string, value: string, options: string[], set: (v: string) => void) => options.length > 0 && (
     <label>{label}<br/><select value={value} onChange={e => set(e.target.value)} style={select}><option value="">الكل</option>{options.map(o => <option key={o} value={o}>{o}</option>)}</select></label>
@@ -75,12 +75,18 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
       {data && !all.length && <p style={{color: '#4a6072'}}>{source === 'mine' ? 'أسئلتك التي تكتبها في اختباراتك تظهر هنا لتستخدمها مرة أخرى.' : 'لا توجد أسئلة في البنك بعد.'}</p>}
       {data && all.length > 0 && <>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10}}>
-          {pick('المادة', subject, uniq(all.map(q => q.subject)), v => { setSubject(v); setBranch(''); setUnit(''); })}
-          {pick('الصف', grade, uniq(all.map(q => q.grade)), v => { setGrade(v); setBranch(''); setUnit(''); })}
-          {pick('الفرع', branch, uniq(bySubject.map(q => q.branch)), v => { setBranch(v); setUnit(''); })}
-          {pick(source === 'mine' ? 'من اختبار' : 'الوحدة', unit, uniq(byBranch.map(q => q.unit)), setUnit)}
+          {pick('المادة', subject, uniq(all.map(q => q.subject)), v => { setSubject(v); setBranch(''); setUnits(new Set()); })}
+          {pick('الصف', grade, uniq(all.map(q => q.grade)), v => { setGrade(v); setBranch(''); setUnits(new Set()); })}
+          {pick('الفرع', branch, uniq(bySubject.map(q => q.branch)), v => { setBranch(v); setUnits(new Set()); })}
           <label>نوع السؤال<br/><select value={type} onChange={e => setType(e.target.value as QuestionType | '')} style={select}><option value="">الكل</option>{TYPES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
         </div>
+        <fieldset style={{border: 0, padding: 0, margin: '14px 0 0'}}>
+          <legend style={{fontWeight: 700, marginBottom: 6}}>{source === 'mine' ? 'من أي اختبار؟' : 'الوحدات'} <small style={{fontWeight: 400}}>(اختر واحدة أو أكثر، أو اتركها لتشمل الكل)</small></legend>
+          <div style={{display: 'flex', flexWrap: 'wrap', gap: 8}}>
+            {uniq(byBranch.map(q => q.unit)).map(u => <button key={u} type="button" aria-pressed={units.has(u)} onClick={() => setUnits(p => { const n = new Set(p); if (!n.delete(u)) n.add(u); return n; })}
+              style={{...btnStyle(t, units.has(u)), minHeight: 44, fontWeight: 400}}>{units.has(u) && '✓ '}{u}</button>)}
+          </div>
+        </fieldset>
         <div style={{display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', margin: '14px 0', padding: 12, borderRadius: 12, background: 'var(--d-soft)'}}>
           <b>نموذج جاهز:</b>
           <select aria-label="عدد أسئلة النموذج" value={count} onChange={e => setCount(Number(e.target.value))} style={{...inputStyle, minHeight: 44}}>{[5, 10, 15, 20, 25, 30].map(n => <option key={n} value={n}>{n}</option>)}</select>

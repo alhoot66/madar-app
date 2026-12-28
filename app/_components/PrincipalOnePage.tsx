@@ -80,6 +80,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
       deputy ? {href: '/principal/cover', label: 'حصص الانتظار'} : {href: '/admin/timetable', label: g ? 'جدول المعلمات' : 'جدول المعلمين'},
       {href: '/principal/admin-followup', label: 'المتابعة الإدارية'},
       {href: '/principal/approvals', label: 'الاعتماد والتوقيع'},
+      {href: '/principal/meetings', label: 'قاعة الاجتماعات'},
     ]},
     {title: g ? 'الطالبات' : 'الطلاب', items: [
       {href: '/classes', label: 'الفصول'},
@@ -109,6 +110,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
     {href: '/principal/admin-followup', label: g ? 'المتابعة الإدارية للمعلمات' : 'المتابعة الإدارية للمعلمين'},
     {href: '/principal/followup', label: 'السلوك والمواظبة'},
     {href: '/principal/approvals', label: 'الاعتماد الإلكتروني'},
+    {href: '/principal/meetings', label: 'قاعة الاجتماعات'},
     ...(deputy ? [] : [{href: '/principal/share', label: 'مشاركة النظام'}]),
   ];
   const cards = [

@@ -22,4 +22,5 @@ export type Screen =
   | {name: 'notes'; classId: string; className: string; studentId: string; studentName: string}
   | {name: 'today'}
   | {name: 'approvals'}
+  | {name: 'meetings'}
   | {name: 'account'};

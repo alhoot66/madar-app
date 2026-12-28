@@ -20,6 +20,7 @@ export function Home({profile, go}: {profile: Profile; go: (s: Screen) => void})
       <Tile label="السلوك والمواظبة" hint="ملاحظات السلوك والنقاط" onPress={() => go({name: 'pick', target: 'behavior'})}/>
       <Tile label="التقارير" hint="تقرير الغياب الشهري ومشاركته" onPress={() => go({name: 'pick', target: 'report'})}/>
       <Tile label={manager ? 'الاعتمادات' : 'طلب اعتماد'} hint={manager ? 'اعتماد طلبات المعلمين أو رفضها' : 'إرسال طلب ومتابعة حالته'} onPress={() => go({name: 'approvals'})}/>
+      <Tile label="قاعة الاجتماعات" hint={manager ? 'إرسال المهام للمعلمين ومتابعتها' : 'المهام المرسلة إليك'} onPress={() => go({name: 'meetings'})}/>
       <Tile label="الحساب" hint="الخصوصية وحذف الحساب" onPress={() => go({name: 'account'})}/>
       {manager && (
         <Card>

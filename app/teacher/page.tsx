@@ -15,7 +15,7 @@ const modules: {label: string; href?: string}[] = [
   {label: 'التقارير والطباعة', href: '/classes/pick?to=report'},
   {label: 'الدرجات والكشوف', href: '/grades'},
   {label: 'الاختبارات: نماذج جاهزة وبنك أسئلة', href: '/tests'},
-  {label: 'الإدارة الصفية: السلوك والمشاركة والمقاعد والمؤقت', href: '/classroom'},
+  {label: 'الإدارة الصفية: الكتب والسلوك والمشاركة والمقاعد والمؤقت', href: '/classroom'},
 ];
 
 /** واجهة المعلم: فصوله وطلابه فقط، بلا أي شيء من الإدارة. */

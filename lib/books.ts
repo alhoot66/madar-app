@@ -1,6 +1,12 @@
 // الكتاب المدرسي الذي يختاره المعلم من جهازه: يُحفظ على هذا الجهاز فقط (IndexedDB) ولا يُرفع إلى مدار.
 
+import {localRead, localWrite} from './classroom';
+
 export type Book = {name: string; file: Blob};
+export type RecentBook = {key: string; name: string; openedAt: number; catalogId?: string};
+
+const RECENT = 'madar_books_recent';
+const MAX_RECENT = 12;
 
 function store(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -18,6 +24,17 @@ function store(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest)
 export const readBook = async (key: string) => (await store('readonly', s => s.get(key)) as Book | undefined) ?? null;
 export const saveBook = async (key: string, book: Book) => { await store('readwrite', s => s.put(book, key)); };
 export const removeBook = async (key: string) => { await store('readwrite', s => s.delete(key)); };
+
+export const recentBooks = (): RecentBook[] => localRead<RecentBook[]>(RECENT) ?? [];
+
+export function rememberBook(entry: RecentBook) {
+  const next = [entry, ...recentBooks().filter(x => x.key !== entry.key)].slice(0, MAX_RECENT);
+  localWrite(RECENT, next);
+}
+
+export function forgetBook(key: string) {
+  localWrite(RECENT, recentBooks().filter(x => x.key !== key));
+}
 
 /** «الثالث المتوسط / أ» ← «الثالث المتوسط»: كتاب واحد لكل شعب الصف. */
 export const gradeOf = (className: string) => className.split('/')[0].trim();

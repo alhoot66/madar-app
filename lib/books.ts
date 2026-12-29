@@ -1,5 +1,4 @@
-// كتب المعلم المحلية: تُحفظ على هذا الجهاز فقط (IndexedDB) ولا تُرفع إلى مدار.
-// مبني على أداة «الكتاب» غير المنشورة، مع قائمة بالكتب المفتوحة مؤخرًا.
+// الكتاب المدرسي الذي يختاره المعلم من جهازه: يُحفظ على هذا الجهاز فقط (IndexedDB) ولا يُرفع إلى مدار.
 
 import {localRead, localWrite} from './classroom';
 
@@ -38,4 +37,4 @@ export function forgetBook(key: string) {
 }
 
 /** «الثالث المتوسط / أ» ← «الثالث المتوسط»: كتاب واحد لكل شعب الصف. */
-export const gradeOf = (className: string) => className.split(/\s*[\/\-–|]\s*/)[0].trim();
+export const gradeOf = (className: string) => className.split('/')[0].trim();

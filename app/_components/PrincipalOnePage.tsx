@@ -15,7 +15,7 @@ type Props = {theme: Theme; schoolId: string; schoolName?: string | null; girls:
 
 /**
  * الصفحة الرئيسية للإدارة المدرسية كما رسمها المستخدم: صفحة واحدة.
- * ترويسة (شعار الوزارة، الشعار وإدارة التعليم، رؤية)، ثم اسم المدرسة مع بنين/بنات،
+ * ترويسة (اسم إدارة التعليم)، ثم اسم المدرسة مع بنين/بنات،
  * ثم ثلاثة أعمدة: المعلمون، الطلاب، المدرسة.
  */
 export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy, children}: Props) {
@@ -98,7 +98,6 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
   ];
 
   const line: React.CSSProperties = {border: 0, borderTop: `2px solid ${t.accent}`, margin: '14px 0'};
-  const logoBox: React.CSSProperties = {width: 160, minHeight: 80, display: 'grid', placeItems: 'center', textAlign: 'center', color: t.primary, fontWeight: 700, fontSize: 14};
   const typeBtn = (v: 'boys' | 'girls', label: string) => (
     <button type="button" onClick={() => pickType(v)} disabled={deputy}
       style={{minWidth: 84, minHeight: 44, borderRadius: 12, border: `1.5px solid ${D.main}`, background: type === v ? D.main : 'white', color: type === v ? 'white' : D.main, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: deputy ? 'default' : 'pointer'}}>{label}</button>
@@ -123,8 +122,7 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
   return (
     <div>
       <main style={{flex: 1, padding: 25, minWidth: 0}}>
-        <header style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: 'white', padding: '12px 22px', borderRadius: 12, marginBottom: 18, boxShadow: D.shadow}}>
-          <div style={logoBox}><Logo src="/brand/moe.png" alt="شعار الوزارة"/></div>
+        <header style={{display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, background: 'white', padding: '12px 22px', borderRadius: 12, marginBottom: 18, boxShadow: D.shadow}}>
           <div style={{textAlign: 'center', color: D.side, lineHeight: 1.6}}>
             <div style={{fontWeight: 700}}>المملكة العربية السعودية</div>
             <div style={{fontWeight: 700}}>وزارة التعليم</div>
@@ -133,7 +131,6 @@ export function PrincipalOnePage({theme: t, schoolId, schoolName, girls, deputy,
               {office ? `إدارة التعليم بـ${office}` : deputy ? 'إدارة التعليم' : 'إدارة التعليم بـ (اضغط لكتابة اسم المنطقة)'}
             </button>
           </div>
-          <div style={logoBox}><Logo src="/brand/vision2030.png" alt="رؤية 2030"/></div>
         </header>
 
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: 'white', padding: '15px 25px', borderRadius: 12, marginBottom: 25, boxShadow: D.shadow}}>
@@ -184,9 +181,3 @@ function SideLink({href, label, active}: {href: string; label: string; active: b
 }
 
 /** شعار اختياري: إذا لم يوجد الملف يظهر اسمه نصًا. */
-function Logo({src, alt}: {src: string; alt: string}) {
-  const [ok, setOk] = useState(false);
-  useEffect(() => { const i = new Image(); i.onload = () => setOk(true); i.src = src; }, [src]);
-  // eslint-disable-next-line @next/next/no-img-element
-  return ok ? <img src={src} alt={alt} style={{maxWidth: 160, maxHeight: 100, borderRadius: 12}}/> : <span>{alt}</span>;
-}

@@ -22,6 +22,8 @@ export type Tools = {
   addPoint: (studentId: string) => void;
   undoPoint: (studentId: string) => void;
   open: (student: Student) => void;
+  /** احتفال بملء الشاشة بعبارة وأسماء. */
+  celebrate: (title: string, names: string[]) => void;
 };
 
 export function Stepper({t, label, value, min, max, onChange}: {t: Theme; label: string; value: number; min: number; max: number; onChange: (n: number) => void}) {

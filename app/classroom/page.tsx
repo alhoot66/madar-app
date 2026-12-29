@@ -21,12 +21,14 @@ import {PickerTool} from './PickerTool';
 import {clock, TimerTool, useLessonTimer} from './TimerTool';
 import {GroupsTool} from './GroupsTool';
 import {NotesTool, StudentSheet} from './NotesTool';
+import {TextbooksTool} from './TextbooksTool';
 import {card, lightBtn, MUTED, type Tools} from './ui';
 import {HomeLink} from '../_components/HomeLink';
 import {stageKey} from '../../lib/violations';
 
 const TABS = [
   {id: 'seats', icon: '🪑', label: 'المقاعد'},
+  {id: 'books', icon: '📚', label: 'الكتب الدراسية'},
   {id: 'points', icon: '⭐', label: 'المشاركة'},
   {id: 'behavior', icon: '⚖️', label: 'السلوك'},
   {id: 'pick', icon: '🎲', label: 'اختيار عشوائي'},
@@ -123,10 +125,12 @@ export default function ClassroomPage() {
         const [s, now] = await Promise.all([loadSetup(uid, profile.school_id, isManager(profile.role)), currentLesson(uid)]);
         if (!alive) return;
         localWrite(key, s); open(s, now);
+        if (!s.classes.length) setTab('books');
       } catch {
         if (!alive) return;
         const saved = localRead<Setup>(key);
-        if (saved) open(saved, null); else setError('تعذر تحميل الفصول. تأكد من الاتصال ثم أعد فتح الصفحة.');
+        if (saved) { open(saved, null); if (!saved.classes.length) setTab('books'); }
+        else { setSetup({classes: [], subjects: {}}); setTab('books'); setError('تعذر تحميل الفصول. تأكد من الاتصال ثم أعد فتح الصفحة.'); }
       }
     })();
     return () => { alive = false; };
@@ -215,7 +219,7 @@ export default function ClassroomPage() {
     addPoint, undoPoint, open: setSheet,
   };
   return (
-    <main style={{maxWidth: 860, margin: 'auto', padding: '18px 14px 40px'}}>
+    <main style={{maxWidth: tab === 'books' ? 980 : 860, margin: 'auto', padding: '18px 14px 40px'}}>
       <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 22, padding: '16px 18px'}}>
         <h1 style={{margin: 0, fontSize: 25}}>الإدارة الصفية</h1>
@@ -242,8 +246,8 @@ export default function ClassroomPage() {
       {!setup && !error && <p>جارٍ تحميل فصولك...</p>}
       {setup?.classes.length === 0 && <p style={{color: MUTED}}>لم تُسند {girls ? 'إليكِ' : 'إليك'} فصول بعد. {profile?.schools?.solo ? 'أضف فصلك من «فصولي وطلابي».' : 'اطلب من إدارة المدرسة إسناد فصولك.'}</p>}
 
-      {classId && (
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7, marginTop: 14}}>
+      {(setup || error) && (
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 7, marginTop: 14}}>
           {TABS.map(x => (
             <button key={x.id} type="button" aria-pressed={tab === x.id} onClick={() => setTab(x.id)} style={{...lightBtn(t, tab === x.id), minHeight: 66, padding: 3, fontSize: 13.5}}>
               <span aria-hidden="true" style={{display: 'block', fontSize: 20}}>{x.icon}</span>
@@ -253,9 +257,12 @@ export default function ClassroomPage() {
         </div>
       )}
 
+      {tab === 'books' && (setup || error) && (
+        <TextbooksTool t={t} girls={girls} userId={userId} classes={setup?.classes ?? []} subjects={setup?.subjects ?? {}} classId={classId} subjectName={subjects.find(s => s.id === subject)?.name ?? ''}/>
+      )}
       {classId && tab === 'timer' && <TimerTool t={t} timer={timer}/>}
-      {classId && !room && !error && tab !== 'timer' && <p>جارٍ تحميل الفصل...</p>}
-      {tools && tab !== 'timer' && (room!.students.length === 0
+      {classId && !room && !error && tab !== 'timer' && tab !== 'books' && <p>جارٍ تحميل الفصل...</p>}
+      {tools && tab !== 'timer' && tab !== 'books' && (room!.students.length === 0
         ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. {profile?.schools?.solo ? 'أضف الأسماء من «فصولي وطلابي».' : 'تضيف الإدارة الأسماء.'}</section>
         : <>
           {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}

@@ -5,6 +5,7 @@ import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {currentUserId} from '../../../lib/session';
 import {loadMyPairs} from '../../../lib/grades';
+import {GRADES} from '../../../lib/curriculum';
 import {KINDS, MAX_QUESTIONS, TEST_COLUMNS, TYPES, kindLabel, missing, newQuestion, sumMarks, testError, type Question, type TeacherTest, type TestKind} from '../../../lib/tests';
 import {QuestionCard} from '../../_components/tests/QuestionCard';
 import {BankPicker} from '../../_components/tests/BankPicker';
@@ -134,7 +135,7 @@ function Editor() {
         <div style={{display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 12}}><TermPicker value={{year: test.school_year, term: test.term}} onChange={v => set({school_year: v.year, term: v.term})}/></div>
         <label style={{display: 'block', marginTop: 12}}>تعليمات أعلى الورقة (اختياري)<br/><textarea rows={2} maxLength={500} value={test.note} onChange={e => set({note: e.target.value})} style={{...field, resize: 'vertical'}}/></label>
         <datalist id="my-subjects">{known.subjects.map(x => <option key={x} value={x}/>)}</datalist>
-        <datalist id="my-grades">{known.grades.map(x => <option key={x} value={x}/>)}</datalist>
+        <datalist id="my-grades">{[...new Set([...known.grades, ...GRADES.map(g => g.name)])].map(x => <option key={x} value={x}/>)}</datalist>
       </section>
 
       {bank

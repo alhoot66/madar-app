@@ -1,23 +1,28 @@
 'use client';
 import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../../lib/supabase';
-import {LETTERS, TYPES, loadBank, pickModel, sameSubject, testError, toQuestion, type BankQuestion, type Question, type QuestionType, type TeacherTest} from '../../../lib/tests';
+import {GRADES, STAGES, canonicalGrade, sameGrade, sameSubject, stageOf, type StageId} from '../../../lib/curriculum';
+import {TERMS} from '../../../lib/grades';
+import {LETTERS, TYPES, loadBank, pickModel, testError, toQuestion, type BankQuestion, type Question, type QuestionType, type TeacherTest} from '../../../lib/tests';
 import type {Theme} from '../../../lib/theme';
 import {btnStyle, cardStyle, inputStyle} from '../PrincipalShell';
 
 type Source = 'madar' | 'mine';
 const select: React.CSSProperties = {...inputStyle, minHeight: 44, width: '100%', boxSizing: 'border-box'};
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
+const gradeOrder = (g: string) => GRADES.findIndex(x => x.name === canonicalGrade(g));
 
 /** بنك الأسئلة: يختار المعلم أسئلة بنفسه، أو يطلب نموذجًا جاهزًا، ثم يضيفها إلى اختباره. */
 export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme; test: TeacherTest; room: number; onAdd: (qs: Question[]) => void; onClose: () => void}) {
   const [source, setSource] = useState<Source>('madar');
   const [data, setData] = useState<Record<Source, BankQuestion[]> | null>(null);
   const [error, setError] = useState('');
+  const [stage, setStage] = useState<StageId | ''>('');
   const [subject, setSubject] = useState('');
   const [grade, setGrade] = useState('');
+  const [term, setTerm] = useState<number | ''>('');
   const [branch, setBranch] = useState('');
-  const [units, setUnits] = useState<Set<string>>(new Set()); // فارغ = كل الوحدات
+  const [units, setUnits] = useState<Set<string>>(new Set());
   const [type, setType] = useState<QuestionType | ''>('');
   const [count, setCount] = useState(10);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -28,21 +33,25 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
       const {madar, mine} = await loadBank(supabase(), test.id);
       if (!on) return;
       setData({madar, mine});
-      // نبدأ بمادة الاختبار وصفّه إن كانا في البنك.
+      const g = madar.map(q => q.grade).find(x => sameGrade(x, test.grade)) ?? '';
+      setGrade(g);
+      setStage(g ? (stageOf(g) ?? '') : '');
       setSubject(uniq(madar.map(q => q.subject)).find(s => sameSubject(s, test.subject)) ?? '');
-      setGrade(uniq(madar.map(q => q.grade)).find(g => g === test.grade.trim()) ?? '');
+      setTerm(test.term === 1 || test.term === 2 ? test.term : '');
     })().catch(e => { if (on) setError(testError((e as Error).message, 'تعذر تحميل بنك الأسئلة. حاول مرة أخرى.')); });
     return () => { on = false; };
-  }, [test.id]); // eslint-disable-line react-hooks/exhaustive-deps -- المادة والصف قيمة بداية فقط
+  }, [test.id]); // eslint-disable-line react-hooks/exhaustive-deps -- المادة والصف والفصل قيمة بداية فقط
 
   const all = useMemo(() => data?.[source] ?? [], [data, source]);
-  const bySubject = all.filter(q => (!subject || q.subject === subject) && (!grade || q.grade === grade));
+  const byStage = all.filter(q => !stage || stageOf(q.grade) === stage);
+  const bySubject = byStage.filter(q => (!subject || q.subject === subject) && (!grade || q.grade === grade) && (!term || q.term === term));
   const byBranch = bySubject.filter(q => !branch || q.branch === branch);
   const shown = byBranch.filter(q => (!units.size || units.has(q.unit)) && (!type || q.type === type));
   const chosen = all.filter(q => picked.has(q.key));
   const over = chosen.length > room;
+  const grades = uniq(byStage.map(q => q.grade)).sort((a, b) => gradeOrder(a) - gradeOrder(b) || a.localeCompare(b, 'ar'));
 
-  const reset = (s: Source) => { setSource(s); setSubject(''); setGrade(''); setBranch(''); setUnits(new Set()); setType(''); setPicked(new Set()); };
+  const reset = (s: Source) => { setSource(s); setStage(''); setSubject(''); setGrade(''); setTerm(''); setBranch(''); setUnits(new Set()); setType(''); setPicked(new Set()); };
   const toggle = (k: string) => setPicked(p => { const n = new Set(p); if (!n.delete(k)) n.add(k); return n; });
   const pick = (label: string, value: string, options: string[], set: (v: string) => void) => options.length > 0 && (
     <label>{label}<br/><select value={value} onChange={e => set(e.target.value)} style={select}><option value="">الكل</option>{options.map(o => <option key={o} value={o}>{o}</option>)}</select></label>
@@ -63,8 +72,10 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
       {data && !all.length && <p style={{color: '#4a6072'}}>{source === 'mine' ? 'أسئلتك التي تكتبها في اختباراتك تظهر هنا لتستخدمها مرة أخرى.' : 'لا توجد أسئلة في البنك بعد.'}</p>}
       {data && all.length > 0 && <>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10}}>
-          {pick('المادة', subject, uniq(all.map(q => q.subject)), v => { setSubject(v); setBranch(''); setUnits(new Set()); })}
-          {pick('الصف', grade, uniq(all.map(q => q.grade)), v => { setGrade(v); setBranch(''); setUnits(new Set()); })}
+          {source === 'madar' && <label>المرحلة<br/><select value={stage} onChange={e => { setStage(e.target.value as StageId | ''); setGrade(''); setBranch(''); setUnits(new Set()); }} style={select}><option value="">الكل</option>{STAGES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
+          {pick('المادة', subject, uniq(byStage.map(q => q.subject)).sort((a, b) => a.localeCompare(b, 'ar')), v => { setSubject(v); setBranch(''); setUnits(new Set()); })}
+          {pick('الصف', grade, grades, v => { setGrade(v); setBranch(''); setUnits(new Set()); })}
+          {source === 'madar' && <label>الفصل الدراسي<br/><select value={term} onChange={e => { setTerm(e.target.value ? Number(e.target.value) : ''); setUnits(new Set()); }} style={select}><option value="">الكل</option>{TERMS.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>}
           {pick('الفرع', branch, uniq(bySubject.map(q => q.branch)), v => { setBranch(v); setUnits(new Set()); })}
           <label>نوع السؤال<br/><select value={type} onChange={e => setType(e.target.value as QuestionType | '')} style={select}><option value="">الكل</option>{TYPES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
         </div>
@@ -81,7 +92,7 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
           <span>سؤالًا</span>
           <button type="button" disabled={!shown.length} onClick={() => setPicked(new Set(pickModel(shown, count).map(q => q.key)))} style={{...btnStyle(t, true), minHeight: 44}}>اختر لي</button>
         </div>
-        <p style={{margin: '0 0 8px', color: '#4a6072'}}>عدد الأسئلة: {shown.length}. اضغط السؤال لاختياره. راجع السؤال وإجابته قبل الطباعة.</p>
+        <p style={{margin: '0 0 8px', color: '#4a6072'}}>عدد الأسئلة: {shown.length}. اضغط السؤال لاختياره. راجع السؤال وإجابته قبل الطباعة. أسئلة مدار تحتاج مراجعة معلم المادة.</p>
         <div style={{maxHeight: 460, overflowY: 'auto', display: 'grid', gap: 8}}>
           {shown.map(q => {
             const on = picked.has(q.key);
@@ -93,7 +104,7 @@ export function BankPicker({theme: t, test, room, onAdd, onClose}: {theme: Theme
                   {q.type === 'mcq' && <span style={{display: 'block'}}>{(q.options ?? []).map((o, i) => o.trim() && <span key={i} style={{display: 'inline-block', marginInlineEnd: 14, fontWeight: q.answer === i ? 700 : 400}}>{LETTERS[i]}) {o}{q.answer === i && ' ✓'}</span>)}</span>}
                   {q.type === 'tf' && typeof q.answer === 'boolean' && <span style={{display: 'block'}}>الإجابة: {q.answer ? 'صح' : 'خطأ'}</span>}
                   {typeof q.answer === 'string' && q.answer && <span style={{display: 'block'}}>الإجابة: {q.answer}</span>}
-                  <small style={{color: '#4a6072'}}>{[TYPES.find(x => x.value === q.type)?.label, q.branch, q.unit].filter(Boolean).join(' · ')}</small>
+                  <small style={{color: '#4a6072'}}>{[TYPES.find(x => x.value === q.type)?.label, q.grade, q.branch, q.unit, q.needs_review ? 'يحتاج مراجعة' : ''].filter(Boolean).join(' · ')}</small>
                 </span>
               </label>
             );

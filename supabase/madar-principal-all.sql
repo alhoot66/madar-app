@@ -1449,3 +1449,285 @@ revoke all on public.exam_terms, public.exam_sessions, public.exam_rooms, public
 grant select, insert, update, delete on public.exam_terms, public.exam_sessions, public.exam_rooms, public.exam_seats, public.exam_invigilators, public.exam_absences to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ===== migrations/066_meeting_tasks.sql =====
+-- «قاعة الاجتماعات»: المدير أو الوكيل يكتب مهمة ويرسلها لكل المعلمين أو لمعلمين محددين.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 065. آمن للتكرار.
+--   - الإدارة ترى مهام مدرستها ومن اطّلع ومن أنجز، وتحذف المهمة.
+--   - المعلم يرى المهام المرسلة إليه فقط، ويسجّل اطلاعه وإنجازه ورده.
+
+create table if not exists public.meeting_tasks (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
+  title text not null check (char_length(title) between 1 and 200),
+  details text check (char_length(details) <= 2000),
+  due_date date,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.meeting_task_recipients (
+  task_id uuid not null references public.meeting_tasks(id) on delete cascade,
+  teacher_id uuid not null references auth.users(id) on delete cascade,
+  seen_at timestamptz,
+  done_at timestamptz,
+  reply text check (char_length(reply) <= 1000),
+  primary key (task_id, teacher_id)
+);
+create index if not exists meeting_tasks_school_idx on public.meeting_tasks (school_id, created_at desc);
+create index if not exists meeting_recipients_teacher_idx on public.meeting_task_recipients (teacher_id);
+
+alter table public.meeting_tasks enable row level security;
+alter table public.meeting_task_recipients enable row level security;
+
+-- دالة حتى لا تستدعي سياسات الجدولين بعضها.
+create or replace function public.is_meeting_recipient(p_task uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.meeting_task_recipients where task_id = p_task and teacher_id = (select auth.uid()))
+$$;
+create or replace function public.meeting_task_school(p_task uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select school_id from public.meeting_tasks where id = p_task
+$$;
+
+drop policy if exists meeting_tasks_read on public.meeting_tasks;
+create policy meeting_tasks_read on public.meeting_tasks for select to authenticated
+  using (school_id = (select public.my_school_id())
+         and ((select public.is_school_manager()) or public.is_meeting_recipient(id)));
+drop policy if exists meeting_tasks_delete on public.meeting_tasks;
+create policy meeting_tasks_delete on public.meeting_tasks for delete to authenticated
+  using (school_id = (select public.my_school_id()) and (select public.is_school_manager()));
+
+drop policy if exists meeting_recipients_read on public.meeting_task_recipients;
+create policy meeting_recipients_read on public.meeting_task_recipients for select to authenticated
+  using (public.meeting_task_school(task_id) = (select public.my_school_id())
+         and ((select public.is_school_manager()) or teacher_id = (select auth.uid())));
+-- لا سياسة insert/update: الإرسال والرد يمران عبر الدالتين أدناه.
+
+-- p_teachers فارغة (null) = كل معلمي المدرسة النشطين.
+create or replace function public.send_meeting_task(p_title text, p_details text default null, p_due date default null, p_teachers uuid[] default null)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_school uuid := public.my_school_id();
+  v_id uuid;
+  v_count int;
+begin
+  if v_school is null or not public.is_school_manager() then raise exception 'إرسال المهام للإدارة فقط'; end if;
+  if coalesce(btrim(p_title), '') = '' then raise exception 'اكتب عنوان المهمة'; end if;
+  insert into public.meeting_tasks (school_id, created_by, title, details, due_date)
+  values (v_school, auth.uid(), btrim(p_title), nullif(btrim(p_details), ''), p_due) returning id into v_id;
+  insert into public.meeting_task_recipients (task_id, teacher_id)
+  select v_id, user_id from public.profiles
+   where school_id = v_school and active and role = 'teacher' and (p_teachers is null or user_id = any(p_teachers));
+  get diagnostics v_count = row_count;
+  if v_count = 0 then raise exception 'لا يوجد معلمون لديهم حساب لإرسال المهمة إليهم'; end if;
+  return v_id;
+end $$;
+
+-- p_done فارغ = تسجيل الاطلاع فقط.
+create or replace function public.answer_meeting_task(p_task uuid, p_done boolean default null, p_reply text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.meeting_task_recipients r set
+    seen_at = coalesce(r.seen_at, now()),
+    done_at = case when p_done is null then r.done_at when p_done then coalesce(r.done_at, now()) else null end,
+    reply = case when p_done is null then r.reply else nullif(btrim(p_reply), '') end
+  where r.task_id = p_task and r.teacher_id = auth.uid()
+    and public.meeting_task_school(p_task) = public.my_school_id();
+  if not found then raise exception 'المهمة غير موجودة'; end if;
+end $$;
+
+revoke all on function public.is_meeting_recipient(uuid), public.meeting_task_school(uuid),
+  public.send_meeting_task(text, text, date, uuid[]), public.answer_meeting_task(uuid, boolean, text) from public, anon;
+grant execute on function public.is_meeting_recipient(uuid), public.meeting_task_school(uuid),
+  public.send_meeting_task(text, text, date, uuid[]), public.answer_meeting_task(uuid, boolean, text) to authenticated;
+grant select, delete on public.meeting_tasks to authenticated;
+grant select on public.meeting_task_recipients to authenticated;
+
+-- ===== migrations/067_teacher_tests.sql =====
+-- 067: إعداد الاختبارات: بنك الأسئلة، وورقة الاختبار التشخيصي والفتري والنهائي التي يكتبها المعلم.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 066. آمن للتكرار، ولا يحذف أي بيانات.
+--
+-- الاختبار سرّي: لا يقرؤه ولا يعدّله إلا المعلم الذي كتبه، ولا تراه الإدارة ولا بقية المعلمين.
+
+-- 1) اختبارات المعلم.
+create table if not exists public.teacher_tests (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  teacher_id uuid not null default auth.uid() references public.profiles(user_id) on delete cascade,
+  kind text not null check (kind in ('diagnostic', 'periodic', 'final')),
+  subject text not null default '' check (char_length(subject) <= 80),
+  grade text not null default '' check (char_length(grade) <= 80),
+  school_year smallint not null check (school_year between 1440 and 1500),
+  term smallint not null check (term between 1 and 3),
+  test_day date,
+  minutes smallint check (minutes between 5 and 300),
+  note text not null default '' check (char_length(note) <= 500),
+  questions jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(questions) = 'array' and jsonb_array_length(questions) <= 100 and char_length(questions::text) <= 200000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists teacher_tests_teacher_idx on public.teacher_tests (teacher_id, updated_at desc);
+create index if not exists teacher_tests_school_idx on public.teacher_tests (school_id);
+alter table public.teacher_tests enable row level security;
+
+drop policy if exists teacher_tests_read on public.teacher_tests;
+create policy teacher_tests_read on public.teacher_tests for select to authenticated
+  using (school_id = (select public.my_school_id()) and teacher_id = (select auth.uid()));
+drop policy if exists teacher_tests_insert on public.teacher_tests;
+create policy teacher_tests_insert on public.teacher_tests for insert to authenticated
+  with check (school_id = (select public.my_school_id()) and teacher_id = (select auth.uid()));
+drop policy if exists teacher_tests_update on public.teacher_tests;
+create policy teacher_tests_update on public.teacher_tests for update to authenticated
+  using (school_id = (select public.my_school_id()) and teacher_id = (select auth.uid()))
+  with check (school_id = (select public.my_school_id()) and teacher_id = (select auth.uid()));
+drop policy if exists teacher_tests_delete on public.teacher_tests;
+create policy teacher_tests_delete on public.teacher_tests for delete to authenticated
+  using (school_id = (select public.my_school_id()) and teacher_id = (select auth.uid()));
+
+revoke all on public.teacher_tests from anon, authenticated;
+grant select, insert, update, delete on public.teacher_tests to authenticated;
+
+-- 2) بنك أسئلة مدار: أسئلة جاهزة يقرؤها كل معلم ويختار منها، ولا يعدّلها أحد من البرنامج.
+create table if not exists public.test_bank (
+  code text primary key,
+  subject text not null,
+  grade text not null,
+  term smallint not null check (term between 1 and 3),
+  branch text not null default '',
+  unit text not null,
+  type text not null check (type in ('mcq', 'tf', 'fill', 'essay')),
+  text text not null,
+  options jsonb,
+  answer jsonb not null,
+  marks numeric(5,2) not null default 1 check (marks > 0)
+);
+alter table public.test_bank enable row level security;
+drop policy if exists test_bank_read on public.test_bank;
+create policy test_bank_read on public.test_bank for select to authenticated
+  using ((select public.my_school_id()) is not null);
+revoke all on public.test_bank from anon, authenticated;
+grant select on public.test_bank to authenticated;
+
+-- الدفعة الأولى: الدراسات الإسلامية، الثالث المتوسط، الفصل الأول. كُتبت لمدار ويراجعها المعلم قبل استخدامها.
+insert into public.test_bank (code, subject, grade, term, branch, unit, type, text, options, answer, marks) values
+  ('isl9-1-001', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'mcq', 'الإيمان بالقدر ركن من أركان:', '["الصلاة", "الإسلام", "الإيمان", "الإحسان"]'::jsonb, '2'::jsonb, 1),
+  ('isl9-1-002', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'mcq', 'مراتب الإيمان بالقدر أربع: العلم والكتابة و:', '["الصبر والشكر", "الخوف والرجاء", "القول والعمل", "المشيئة والخلق"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-003', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'mcq', 'حكم الصبر على المصيبة:', '["مكروه", "واجب", "مباح", "محرم"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-004', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'mcq', 'حكم قول «لو» تسخطًا على القدر:', '["مباح", "واجب", "محرم", "مستحب"]'::jsonb, '2'::jsonb, 1),
+  ('isl9-1-005', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'tf', 'يجوز الاحتجاج بالقدر على فعل المعاصي.', null, 'false'::jsonb, 1),
+  ('isl9-1-006', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'tf', 'يجوز استعمال «لو» في تمني الخير.', null, 'true'::jsonb, 1),
+  ('isl9-1-007', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'fill', 'أكمل الحديث: «احرص على ما ينفعك، واستعن بالله ولا .........»', null, '"تعجز"'::jsonb, 1),
+  ('isl9-1-008', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'القضاء والقدر', 'essay', 'اذكر مراتب الإيمان بالقدر الأربع.', null, '"العلم، والكتابة، والمشيئة، والخلق."'::jsonb, 2),
+  ('isl9-1-009', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'نسبة النعم', 'mcq', 'الواجب على المسلم عند حصول النعمة:', '["نسبتها إلى الحظ", "نسبتها إلى الله وشكره عليها", "نسبتها إلى ذكائه", "السكوت عنها"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-010', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'نسبة النعم', 'mcq', 'الذي قال: ﴿إِنَّمَا أُوتِيتُهُ عَلَىٰ عِلْمٍ عِندِي﴾ هو:', '["هامان", "النمرود", "قارون", "فرعون"]'::jsonb, '2'::jsonb, 1),
+  ('isl9-1-011', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'نسبة النعم', 'tf', 'نسبة النعمة إلى الله تعالى من شكرها.', null, 'true'::jsonb, 1),
+  ('isl9-1-012', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'نسبة النعم', 'essay', 'كيف يشكر العبد ربه على نعمه؟', null, '"بالقلب اعترافًا بالنعمة، وباللسان ثناءً على الله، وبالجوارح باستعمالها في طاعته."'::jsonb, 2),
+  ('isl9-1-013', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'سب مخلوقات الله', 'mcq', 'حكم سب الدهر:', '["مباح", "واجب", "مستحب", "محرم"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-014', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'سب مخلوقات الله', 'tf', 'نهى النبي ﷺ عن سب الريح.', null, 'true'::jsonb, 1),
+  ('isl9-1-015', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'سب مخلوقات الله', 'fill', 'أكمل الحديث القدسي: «يؤذيني ابن آدم، يسب .........»', null, '"الدهر"'::jsonb, 1),
+  ('isl9-1-016', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'السحر', 'mcq', 'عدّ النبي ﷺ السحر من:', '["المباحات", "السبع الموبقات", "المكروهات", "صغائر الذنوب"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-017', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'السحر', 'tf', 'يجوز الذهاب إلى الساحر لفك السحر.', null, 'false'::jsonb, 1),
+  ('isl9-1-018', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'السحر', 'essay', 'ما العلاج المشروع لمن أصابه السحر؟', null, '"الرقية الشرعية بالقرآن الكريم والأدعية النبوية، والأدوية المباحة."'::jsonb, 2),
+  ('isl9-1-019', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'الكهانة والعرافة', 'mcq', 'الكاهن هو من:', '["يعلّم الناس القرآن", "يعالج بالدواء المباح", "يدّعي معرفة الغيب", "يحسب أوقات الصلاة"]'::jsonb, '2'::jsonb, 1),
+  ('isl9-1-020', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'الكهانة والعرافة', 'tf', 'لا يعلم الغيب إلا الله تعالى.', null, 'true'::jsonb, 1),
+  ('isl9-1-021', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'الكهانة والعرافة', 'fill', 'أكمل الحديث: «من أتى عرافًا فسأله عن شيء لم تُقبل له صلاة ......... ليلة»', null, '"أربعين"'::jsonb, 1),
+  ('isl9-1-022', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'التنجيم', 'mcq', 'حكم تصديق أبراج الحظ:', '["مباح", "واجب", "مستحب", "محرم"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-023', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'التنجيم', 'tf', 'تعلّم علم الفلك لمعرفة القبلة وأوقات الصلاة جائز.', null, 'true'::jsonb, 1),
+  ('isl9-1-024', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التوحيد', 'التنجيم', 'essay', 'ما الفرق بين التنجيم وعلم الفلك؟', null, '"التنجيم ادعاء معرفة الغيب والحوادث بالنجوم وهو محرم، وعلم الفلك دراسة حركة الأجرام للانتفاع بها في الأوقات والجهات وهو جائز."'::jsonb, 2),
+  ('isl9-1-025', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الحجرات', 'mcq', 'معنى قوله تعالى: ﴿فَتَبَيَّنُوا﴾:', '["صدّقوه مباشرة", "تثبّتوا من الخبر", "أسرعوا بنشره", "اتركوا السؤال عنه"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-026', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الحجرات', 'mcq', 'شبّه الله تعالى الغيبة في سورة الحجرات بـ:', '["بيت العنكبوت", "شرب الماء الحار", "المشي في الظلام", "أكل لحم الأخ ميتًا"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-027', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الحجرات', 'mcq', 'ميزان التفاضل بين الناس عند الله:', '["الجاه", "النسب", "التقوى", "المال"]'::jsonb, '2'::jsonb, 1),
+  ('isl9-1-028', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الحجرات', 'tf', 'نهت سورة الحجرات عن السخرية واللمز والتنابز بالألقاب.', null, 'true'::jsonb, 1),
+  ('isl9-1-029', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الحجرات', 'tf', 'رفع الصوت فوق صوت النبي ﷺ من الأدب معه.', null, 'false'::jsonb, 1),
+  ('isl9-1-030', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الحجرات', 'fill', 'أكمل الآية: ﴿إِنَّمَا الْمُؤْمِنُونَ .........﴾', null, '"إخوة"'::jsonb, 1),
+  ('isl9-1-031', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: أصحاب الكهف', 'mcq', 'لبث أصحاب الكهف في كهفهم:', '["مئة سنة", "أربعين سنة", "ثلاث مئة وتسع سنين", "ألف سنة"]'::jsonb, '2'::jsonb, 1),
+  ('isl9-1-032', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: أصحاب الكهف', 'tf', 'أصحاب الكهف فتية آمنوا بربهم.', null, 'true'::jsonb, 1),
+  ('isl9-1-033', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: أصحاب الكهف', 'essay', 'ما سبب لجوء الفتية إلى الكهف؟', null, '"الفرار بدينهم من قومهم المشركين."'::jsonb, 2),
+  ('isl9-1-034', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: صاحب الجنتين والحياة الدنيا', 'mcq', 'اغترّ صاحب الجنتين بـ:', '["علمه وعبادته", "صبره", "تواضعه", "كثرة ماله وأنصاره"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-035', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: صاحب الجنتين والحياة الدنيا', 'fill', 'أكمل الآية: ﴿الْمَالُ وَالْبَنُونَ زِينَةُ الْحَيَاةِ .........﴾', null, '"الدنيا"'::jsonb, 1),
+  ('isl9-1-036', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: موسى والخضر', 'mcq', 'العبد الصالح الذي رحل إليه موسى عليه السلام ليتعلم منه هو:', '["الخضر", "ذو القرنين", "لقمان", "هارون"]'::jsonb, '0'::jsonb, 1),
+  ('isl9-1-037', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: موسى والخضر', 'essay', 'لماذا خرق الخضر السفينة؟', null, '"ليعيبها فلا يأخذها الملك الظالم الذي كان يأخذ كل سفينة صالحة غصبًا، وكانت لمساكين يعملون في البحر."'::jsonb, 2),
+  ('isl9-1-038', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: ذو القرنين وختام السورة', 'mcq', 'بنى ذو القرنين السد ليمنع فساد:', '["يأجوج ومأجوج", "أصحاب الأيكة", "قوم عاد", "قوم ثمود"]'::jsonb, '0'::jsonb, 1),
+  ('isl9-1-039', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'التفسير', 'سورة الكهف: ذو القرنين وختام السورة', 'fill', 'أكمل الآية: ﴿كَانَتْ لَهُمْ جَنَّاتُ ......... نُزُلًا﴾', null, '"الفردوس"'::jsonb, 1),
+  ('isl9-1-040', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'من أعمال القلوب', 'mcq', 'الإخلاص هو:', '["إظهار العمل للناس", "قصد وجه الله وحده بالعمل", "إتقان العمل ليمدحه الناس", "كثرة العمل"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-041', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'من أعمال القلوب', 'fill', 'أكمل الحديث: «إنما الأعمال .........»', null, '"بالنيات"'::jsonb, 1),
+  ('isl9-1-042', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'من أعمال القلوب', 'fill', 'أكمل الحديث: «نعمتان مغبون فيهما كثير من الناس: الصحة و.........»', null, '"الفراغ"'::jsonb, 1),
+  ('isl9-1-043', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'المسؤولية في الإسلام', 'tf', 'مسؤولية الرعاية خاصة بالحاكم ولا تشمل الأب والأم.', null, 'false'::jsonb, 1),
+  ('isl9-1-044', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'المسؤولية في الإسلام', 'fill', 'أكمل الحديث: «كلكم راعٍ، وكلكم مسؤول عن .........»', null, '"رعيته"'::jsonb, 1),
+  ('isl9-1-045', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'المسؤولية في الإسلام', 'fill', 'أكمل الحديث: «من كان يؤمن بالله واليوم الآخر فليقل خيرًا أو .........»', null, '"ليصمت"'::jsonb, 1),
+  ('isl9-1-046', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'أخلاق وسلوك رغّب فيها الإسلام', 'mcq', 'أكمل الحديث: «ما نقصت صدقة من .........»', '["قوة", "مال", "علم", "عمر"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-047', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'أخلاق وسلوك رغّب فيها الإسلام', 'tf', 'التواضع لله ينقص من قدر صاحبه.', null, 'false'::jsonb, 1),
+  ('isl9-1-048', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'أخلاق وسلوك رغّب فيها الإسلام', 'fill', 'أكمل الحديث: «قل آمنت بالله، ثم .........»', null, '"استقم"'::jsonb, 1),
+  ('isl9-1-049', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'الدلالة على الخير', 'fill', 'أكمل الحديث: «من دلّ على خير فله مثل أجر .........»', null, '"فاعله"'::jsonb, 1),
+  ('isl9-1-050', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'الدلالة على الخير', 'fill', 'أكمل الحديث: «الدين .........»', null, '"النصيحة"'::jsonb, 1),
+  ('isl9-1-051', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الحديث', 'الدلالة على الخير', 'essay', 'اذكر ثلاثة من آداب النصيحة.', null, '"الإخلاص لله، والرفق في القول، وأن تكون في السر."'::jsonb, 2),
+  ('isl9-1-052', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأطعمة والأشربة', 'mcq', 'الأصل في الأطعمة:', '["الوجوب", "التحريم", "الكراهة", "الحل"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-053', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأطعمة والأشربة', 'mcq', 'يحل من الميتة:', '["السمك والجراد", "الدجاج والحمام", "الغنم والبقر", "الإبل"]'::jsonb, '0'::jsonb, 1),
+  ('isl9-1-054', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأطعمة والأشربة', 'tf', 'يجوز أكل كل ذي ناب من السباع.', null, 'false'::jsonb, 1),
+  ('isl9-1-055', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأطعمة والأشربة', 'tf', 'كل مسكر حرام.', null, 'true'::jsonb, 1),
+  ('isl9-1-056', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الذكاة', 'mcq', 'السنة في تذكية الإبل:', '["الخنق", "النحر", "الضرب", "الصعق"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-057', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الذكاة', 'fill', 'يقول الذابح عند الذبح: ......... والله أكبر.', null, '"بسم الله"'::jsonb, 1),
+  ('isl9-1-058', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الضيافة وآداب الطعام والشراب', 'tf', 'من السنة الأكل والشرب باليمين.', null, 'true'::jsonb, 1),
+  ('isl9-1-059', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الضيافة وآداب الطعام والشراب', 'essay', 'اذكر ثلاثة من آداب الطعام.', null, '"التسمية، والأكل باليمين، والأكل مما يلي الآكل."'::jsonb, 2),
+  ('isl9-1-060', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الاضطرار والتداوي', 'mcq', 'يأكل المضطر من الميتة:', '["مرة كل يوم", "ما شاء بلا حد", "لا يجوز له مطلقًا", "بقدر ما يدفع الضرورة"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-061', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الاضطرار والتداوي', 'tf', 'يجوز التداوي بالخمر.', null, 'false'::jsonb, 1),
+  ('isl9-1-062', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الصيد والتعامل مع الحيوان', 'tf', 'يجوز اتخاذ الحيوان الحي هدفًا للتدرب على الرمي.', null, 'false'::jsonb, 1),
+  ('isl9-1-063', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الصيد والتعامل مع الحيوان', 'essay', 'اذكر حقين من حقوق الحيوان في الإسلام.', null, '"إطعامه وسقيه، وعدم تعذيبه أو تحميله ما لا يطيق."'::jsonb, 2),
+  ('isl9-1-064', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأيمان والنذور', 'mcq', 'يُطعم الحانث في يمينه كفارةً:', '["مسكينًا واحدًا", "عشرة مساكين", "ثلاثة مساكين", "ستين مسكينًا"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-065', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأيمان والنذور', 'mcq', 'من عجز عن الإطعام والكسوة والعتق في كفارة اليمين:', '["يصوم يومًا واحدًا", "يصوم ثلاثة أيام", "يصوم شهرين", "لا شيء عليه"]'::jsonb, '1'::jsonb, 1),
+  ('isl9-1-066', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأيمان والنذور', 'mcq', 'حكم النذر لغير الله تعالى:', '["واجب", "مباح", "مستحب", "شرك"]'::jsonb, '3'::jsonb, 1),
+  ('isl9-1-067', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأيمان والنذور', 'tf', 'يجوز الحلف بغير الله تعالى.', null, 'false'::jsonb, 1),
+  ('isl9-1-068', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأيمان والنذور', 'tf', 'يجب الوفاء بنذر المعصية.', null, 'false'::jsonb, 1),
+  ('isl9-1-069', 'الدراسات الإسلامية', 'الثالث المتوسط', 1, 'الفقه', 'الأيمان والنذور', 'tf', 'من حلف على شيء ثم رأى غيره خيرًا منه فعل الخير وكفّر عن يمينه.', null, 'true'::jsonb, 1)
+on conflict (code) do update set subject = excluded.subject, grade = excluded.grade, term = excluded.term, branch = excluded.branch,
+  unit = excluded.unit, type = excluded.type, text = excluded.text, options = excluded.options, answer = excluded.answer, marks = excluded.marks;
+
+notify pgrst, 'reload schema';
+
+-- ===== migrations/068_teacher_bank.sql =====
+-- 068: توسيع بنك أسئلة المعلم، والنماذج الجاهزة.
+-- نفّذ هذا الملف في Supabase ← SQL Editor بعد 067_teacher_tests.sql.
+-- آمن للتكرار. لا يحذف أسئلة الدفعة الأولى (isl9-1-*).
+-- بعده نفّذ بالترتيب:
+--   supabase/seed/068_seed_bank_primary.sql
+--   supabase/seed/068_seed_bank_intermediate.sql
+--   supabase/seed/068_seed_bank_secondary.sql
+--   supabase/seed/068_seed_forms_primary.sql
+--   supabase/seed/068_seed_forms_intermediate.sql
+--   supabase/seed/068_seed_forms_secondary.sql
+--
+-- البنك والنماذج محتوى مشترك يقرؤه كل معلم في مدرسة، ولا يعدّله أحد من البرنامج.
+-- اختبارات المعلم تبقى سرّية كما في 067.
+
+alter table public.test_bank add column if not exists needs_review boolean not null default true;
+update public.test_bank set needs_review = true where needs_review is distinct from true;
+
+create index if not exists test_bank_grade_subject_term_idx on public.test_bank (grade, subject, term);
+
+create table if not exists public.test_forms (
+  code text primary key,
+  subject text not null,
+  grade text not null,
+  term smallint not null check (term between 1 and 3),
+  kind text not null check (kind in ('diagnostic', 'periodic', 'final')),
+  variant text not null default '',
+  title text not null,
+  minutes smallint not null check (minutes between 5 and 300),
+  total_marks numeric(6,2) not null check (total_marks > 0),
+  note text not null default '',
+  items jsonb not null check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) between 1 and 100),
+  needs_review boolean not null default true
+);
+create index if not exists test_forms_grade_subject_term_idx on public.test_forms (grade, subject, term, kind);
+alter table public.test_forms enable row level security;
+drop policy if exists test_forms_read on public.test_forms;
+create policy test_forms_read on public.test_forms for select to authenticated
+  using ((select public.my_school_id()) is not null);
+revoke all on public.test_forms from anon, authenticated;
+grant select on public.test_forms to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- بذرة البنك والنماذج كبيرة، وتُنفَّذ بعد هذا الملف من supabase/seed بالترتيب:
+-- 068_seed_bank_primary.sql ثم intermediate ثم secondary، ثم ملفات النماذج الثلاثة.

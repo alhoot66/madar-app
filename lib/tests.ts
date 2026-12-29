@@ -2,6 +2,8 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {fetchAll} from './fetch-all';
 
+export {sameSubject, sameGrade, canonicalGrade, canonicalSubject} from './curriculum';
+
 export type TestKind = 'diagnostic' | 'periodic' | 'final';
 export const KINDS: {value: TestKind; label: string; icon: string; hint: string}[] = [
   {value: 'diagnostic', label: 'اختبار تشخيصي', icon: '🔎', hint: 'لمعرفة المستوى قبل البدء'},
@@ -77,31 +79,59 @@ export function missing(q: Question): string {
 
 /** رسالة مفهومة لأخطاء القاعدة والشبكة. */
 export function testError(message: string, fallback: string): string {
-  if (/could not find|does not exist|schema cache/i.test(message)) return 'هذه الميزة تحتاج تنفيذ ملف 067_teacher_tests.sql في Supabase مرة واحدة.';
+  if (/could not find|does not exist|schema cache/i.test(message)) return 'هذه الميزة تحتاج تنفيذ 067 ثم 068 ثم ملفات البذرة في supabase/seed بالترتيب المذكور في طلب الدمج.';
   if (/failed to fetch|network|load failed/i.test(message)) return 'لا يوجد اتصال بالإنترنت. ما كتبته باقٍ في الصفحة، اضغط «حفظ» عند رجوع الاتصال.';
   return fallback;
 }
 
 /** سؤال من بنك مدار أو من اختبارات المعلم السابقة. */
-export type BankQuestion = Omit<Question, 'id'> & {key: string; subject: string; grade: string; branch: string; unit: string};
+export type BankQuestion = Omit<Question, 'id'> & {key: string; subject: string; grade: string; branch: string; unit: string; term: number; needs_review?: boolean};
+
+export type FormItem = {code: string; marks: number};
+export type ReadyForm = {
+  code: string; subject: string; grade: string; term: number; kind: TestKind; variant: string;
+  title: string; minutes: number; total_marks: number; note: string; items: FormItem[]; needs_review: boolean;
+};
+
+const asAnswer = (type: QuestionType, answer: unknown): Question['answer'] => {
+  if (type === 'mcq') return typeof answer === 'number' ? answer : Number(answer);
+  if (type === 'tf') return answer === true || answer === 'true' || answer === 't';
+  return answer == null ? undefined : String(answer);
+};
 
 /** بنك مدار، وأسئلة المعلم في اختباراته (ما عدا الاختبار المفتوح). */
 export async function loadBank(db: SupabaseClient, exceptTest?: string): Promise<{madar: BankQuestion[]; mine: BankQuestion[]}> {
-  const tests = db.from('teacher_tests').select('id,kind,subject,grade,questions');
+  const tests = db.from('teacher_tests').select('id,kind,subject,grade,term,questions');
+  const cols = 'code,subject,grade,term,branch,unit,type,text,options,answer,marks';
   const [bank, own] = await Promise.all([
-    fetchAll<Omit<BankQuestion, 'key'> & {code: string}>((a, b) => db.from('test_bank').select('code,subject,grade,branch,unit,type,text,options,answer,marks').order('code').range(a, b)),
+    fetchAll<Omit<BankQuestion, 'key'> & {code: string}>((a, b) => db.from('test_bank').select(`${cols},needs_review`).order('code').range(a, b))
+      .catch(() => fetchAll<Omit<BankQuestion, 'key'> & {code: string}>((a, b) => db.from('test_bank').select(cols).order('code').range(a, b))),
     (exceptTest ? tests.neq('id', exceptTest) : tests).order('updated_at', {ascending: false}).limit(200),
   ]);
   if (own.error) throw new Error(own.error.message);
   const seen = new Set<string>(); // السؤال المنسوخ بين اختبارين يظهر مرة واحدة
-  const mine = ((own.data ?? []) as Pick<TeacherTest, 'id' | 'kind' | 'subject' | 'grade' | 'questions'>[]).flatMap(x => x.questions
+  const mine = ((own.data ?? []) as Pick<TeacherTest, 'id' | 'kind' | 'subject' | 'grade' | 'term' | 'questions'>[]).flatMap(x => x.questions
     .filter(q => { const k = `${q.type}|${q.text.trim()}`; if (!q.text.trim() || seen.has(k)) return false; seen.add(k); return true; })
-    .map(({id, ...q}) => ({...q, key: `${x.id}|${id}`, subject: x.subject, grade: x.grade, branch: '', unit: kindLabel(x.kind)})));
-  return {madar: bank.map(({code, ...q}) => ({...q, options: q.options ?? undefined, key: code})), mine};
+    .map(({id, ...q}) => ({...q, key: `${x.id}|${id}`, subject: x.subject, grade: x.grade, branch: '', unit: kindLabel(x.kind), term: x.term})));
+  return {madar: bank.map(({code, ...q}) => ({...q, options: q.options ?? undefined, answer: asAnswer(q.type, q.answer), key: code, term: q.term ?? 1})), mine};
 }
 
-/** «إسلامية» تطابق «الدراسات الإسلامية». */
-export const sameSubject = (a: string, b: string) => { const x = a.trim(), y = b.trim(); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+export async function loadForms(db: SupabaseClient): Promise<ReadyForm[]> {
+  return fetchAll<ReadyForm>((a, b) => db.from('test_forms').select('code,subject,grade,term,kind,variant,title,minutes,total_marks,note,items,needs_review').order('code').range(a, b));
+}
+
+export async function questionsForForm(db: SupabaseClient, form: ReadyForm): Promise<Question[]> {
+  const codes = form.items.map(i => i.code);
+  const {data, error} = await db.from('test_bank').select('code,type,text,options,answer,marks').in('code', codes);
+  if (error) throw new Error(error.message);
+  const map = new Map((data ?? []).map(r => [r.code as string, r]));
+  return form.items.map(item => {
+    const q = map.get(item.code);
+    if (!q) return {...newQuestion('essay'), text: 'سؤال غير موجود في البنك', marks: item.marks};
+    const type = q.type as QuestionType;
+    return {...newQuestion(type), text: q.text as string, marks: item.marks, ...(q.options ? {options: q.options as string[]} : {}), answer: asAnswer(type, q.answer), ...(type === 'essay' ? {lines: 4} : {})};
+  });
+}
 
 export const toQuestion = ({type, text, marks, options, answer, lines}: BankQuestion): Question =>
   ({...newQuestion(type), text, marks: Number(marks), ...(options ? {options} : {}), ...(answer != null ? {answer} : {}), ...(lines != null ? {lines} : {})});

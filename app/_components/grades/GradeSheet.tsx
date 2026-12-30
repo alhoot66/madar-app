@@ -7,6 +7,7 @@ import {downloadXlsx} from '../../../lib/xlsx';
 import {defaultItems, gradeError, loadMyPairs, parseScore, sumMax, termLabel, totalOf, type GradeItem} from '../../../lib/grades';
 import type {Theme} from '../../../lib/theme';
 import {PrintHeader, Signatures, btnStyle, cardStyle, cellStyle, tableStyle} from '../PrincipalShell';
+import {GradeAnalysis} from './GradeAnalysis';
 import {ItemsEditor} from './ItemsEditor';
 import type {YearTerm} from './TermPicker';
 
@@ -192,6 +193,7 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
         <button type="button" onClick={() => printSheet(false)} style={btnStyle(t)}>طباعة الكشف</button>
         <button type="button" onClick={() => printSheet(true)} style={btnStyle(t)}>طباعة كشف فارغ</button>
         <button type="button" onClick={excel} style={btnStyle(t)}>تنزيل Excel</button>
+        {done.length > 0 && <button type="button" onClick={() => document.getElementById('grade-analysis')?.scrollIntoView({behavior: 'smooth'})} style={btnStyle(t)}>تحليل النتائج</button>}
       </div>
       {students.length === 0 ? <p>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل.</p> : <div className="grade-scroll" style={{overflowX: 'auto'}}>
         <style>{'@media print{.grade-scroll{overflow:visible!important}.grade-scroll th,.grade-scroll td{position:static!important}tr{break-inside:avoid}thead{display:table-header-group}section{break-inside:auto!important}}'}</style>
@@ -226,5 +228,7 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
       <span role="status" style={{flex: 1, color: wrong ? '#a12222' : '#4a6072', fontWeight: 700}}>{wrong ? `${wrong} خانة باللون الأحمر فيها درجة غير صحيحة` : msg || (changes.length ? `${changes.length} درجة لم تُحفظ بعد` : 'كل الدرجات محفوظة')}</span>
       <button type="button" onClick={save} disabled={busy || !!wrong || !changes.length} style={{...btnStyle(t, true), minHeight: 48, padding: '0 26px', opacity: busy || wrong || !changes.length ? .55 : 1}}>{busy ? 'جارٍ الحفظ' : 'حفظ الدرجات'}</button>
     </div>}
+
+    {items && !editing && <GradeAnalysis sums={done.map(x => x.sum)} max={max} students={students.length} title={`${names.subject} — ${names.cls}`} sub={sub} teacher={names.teacher} school={school} theme={t} girls={girls}/>}
   </>;
 }

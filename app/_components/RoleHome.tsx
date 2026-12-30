@@ -4,7 +4,6 @@ import {APP_VERSION} from '../../lib/variant';
 import {useRouter} from 'next/navigation';
 import {confirmSignOut} from '../../lib/sign-out';
 import type {Theme} from '../../lib/theme';
-import {useSupport} from '../../lib/support';
 
 type Props = {
   title: string;
@@ -28,7 +27,6 @@ const ICONS: Record<string, string> = {
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */
 export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules, groups = [], children}: Props) {
   const router = useRouter();
-  const support = useSupport(); // «اتصل بنا» لا يظهر حتى يُضبط رقم الدعم
   async function signOut() {
     if (await confirmSignOut()) router.replace('/login');
   }
@@ -58,7 +56,7 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
             </div>
           </section>
         ))}
-        {[...links.map(l => ({href: l.href, label: l.label})), ...modules, ...(support ? [{label: 'اتصل بنا: مشكلة أو اقتراح', href: '/contact'}] : [])].map(m => {
+        {[...links.map(l => ({href: l.href, label: l.label})), ...modules, {label: 'اتصل بنا: مشكلة أو اقتراح', href: '/contact'}].map(m => {
           const [head, ...rest] = m.label.split(':');
           const sub = rest.join(':').trim();
           const inner = <>

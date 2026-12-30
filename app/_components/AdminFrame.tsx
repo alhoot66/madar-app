@@ -62,7 +62,8 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
   return (
     <div className="admin-frame" style={{display: 'flex', minHeight: '100vh', background: D.bg, color: '#1e293b'}}>
       <style>{`@media (max-width: 760px) { .admin-frame { flex-direction: column; } .admin-frame > aside { width: auto !important; position: static !important; height: auto !important; } }
-@media print { .admin-frame > aside { display: none !important; } }`}</style>
+/* ارتفاع الشاشة الكامل والخلفية الرمادية كانا يضيفان ورقة ثانية فارغة عند الطباعة من سفاري. */
+@media print { .admin-frame > aside { display: none !important; } .admin-frame { display: block !important; min-height: 0 !important; background: white !important; } body { background: white !important; } }`}</style>
       <aside style={{width: 250, flex: 'none', background: D.side, color: 'white', padding: 20, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto'}}>
         <h2 style={{fontSize: 20, margin: '0 0 24px', textAlign: 'center', color: '#38bdf8'}}>نظام مدار</h2>
         {items.filter(i => !i.adminOnly || role.admin).map(i => <SideLink key={i.href} href={i.href} label={i.label} active={isActive(i)}/>)}

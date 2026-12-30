@@ -7,6 +7,8 @@ import {WEEKDAYS, schoolWeekday} from '../../lib/schedule';
 import {activeStages, periodName, periodTime, stageIndex, stagePeriods, useBell} from '../../lib/bell';
 import {timetableSlotKey, type TeacherSlot} from '../../lib/teacher-timetable';
 import {fetchTeacherTimetable, readCachedTimetable, subscribeTeacherTimetable} from '../../lib/timetable-live';
+import {TeacherWeekPrint} from '../_components/TeacherWeekPrint';
+import {usePrincipalName} from '../_components/PrincipalName';
 import {TeacherWeekGrid, TIMETABLE_PRINT_CSS, TimetableSlotLabel} from '../_components/TeacherWeekGrid';
 import {HomeLink} from '../_components/HomeLink';
 import {appHome} from '../../lib/roles';
@@ -25,6 +27,8 @@ export default function MyTimetable() {
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
+  const [myName, setMyName] = useState('');
+  const principal = usePrincipalName();
   const today = schoolWeekday(new Date());
   const [day, setDay] = useState(() => schoolWeekday(new Date()) ?? 0);
 
@@ -42,6 +46,7 @@ export default function MyTimetable() {
       const db = supabase();
       const {data: {user}} = await db.auth.getUser();
       if (!user || !alive) return;
+      db.from('profiles').select('full_name').eq('user_id', user.id).maybeSingle().then(({data}) => { if (alive) setMyName(data?.full_name ?? ''); });
       const cached = readCachedTimetable(user.id);
       if (cached) { apply(cached); setLoaded(true); }
       const reload = async () => {
@@ -83,7 +88,7 @@ export default function MyTimetable() {
   return (
     <main style={{maxWidth: 900, margin: 'auto', padding: '16px 14px 40px'}}>
       <style>{TIMETABLE_PRINT_CSS}</style>
-      <style>{`@media (max-width: 700px) { .teacher-week-wrap { display: none } } @media (min-width: 701px) { .teacher-day-list { display: none } } @media print { .teacher-week-wrap { display: block !important } .teacher-day-list { display: none !important } }`}</style>
+      <style>{`@media (max-width: 700px) { .teacher-week-wrap { display: none } } @media (min-width: 701px) { .teacher-day-list { display: none } }`}</style>
       <HomeLink role={profile?.role} theme={t} className="no-print"/>
       <div className="no-print" style={{background: t.primary, color: 'white', borderRadius: 22, padding: '18px 20px'}}>
         <h1 style={{margin: 0, fontSize: 26}}>{title}</h1>
@@ -138,7 +143,7 @@ export default function MyTimetable() {
           </ol>
         </div>
 
-        <div className="teacher-week-wrap" style={{marginTop: 16}}>
+        <div className="teacher-week-wrap no-print" style={{marginTop: 16}}>
           <TeacherWeekGrid
             slots={slots}
             classes={classes}
@@ -148,9 +153,17 @@ export default function MyTimetable() {
             periodTimes={period => periodTime(myStages, period)}
             today={today}
             theme={t}
-            title={`${title}${profile?.schools?.name ? ` — ${profile.schools.name}` : ''}`}
           />
         </div>
+        <TeacherWeekPrint className="print-only" periods={periods} school={profile?.schools?.name} girls={profile?.schools?.school_type === 'girls'}
+          principal={principal} signature={!profile?.schools?.solo}
+          sheets={[{
+            id: 'me', name: myName, load: slots.length, time: n => periodTime(myStages, n),
+            cells: Object.fromEntries([
+              ...[...blocked].map(k => [k, {title: 'محجوز', kind: 'blocked' as const}]),
+              ...slots.map(s => [timetableSlotKey(s.weekday, s.period), {title: classes.get(s.class_id)?.name ?? 'فصل', note: subjects.get(s.subject_id ?? '')}]),
+            ]),
+          }]}/>
       </>}
 
       <p className="no-print" style={{fontSize: 13, color: '#4a6072', marginTop: 14}}>أوقات الحصص من «الجرس المدرسي».</p>

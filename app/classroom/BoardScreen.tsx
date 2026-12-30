@@ -4,13 +4,15 @@ import type {PDFDocumentProxy} from 'pdfjs-dist';
 import {readBook, recentBooks, rememberBook, saveBook} from '../../lib/books';
 import {localRead, localWrite} from '../../lib/classroom';
 import {
-  coverAt, dense, drawCover, drawItems, drawPaper, drawStroke, erase, inkColor, INKS, newPage, pageImage, pagesPdf, PAPER_W, PAPERS, saveBoard, tidy, toBlob,
-  type Board, type Cover, type Ink, type Item, type Page, type Paper, type Stroke,
+  boxOf, coverAt, dense, drawCover, drawItem, drawItems, drawPaper, drawStroke, erase, FIGURES, inkColor, inOrder, isGuide, isStroke, itemAt, loadPictures, local, moveItem, newPage, newText,
+  pageImage, pagesPdf, PAPER_W, PAPERS, readPicture, rulerEdge, saveBoard, shapeItem, tidy, toBlob, world,
+  type Board, type Cover, type Figure, type FigureKind, type Ink, type Item, type Page, type Paper, type Picture, type Stroke, type Text,
 } from '../../lib/board';
 import {riyadhClock} from '../../lib/riyadh';
 import type {Theme} from '../../lib/theme';
 import {openPdf} from './BookViewer';
 import {BoardHub, Icon, type HubPlace, type Tool} from './BoardHub';
+import {BoardRoom, Spotlight} from './BoardRoom';
 import {clock, type LessonTimer} from './TimerTool';
 import {lightBtn, mainBtn, MUTED, RED, type Tools} from './ui';
 import {usePicker} from './usePicker';
@@ -18,15 +20,17 @@ import {usePicker} from './usePicker';
 const PEN = [5, 9, 16], MARK = [26, 40, 60], RUBBER = [22, 42, 75];
 const MAX_PIXELS = 16_000_000; // حد مساحة الرسم في متصفح الآيفون
 const TIMES = [1, 3, 5, 10, 15, 20];
-type Panel = 'time' | 'book' | 'paper' | 'save' | null;
+type Panel = 'time' | 'book' | 'paper' | 'save' | 'add' | 'text' | null;
 type View = {s: number; x: number; y: number};
-type Live = {kind: 'draw'; stroke: Stroke} | {kind: 'rub'; x: number; y: number; before: Item[]} | {kind: 'cover'; cover: Cover} | {kind: 'pan'; x: number; y: number; view: View};
+type Live = {kind: 'draw'; stroke: Stroke; edge: ((x: number, y: number) => [number, number]) | null}
+  | {kind: 'move' | 'size' | 'turn'; n: number; item: Item; x: number; y: number; before: Item[]}
+  | {kind: 'rub'; x: number; y: number; before: Item[]} | {kind: 'cover'; cover: Cover} | {kind: 'pan'; x: number; y: number; view: View};
 type BookItem = {key: string; name: string};
 const HOME: View = {s: 1, x: 0, y: 0};
 
 /** سبورة ملء الشاشة. الأدوات كلها في زر واحد يدور حوله القلم والألوان (BoardHub)، وأدوات الحصة في شريط أسفل الشاشة. */
-export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, tools, onClose}: {
-  t: Theme; girls: boolean; boardKey: string; start: Board | null; title: string; bookKey: string; timer: LessonTimer; tools: Tools | null; onClose: () => void;
+export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, tools, render, onClose}: {
+  t: Theme; girls: boolean; boardKey: string; start: Board | null; title: string; bookKey: string; timer: LessonTimer; tools: Tools | null; render: (id: string, tools: Tools) => ReactNode; onClose: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null), base = useRef<HTMLCanvasElement>(null), top = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({w: 0, h: 0});
@@ -43,9 +47,13 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
   const [busy, setBusy] = useState(false); // اليد تكتب الآن: الأدوات تخفت ولا تعترض
   const [replay, setReplay] = useState(false);
   const [notice, setNotice] = useState('');
+  const [room, setRoom] = useState(false);
+  const [spot, setSpot] = useState(false);
+  const [sel, setSel] = useState<number | null>(null); // العنصر المحدد في الصفحة
+  const [words, setWords] = useState('');
   const [asking, setAsking] = useState(false);
   const [books, setBooks] = useState<BookItem[]>([]);
-  const [, redraw] = useState(0);
+  const [tick, redraw] = useState(0);
   const history = useRef(new Map<string, {past: Item[][]; future: Item[][]}>());
   const docs = useRef(new Map<string, PDFDocumentProxy>()), shots = useRef(new Map<string, HTMLCanvasElement>());
   const live = useRef<Live | null>(null), fingers = useRef(new Map<number, {x: number; y: number}>()), pinch = useRef<{d: number; cx: number; cy: number; view: View} | null>(null);
@@ -86,9 +94,12 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
   function step(back: boolean) {
     const h = page && history.current.get(page.id); if (!h || !page) return;
     const from = back ? h.past : h.future, items = from.pop(); if (!items) return;
-    (back ? h.future : h.past).push(page.items); swap(items);
+    (back ? h.future : h.past).push(page.items); setSel(null); swap(items);
   }
   const hist = page ? history.current.get(page.id) : undefined;
+
+  useEffect(() => { setSel(null); }, [page?.id, tool]);
+  useEffect(() => { if (!page) return; let on = true; loadPictures(page).then(n => { if (on && n) redraw(x => x + 1); }); return () => { on = false; }; }, [page]);
 
   // ---------- المقاس ----------
   useEffect(() => {
@@ -193,22 +204,23 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
       drawPaper(g, page, shot); drawItems(g, page, t.primary);
     });
     return () => cancelAnimationFrame(id);
-  }, [page, shot, aim, replay, t.primary]);
+  }, [page, shot, aim, replay, tick, t.primary]);
 
   // «إعادة الشرح»: تُكتب الصفحة من جديد أمام الطلاب بترتيب الكتابة.
   useEffect(() => {
     if (!replay || !page) return;
-    const count = (i: Item) => i.k === 'cover' ? 40 : i.p.length / 2;
-    const all = page.items.reduce((n, i) => n + count(i), 0), speed = Math.max(170, all / 25), from = performance.now();
+    const steps = inOrder(page.items.filter(i => !isGuide(i))).map(x => x.i);
+    const count = (i: Item) => isStroke(i) ? i.p.length / 2 : 40;
+    const all = steps.reduce((n, i) => n + count(i), 0), speed = Math.max(170, all / 25), from = performance.now();
     let id = 0;
     const frame = (now: number) => {
       const g = aim(base.current, '#e3ebee');
       let left = (now - from) / 1000 * speed;
       if (g) {
         drawPaper(g, page, shot);
-        for (const i of page.items) {
+        for (const i of steps) {
           if (left <= 0) break;
-          if (i.k === 'cover') drawCover(g, i, t.primary); else drawStroke(g, i, page.paper, Math.ceil(left));
+          drawItem(g, i, page.paper, t.primary, Math.ceil(left));
           left -= count(i);
         }
       }
@@ -228,13 +240,61 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
 
   function preview() {
     const g = aim(top.current, null), l = live.current; if (!g || !page) return;
+    const chosen = sel === null ? null : page.items[sel];
+    if (chosen) drawFrame(g, chosen);
     if (l?.kind === 'draw') drawStroke(g, l.stroke, page.paper);
     if (l?.kind === 'cover') drawCover(g, l.cover, t.primary);
     if (l?.kind === 'rub') { g.beginPath(); g.arc(l.x, l.y, RUBBER[thick] * grow, 0, 7); g.lineWidth = 2; g.fillStyle = 'rgba(120,140,150,.25)'; g.strokeStyle = '#7b8d98'; g.fill(); g.stroke(); }
   }
+  const handle = 22 * Math.max(1, .6 / (fit * view.s)); // نصف قطر مقبض التحديد بوحدات الورقة
+  const knobs = (i: Item) => { const b = boxOf(i); return {size: world(b, b.w / 2 + 14, b.h / 2 + 14), turn: isStroke(i) || i.k === 'cover' ? null : world(b, 0, -b.h / 2 - handle * 2.4)}; };
+  function drawFrame(g: CanvasRenderingContext2D, i: Item) {
+    const b = boxOf(i), k = knobs(i);
+    g.save(); g.strokeStyle = g.fillStyle = '#1668c7'; g.lineWidth = 3;
+    g.save(); g.translate(b.x + b.w / 2, b.y + b.h / 2); g.rotate(b.r); g.setLineDash([12, 9]); g.strokeRect(-b.w / 2 - 8, -b.h / 2 - 8, b.w + 16, b.h + 16);
+    g.setLineDash([]); if (k.turn) { g.beginPath(); g.moveTo(0, -b.h / 2 - 8); g.lineTo(0, -b.h / 2 - handle * 2.4); g.stroke(); } g.restore();
+    for (const [p, mark] of [[k.size, '⤡'], [k.turn, '↻']] as const) if (p) {
+      g.beginPath(); g.arc(p[0], p[1], handle, 0, 7); g.fillStyle = '#1668c7'; g.fill(); g.lineWidth = 4; g.strokeStyle = 'white'; g.stroke();
+      g.fillStyle = 'white'; g.font = `700 ${handle * 1.2}px system-ui, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mark, p[0], p[1]);
+    }
+    g.restore();
+  }
+  useEffect(() => { preview(); }, [sel, page, view, size]); // eslint-disable-line react-hooks/exhaustive-deps -- إطار التحديد يتبع العنصر
+  /** يبدأ تحريك عنصر أو تكبيره أو تدويره. */
+  function grab(kind: 'move' | 'size' | 'turn', n: number, p: {x: number; y: number}) {
+    live.current = {kind, n, item: page!.items[n], x: p.x, y: p.y, before: page!.items};
+    setSel(n); setBusy(true);
+  }
+  /** يضيف عنصرًا في وسط ما يراه المعلم، جاهزًا للتحريك. */
+  function placeItem(make: (cx: number, cy: number) => Item) {
+    if (!page) return;
+    const c = {x: (size.w / 2 - ox * view.s - view.x) / (fit * view.s), y: (size.h * .42 - oy * view.s - view.y) / (fit * view.s)};
+    const n = page.items.length;
+    commit([...page.items, make(c.x, c.y)]); setPanel(null); setTool('select');
+    setTimeout(() => setSel(n)); // بعد أن يمسح تغيير الأداة التحديد السابق
+  }
+  const addFigure = (f: FigureKind) => placeItem((cx, cy) => {
+    const b = FIGURES[f], k = Math.min(1, PAPER_W * .92 / b.w, page!.h * .8 / b.h), w = b.w * k, h = b.h * k;
+    return {k: 'fig', f, x: cx - w / 2, y: cy - h / 2, w, h, r: 0} satisfies Figure;
+  });
+  async function addPicture(file?: Blob | null) {
+    if (!file) return;
+    try {
+      const m = await readPicture(file), k = Math.min(PAPER_W * .55 / m.w, page!.h * .6 / m.h), w = m.w * k, h = m.h * k;
+      placeItem((cx, cy) => ({k: 'image', src: m.src, x: cx - w / 2, y: cy - h / 2, w, h, r: 0} satisfies Picture));
+    } catch { setNotice('هذه الصورة لا تُفتح. اختر صورة أخرى.'); }
+  }
+  function addText() {
+    const text = words.trim(); if (!text || !page) return;
+    const old = sel === null ? null : page.items[sel];
+    if (old?.k === 'text') { commit(page.items.map((x, i) => i === sel ? newText(text, old.c, old.size, old.x + old.w / 2, old.y + old.h / 2, old.r) : x)); setPanel(null); }
+    else placeItem((cx, cy) => newText(text, ink, 56 * grow, cx, cy) satisfies Text);
+    setWords('');
+  }
+
   function cancel() {
     const l = live.current;
-    if (l?.kind === 'rub') swap(l.before);
+    if (l && 'before' in l) swap(l.before);
     live.current = null; setBusy(false); preview();
   }
 
@@ -254,7 +314,25 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
       return;
     }
     if (fingers.current.size > 2) return;
-    const p = at(e), c = coverAt(page.items, p.x, p.y), cover = page.items[c] as Cover | undefined;
+    const spotAt = at(e), slack = 14 / (fit * view.s);
+    const chosen = sel === null ? null : page.items[sel];
+    if (chosen && sel !== null) {
+      const k = knobs(chosen), near = (q: [number, number] | null) => !!q && Math.hypot(q[0] - spotAt.x, q[1] - spotAt.y) < handle * 1.5;
+      if (near(k.turn)) { grab('turn', sel, spotAt); return; }
+      if (near(k.size)) { grab('size', sel, spotAt); return; }
+    }
+    if (tool === 'select') {
+      const n = itemAt(page.items, spotAt.x, spotAt.y, slack);
+      if (n < 0) setSel(null); else grab('move', n, spotAt);
+      setHubOpen(false); return;
+    }
+    // المسطرة والمنقلة تُمسكان من وسطهما بأي أداة، والكتابة عند الحافة تبقى كتابة.
+    if (tool !== 'hand' && tool !== 'rubber') {
+      const n = page.items.findLastIndex(i => { if (!isGuide(i)) return false; const [lx, ly] = local(i, spotAt.x, spotAt.y); return Math.abs(lx) < i.w / 2 && Math.abs(ly) < i.h * (i.f === 'ruler' ? .22 : .5) && (i.f === 'ruler' || Math.hypot(lx, ly - i.h * .4) < i.w * .5); });
+      if (n >= 0) { grab('move', n, spotAt); return; }
+    }
+    if (sel !== null) setSel(null);
+    const p = spotAt, c = coverAt(page.items, p.x, p.y), cover = page.items[c] as Cover | undefined;
     if (tool !== 'hand' && cover && (!cover.open || tool === 'cover')) {
       if (tool === 'rubber') commit(page.items.filter((_, i) => i !== c));
       else commit(page.items.map((x, i) => i === c ? {...cover, open: !cover.open} : x));
@@ -264,7 +342,10 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
     if (tool === 'hand') live.current = {kind: 'pan', x: e.clientX, y: e.clientY, view};
     else if (tool === 'rubber') { live.current = {kind: 'rub', x: p.x, y: p.y, before: page.items}; rub(p.x, p.y, p.x, p.y); }
     else if (tool === 'cover') live.current = {kind: 'cover', cover: {k: 'cover', x: p.x, y: p.y, w: 0, h: 0, open: false}};
-    else live.current = {kind: 'draw', stroke: {k: tool === 'mark' ? 'mark' : 'pen', c: ink, w: (tool === 'mark' ? MARK : PEN)[thick] * grow, p: [p.x, p.y]}};
+    else {
+      const w = (tool === 'mark' ? MARK : PEN)[thick] * grow, edge = rulerEdge(page.items, p.x, p.y, w);
+      live.current = {kind: 'draw', edge, stroke: {k: tool === 'mark' ? 'mark' : 'pen', c: ink, w, p: edge ? edge(p.x, p.y) : [p.x, p.y]}};
+    }
     preview();
   }
   function rub(ax: number, ay: number, bx: number, by: number) {
@@ -286,11 +367,20 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
     const l = live.current; if (!l) return;
     if (l.kind === 'pan') { setView(hold({s: l.view.s, x: l.view.x + e.clientX - l.x, y: l.view.y + e.clientY - l.y})); return; }
     const p = at(e);
-    if (l.kind === 'draw') {
+    if (l.kind === 'move' || l.kind === 'size' || l.kind === 'turn') {
+      const b = boxOf(l.item), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      const next = l.kind === 'move' ? moveItem(l.item, p.x - l.x, p.y - l.y)
+        : l.kind === 'size' ? shapeItem(l.item, Math.hypot(p.x - cx, p.y - cy) / (Math.hypot(l.x - cx, l.y - cy) || 1), 0)
+        : shapeItem(l.item, 1, Math.atan2(p.y - cy, p.x - cx) - Math.atan2(l.y - cy, l.x - cx));
+      swap(l.before.map((x, i) => i === l.n ? next : x));
+      return;
+    }
+    if (l.kind === 'draw' && l.edge) l.stroke.p = [...l.stroke.p.slice(0, 2), ...l.edge(p.x, p.y)];
+    else if (l.kind === 'draw') {
       const list = e.nativeEvent.getCoalescedEvents?.() ?? [], s = l.stroke.p;
       for (const q of list.length ? list : [e.nativeEvent]) { const z = at(q); if (Math.hypot(z.x - s[s.length - 2], z.y - s[s.length - 1]) > 1.2) s.push(z.x, z.y); }
     } else if (l.kind === 'rub') { rub(l.x, l.y, p.x, p.y); l.x = p.x; l.y = p.y; }
-    else {
+    else if (l.kind === 'cover') {
       if (!l.cover.w && !l.cover.h) corner.current = {x: l.cover.x, y: l.cover.y};
       const o = corner.current;
       Object.assign(l.cover, {x: Math.min(o.x, p.x), y: Math.min(o.y, p.y), w: Math.abs(p.x - o.x) || .1, h: Math.abs(p.y - o.y) || .1});
@@ -303,9 +393,9 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
     const l = live.current; if (!l || !page) return;
     if (e.type === 'pointercancel') { cancel(); return; }
     live.current = null; setBusy(false);
-    if (l.kind === 'draw') commit([...page.items, {...l.stroke, p: tool === 'shape' ? tidy(l.stroke.p) : dense(l.stroke.p)}]);
+    if (l.kind === 'draw') commit([...page.items, {...l.stroke, p: tool === 'shape' && !l.edge ? tidy(l.stroke.p) : dense(l.stroke.p)}]);
     if (l.kind === 'cover' && l.cover.w > 20 && l.cover.h > 14) commit([...page.items, l.cover]);
-    if (l.kind === 'rub') { const now = latest.current!.pages[latest.current!.at].items; if (now !== l.before) commit(now, l.before); }
+    if ('before' in l) { const now = latest.current!.pages[latest.current!.at].items; if (now !== l.before) commit(now, l.before); }
     preview();
   }
 
@@ -330,7 +420,7 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
     a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   }
-  const picture = async (p: Page) => pageImage(p, p.book ? await bookShot(p.book).catch(() => null) : null);
+  const picture = async (p: Page) => (await loadPictures(p), pageImage)(p, p.book ? await bookShot(p.book).catch(() => null) : null);
   async function exportPdf() {
     setPanel(null); setNotice('جارٍ تجهيز الملف...');
     const pages = board!.pages.filter(p => p.items.length || p.book);
@@ -347,11 +437,18 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
   keys.current = e => {
     if ((e.target as HTMLElement).closest('input,textarea,select')) return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); step(!e.shiftKey); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel !== null) drop();
     else if (e.key === 'ArrowLeft' || e.key === 'PageDown') { if (board!.at < board!.pages.length - 1) go(board!.at + 1); }
     else if (e.key === 'ArrowRight' || e.key === 'PageUp') go(board!.at - 1);
-    else if (e.key === 'Escape') { setPanel(null); setCalling(false); }
+    else if (e.key === 'Escape') { setPanel(null); setCalling(false); setSpot(false); setSel(null); }
   };
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+  function drop() { if (page && sel !== null) { const n = sel; setSel(null); commit(page.items.filter((_, i) => i !== n)); } }
+  function copy() { if (page && sel !== null && page.items[sel]) { const n = page.items.length; commit([...page.items, moveItem(page.items[sel], 40, 40)]); setSel(n); } }
+  // لصق صورة منسوخة مباشرة على السبورة.
+  const paste = useRef<(e: ClipboardEvent) => void>(() => {});
+  paste.current = e => { const f = [...(e.clipboardData?.files ?? [])].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); addPicture(f); } };
+  useEffect(() => { const f = (e: ClipboardEvent) => paste.current(e); window.addEventListener('paste', f); return () => window.removeEventListener('paste', f); }, []);
   // الآيفون والآيباد: يمنع التحديد والتمرير أثناء الكتابة.
   useEffect(() => { const c = top.current, stop = (e: TouchEvent) => e.preventDefault(); c?.addEventListener('touchstart', stop, {passive: false}); return () => c?.removeEventListener('touchstart', stop); }, []);
 
@@ -365,17 +462,17 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
     </button>
   );
   const round: CSSProperties = {flex: 'none', height: u * .72, minWidth: u * .72, borderRadius: 999, border: `2px solid ${t.accent}`, background: 'white', color: t.primaryDark, fontFamily: 'inherit', fontWeight: 800, fontSize: u * .3, cursor: 'pointer', padding: 0, display: 'grid', placeItems: 'center'};
-  const S = girls ? 'طالبة' : 'طالب';
   const at0 = board?.at ?? 0, count = board?.pages.length ?? 1;
   // الصفحات كواكب على خط واحد: خمس ظاهرة حول الصفحة المفتوحة.
   const first = Math.max(0, Math.min(at0 - 2, count - 5)), shown = Array.from({length: Math.min(5, count)}, (_, i) => first + i);
 
   return (
     <div ref={root} dir="rtl" className="madar-board" style={{position: 'fixed', inset: 0, zIndex: 60, background: '#e3ebee', overflow: 'hidden', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', color: '#1b2733'} as CSSProperties}>
+      <style>{`.madar-board input, .madar-board textarea { user-select: text; -webkit-user-select: text; }`}</style>
       <canvas ref={base} style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}/>
       <canvas ref={top} role="img" aria-label="سبورة الكتابة" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onWheel={e => { if (e.ctrlKey || view.s > 1) setView(v => e.ctrlKey ? zoomAt(v, v.s * Math.exp(-e.deltaY / 300), e.clientX, e.clientY) : hold({...v, x: v.x - e.deltaX, y: v.y - e.deltaY})); }}
-        style={{position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? 'grab' : 'crosshair'}}/>
+        style={{position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : 'crosshair'}}/>
 
       {/* أعلى الشاشة: الخروج، والتكبير، وصفحة الكتاب */}
       <div style={{position: 'absolute', top: 'calc(12px + env(safe-area-inset-top, 0px))', left: 12, right: 12, display: 'flex', flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, pointerEvents: 'none'}}>
@@ -409,6 +506,22 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
             <div style={{display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, marginTop: 12}}>{TIMES.map(m => <button key={m} type="button" onClick={() => { timer.begin(m); setPanel(null); }} style={{...lightBtn(t), minHeight: 58, padding: 0, fontSize: 21}}>{m}</button>)}</div>
             {timer.running && <button type="button" onClick={() => { timer.set(timer.minutes); setPanel(null); }} style={{...lightBtn(t), color: RED, width: '100%', marginTop: 10}}>إيقاف المؤقت</button>}
           </>}
+          {panel === 'add' && <>
+            <b style={{fontSize: 18}}>إضافة إلى السبورة</b>
+            <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12}}>
+              <label style={{...lightBtn(t), minHeight: 56, display: 'grid', placeItems: 'center', position: 'relative', background: t.soft}}>صورة من الجهاز
+                <input type="file" accept="image/*" onChange={e => { addPicture(e.target.files?.[0]); e.target.value = ''; }} style={{position: 'absolute', width: 1, height: 1, opacity: 0}}/>
+              </label>
+              <button type="button" onClick={() => { setSel(null); setWords(''); setPanel('text'); }} style={{...lightBtn(t), minHeight: 56, background: t.soft}}>نص مكتوب</button>
+              {(Object.keys(FIGURES) as FigureKind[]).map(f => <button key={f} type="button" onClick={() => addFigure(f)} style={{...lightBtn(t), minHeight: 56}}>{FIGURES[f].label}</button>)}
+            </div>
+            <small style={{display: 'block', marginTop: 10, color: MUTED, lineHeight: 1.7}}>القلم عند حافة المسطرة يرسم خطًا مستقيمًا. والمسطرة والمنقلة لا تظهران في الملف المحفوظ.</small>
+          </>}
+          {panel === 'text' && <form onSubmit={e => { e.preventDefault(); addText(); }}>
+            <label htmlFor="board-text" style={{fontWeight: 700, fontSize: 18}}>النص</label>
+            <textarea id="board-text" autoFocus rows={3} maxLength={400} value={words} onChange={e => setWords(e.target.value)} style={{display: 'block', width: '100%', boxSizing: 'border-box', margin: '10px 0', padding: 12, borderRadius: 12, border: '1.5px solid #b9cbd8', fontFamily: 'inherit', fontSize: 20, resize: 'vertical'}}/>
+            <button type="submit" disabled={!words.trim()} style={mainBtn(t, !words.trim())}>وضعه على السبورة</button>
+          </form>}
           {panel === 'book' && <>
             <b style={{fontSize: 18}}>{girls ? 'اشرحي' : 'اشرح'} فوق صفحة الكتاب</b>
             {books.map(b => <form key={b.key} onSubmit={e => { e.preventDefault(); showBook(b.key, Number(new FormData(e.currentTarget).get('n'))); }} style={{display: 'flex', alignItems: 'center', gap: 8, marginTop: 12}}>
@@ -451,8 +564,8 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
             <button type="button" aria-label="صفحة جديدة" onClick={() => go(count)} style={{...round, border: `2px dashed ${t.accent}`, color: t.primary}}>+</button>
           </div>
           <div style={{display: 'flex', gap: 2, ...(slim ? {width: '100%'} : {})}}>
-            {tools && bar('call', Icon.student, `نداء ${S}`, () => { setPanel(null); setCalling(true); })}
-            {bar('time', Icon.time, 'المؤقت', () => setPanel(panel === 'time' ? null : 'time'), panel === 'time')}
+            {bar('room', Icon.room, slim ? 'الفصل' : 'أدوات الفصل', () => { setPanel(null); setRoom(!room); }, room)}
+            {bar('add', Icon.add, 'إضافة', () => setPanel(panel === 'add' ? null : 'add'), panel === 'add' || panel === 'text')}
             {bar('book', Icon.book, 'الكتاب', openBooks, panel === 'book')}
             {bar('paper', Icon.paper, 'الورقة', () => { setAsking(false); setPanel(panel === 'paper' ? null : 'paper'); }, panel === 'paper')}
             {bar('replay', Icon.replay, 'إعادة الشرح', () => { setPanel(null); if (page?.items.length) setReplay(true); else setNotice(girls ? 'اكتبي شيئًا أولًا، ثم أعيدي عرضه خطوة خطوة.' : 'اكتب شيئًا أولًا، ثم أعد عرضه خطوة خطوة.'); })}
@@ -460,6 +573,18 @@ export function BoardScreen({t, girls, boardKey, start, title, bookKey, timer, t
           </div>
         </div>
       </div>
+      {sel !== null && page?.items[sel] && !busy && !panel && (() => {
+        const i = page.items[sel], b = boxOf(i), half = (Math.abs(b.w * Math.sin(b.r)) + Math.abs(b.h * Math.cos(b.r))) / 2, k = fit * view.s;
+        const y = (b.y + b.h / 2 + half) * k + oy * view.s + view.y + 44, x = (b.x + b.w / 2) * k + ox * view.s + view.x;
+        return <div style={{...float, position: 'absolute', zIndex: 2, display: 'flex', gap: 6, padding: 6, left: Math.min(size.w - 130, Math.max(130, x)), top: Math.min(size.h - u - 100, Math.max(80, y)), transform: 'translateX(-50%)'}}>
+          {i.k === 'text' && <button type="button" onClick={() => { setWords(i.text); setPanel('text'); }} style={lightBtn(t)}>تعديل</button>}
+          <button type="button" onClick={copy} style={lightBtn(t)}>نسخة</button>
+          <button type="button" onClick={drop} style={{...lightBtn(t), color: RED}}>حذف</button>
+        </div>;
+      })()}
+      {room && <BoardRoom t={t} girls={girls} side={place.side === 'right' ? 'left' : 'right'} bottom={(slim ? u * 1.9 : u) + 44} tools={tools} render={render} close={() => setRoom(false)}
+        onCall={() => setCalling(true)} onTime={() => { if (slim) setRoom(false); setPanel('time'); }} onSpot={() => { setRoom(false); setSpot(true); }}/>}
+      {spot && <Spotlight t={t} size={size} close={() => setSpot(false)}/>}
       {replay && <button type="button" onClick={() => setReplay(false)} style={{...float, position: 'absolute', bottom: 28, left: '50%', transform: 'translateX(-50%)', minHeight: 58, padding: '0 28px', fontFamily: 'inherit', fontSize: 18, fontWeight: 700, color: t.primaryDark, cursor: 'pointer'}}>إيقاف الإعادة</button>}
       {calling && tools && <StudentCall tools={tools} close={() => setCalling(false)}/>}
     </div>

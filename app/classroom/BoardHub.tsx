@@ -4,7 +4,7 @@ import {inkColor, INKS, type Ink, type Paper} from '../../lib/board';
 import type {Theme} from '../../lib/theme';
 import {RED} from './ui';
 
-export type Tool = 'pen' | 'mark' | 'shape' | 'rubber' | 'cover' | 'hand';
+export type Tool = 'pen' | 'mark' | 'shape' | 'rubber' | 'cover' | 'select' | 'hand';
 export type HubPlace = {side: 'right' | 'left'; y: number};
 
 const svg = (d: ReactNode) => <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -15,6 +15,9 @@ export const Icon = {
   rubber: svg(<><path d="M8.5 19.5L3.8 14.8a1.6 1.6 0 0 1 0-2.3l8.3-8.3a1.6 1.6 0 0 1 2.3 0l5.4 5.4a1.6 1.6 0 0 1 0 2.3l-7.6 7.6z"/><path d="M8 8.3l7.7 7.7M8.5 19.5H20"/></>),
   cover: svg(<><path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.5 20L19.5 4"/></>),
   hand: svg(<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>),
+  select: svg(<><path d="M5 3.5l5.2 15 2.3-6 6-2.3z"/><path d="M13.5 13.5l6 6"/></>),
+  add: svg(<><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></>),
+  room: svg(<><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><circle cx="17" cy="17" r="3.5"/></>),
   undo: svg(<><path d="M9 6L4.5 10.5 9 15"/><path d="M4.5 10.5H14a5 5 0 0 1 0 10h-2.5"/></>),
   redo: svg(<><path d="M15 6l4.5 4.5L15 15"/><path d="M19.5 10.5H10a5 5 0 0 0 0 10h2.5"/></>),
   bin: svg(<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.3 11v5.5M13.7 11v5.5"/>),
@@ -27,7 +30,7 @@ export const Icon = {
   save: svg(<><path d="M12 3.5v11M7.5 10.5L12 15l4.5-4.5M4 17v3.5h16V17"/></>),
 };
 const TOOLS: {id: Tool; label: string}[] = [
-  {id: 'pen', label: 'قلم'}, {id: 'mark', label: 'تظليل'}, {id: 'shape', label: 'شكل مرتب'}, {id: 'cover', label: 'غطاء'}, {id: 'rubber', label: 'ممحاة'},
+  {id: 'pen', label: 'قلم'}, {id: 'mark', label: 'تظليل'}, {id: 'shape', label: 'شكل مرتب'}, {id: 'cover', label: 'غطاء'}, {id: 'rubber', label: 'ممحاة'}, {id: 'select', label: 'تحديد'},
 ];
 
 /**
@@ -79,7 +82,7 @@ export function BoardHub({t, u, size, place, setPlace, open, setOpen, quiet, too
 
       {TOOLS.map((x, i) => (
         <button key={x.id} type="button" aria-pressed={tool === x.id} tabIndex={open ? 0 : -1} onClick={() => setTool(x.id)}
-          style={{...disc, ...spot(R1, i / 4, u * .98), ...(tool === x.id ? {background: t.primary, border: `2px solid ${t.primary}`, color: 'white'} : {}), fontSize: Math.max(10.5, u * .165), fontWeight: 700, whiteSpace: 'nowrap'}}>
+          style={{...disc, ...spot(R1, i / (TOOLS.length - 1), u * .98), ...(tool === x.id ? {background: t.primary, border: `2px solid ${t.primary}`, color: 'white'} : {}), fontSize: Math.max(10.5, u * .165), fontWeight: 700, whiteSpace: 'nowrap'}}>
           <span style={{width: u * .4, height: u * .4}}>{Icon[x.id]}</span>{x.label}
         </button>
       ))}

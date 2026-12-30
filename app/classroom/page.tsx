@@ -231,6 +231,20 @@ export default function ClassroomPage() {
     total: id => (room.before[pointKey(id, subject)] ?? 0) + today(id),
     addPoint, undoPoint, open: setSheet, celebrate: (title, names) => setCheer({title, names, sound: soundOn()}),
   };
+  /** أدوات الفصل المفتوح: تُعرض هنا، وبجانب السبورة أيضًا. */
+  function roomTool(id: string, x: Tools) {
+    const name = current?.name ?? '';
+    if (id === 'seats') return seats && <SeatsTool key={classId} tools={x} seats={seats} onChange={saveSeats}/>;
+    if (id === 'points') return <PointsTool tools={x}/>;
+    if (id === 'behavior') return <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b>{current?.stage ? <p style={{margin: '6px 0 0', color: MUTED}}>المرحلة: {stageKey(current.stage)}</p> : null}<ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={x.room.students}/></section>;
+    if (id === 'pick') return <PickerTool key={classId} tools={x}/>;
+    if (id === 'cheer') return <CheerTool key={classId} tools={x} young={young} className={name} school={profile?.schools?.name ?? ''} userId={userId}/>;
+    if (id === 'ask') return <AskTool praise={firstPraise(girls, young)} key={`${classId}|${subject}`} tools={x} className={name} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>;
+    if (id === 'groups') return <GroupsTool key={classId} tools={x}/>;
+    if (id === 'notes') return <NotesTool tools={x} remove={removeNote}/>;
+    if (id === 'books') return <TextbooksTool t={t} girls={girls} userId={userId} classes={setup?.classes ?? []} subjects={setup?.subjects ?? {}} classId={classId} subjectName={subjects.find(s => s.id === subject)?.name ?? ''}/>;
+    return null;
+  }
   return (
     <main style={{maxWidth: tab === 'books' ? 980 : 860, margin: 'auto', padding: '18px 14px 40px'}}>
       <HomeLink role={profile?.role} theme={t}/>
@@ -274,7 +288,7 @@ export default function ClassroomPage() {
         <TextbooksTool t={t} girls={girls} userId={userId} classes={setup?.classes ?? []} subjects={setup?.subjects ?? {}} classId={classId} subjectName={subjects.find(s => s.id === subject)?.name ?? ''}/>
       )}
       {tab === 'board' && userId && (setup || error) && (
-        <BoardTool key={`${classId}|${subject}`} t={t} girls={girls} userId={userId} classId={classId} className={current?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''} timer={timer} tools={tools?.room.students.length ? tools : null}/>
+        <BoardTool key={`${classId}|${subject}`} t={t} girls={girls} userId={userId} classId={classId} className={current?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''} timer={timer} tools={tools?.room.students.length ? tools : null} render={roomTool}/>
       )}
       {classId && tab === 'timer' && <TimerTool t={t} timer={timer}/>}
       {setup && classId && tab === 'book' && <BookTool key={`${classId}|${subject}`} t={t} girls={girls} userId={userId} className={setup.classes.find(c => c.id === classId)?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>}
@@ -282,14 +296,7 @@ export default function ClassroomPage() {
       {tools && tab !== 'timer' && tab !== 'board' && tab !== 'book' && tab !== 'books' && (room!.students.length === 0
         ? <section style={card(t)}>لا يوجد {girls ? 'طالبات' : 'طلاب'} في هذا الفصل بعد. {profile?.schools?.solo ? 'أضف الأسماء من «فصولي وطلابي».' : 'تضيف الإدارة الأسماء.'}</section>
         : <>
-          {tab === 'seats' && seats && <SeatsTool key={classId} tools={tools} seats={seats} onChange={saveSeats}/>}
-          {tab === 'points' && <PointsTool tools={tools}/>}
-          {tab === 'behavior' && <section style={card(t)}><b style={{fontSize: 18}}>السلوك</b>{setup?.classes.find(c => c.id === classId)?.stage ? <p style={{margin: '6px 0 0', color: MUTED}}>المرحلة: {stageKey(setup.classes.find(c => c.id === classId)?.stage)}</p> : null}<ClassBehavior key={classId} t={t} schoolId={profile!.school_id} me={userId} canManage={isManager(profile?.role)} students={room!.students}/></section>}
-          {tab === 'pick' && <PickerTool key={classId} tools={tools}/>}
-          {tab === 'cheer' && <CheerTool key={classId} tools={tools} young={young} className={current?.name ?? ''} school={profile?.schools?.name ?? ''} userId={userId}/>}
-          {tab === 'ask' && <AskTool praise={firstPraise(girls, young)} key={`${classId}|${subject}`} tools={tools} className={setup?.classes.find(c => c.id === classId)?.name ?? ''} subject={subjects.find(s => s.id === subject)?.name ?? ''}/>}
-          {tab === 'groups' && <GroupsTool key={classId} tools={tools}/>}
-          {tab === 'notes' && <NotesTool tools={tools} remove={removeNote}/>}
+          {roomTool(tab, tools)}
         </>)}
 
       <Link href={appHome(profile?.role, profile?.schools?.solo)} style={{display: 'block', marginTop: 22, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى لوحة التحكم</Link>

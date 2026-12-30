@@ -1,7 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {PrincipalName} from '../_components/PrincipalName';
+import {usePrincipalNameState} from '../_components/PrincipalName';
 import type {Theme} from '../../lib/theme';
 import {lightBtn} from './ui';
 
@@ -20,8 +20,10 @@ const CSS = `
 `;
 
 /** شهادات شكر للطباعة: ورقة لكل طالب، مع مكان لتوقيع المعلم والمدير. */
-export function Certificates({t, girls, names, reason, className, school, teacher, day, close}: {t: Theme; girls: boolean; names: string[]; reason: string; className: string; school: string; teacher: string; day: string; close: () => void}) {
+export function Certificates({t, girls, names, reason, className, school, teacher, day, close}: {t: Theme; girls: boolean; names: string[]; reason: string; className: string; school: string; teacher: string | undefined; day: string; close: () => void}) {
   const [ready, setReady] = useState(false);
+  const principal = usePrincipalNameState();
+  const loading = principal === undefined || teacher === undefined;
   useEffect(() => {
     setReady(true);
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
@@ -35,7 +37,7 @@ export function Certificates({t, girls, names, reason, className, school, teache
     <div className="cert-view" role="dialog" aria-modal="true" aria-label="شهادة شكر" dir="rtl" style={{'--c': t.primary} as React.CSSProperties}>
       <style>{CSS}</style>
       <div className="cert-tools" style={{display: 'flex', gap: 8, justifyContent: 'center'}}>
-        <button type="button" autoFocus onClick={() => window.print()} style={{...lightBtn(t, true), padding: '0 28px'}}>طباعة</button>
+        <button type="button" autoFocus aria-disabled={loading} onClick={() => { if (!loading) window.print(); }} style={{...lightBtn(t, true), padding: '0 28px', opacity: loading ? .5 : 1}}>{loading ? 'جارٍ تجهيز الشهادة...' : 'طباعة'}</button>
         <button type="button" onClick={close} style={lightBtn(t)}>إغلاق</button>
       </div>
       {names.map(n => (
@@ -46,9 +48,9 @@ export function Certificates({t, girls, names, reason, className, school, teache
           <div className="who">{n}</div>
           <p>{className}<br/>تقديرًا {girls ? 'لها' : 'له'} على <b>{reason}</b><br/>مع تمنياتنا {girls ? 'لها' : 'له'} بدوام التوفيق والنجاح</p>
           <div className="foot">
-            <p><b>{girls ? 'المعلمة' : 'المعلم'}</b><br/>{teacher || dots}<br/>التوقيع: {dots}</p>
+            <p><b>{girls ? 'المعلمة' : 'المعلم'}</b><br/>{teacher === undefined ? '...' : teacher || dots}<br/>التوقيع: {dots}</p>
             <p><br/>{date}</p>
-            <p><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/><PrincipalName fallback={dots}/><br/>التوقيع: {dots}</p>
+            <p><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>{principal === undefined ? '...' : principal || dots}<br/>التوقيع: {dots}</p>
           </div>
         </div></div></div>
       ))}

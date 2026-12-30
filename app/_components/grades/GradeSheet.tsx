@@ -1,5 +1,6 @@
 'use client';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
 import {currentUserId} from '../../../lib/session';
@@ -18,6 +19,27 @@ type Props = {
   manager?: boolean;
   onDirty?: (dirty: boolean) => void;
 };
+
+/**
+ * الكشف في ورقة A4 واحدة: ارتفاع الصف بحسب عدد الطلاب (حتى 45 تقريبًا، وما زاد يكمل في ورقة ثانية بخط مقروء).
+ * المساحة محسوبة بهامش احتياط، لأن سفاري في الآيباد يطبع أكبر قليلًا من كروم.
+ */
+function onePage(count: number): string {
+  const row = Math.min(26, Math.max(14, Math.floor(630 / Math.max(count, 1))));
+  const font = Math.min(12, Math.max(9.5, row * .6));
+  return `@media print{
+@page{size:A4 portrait;margin:10mm}
+.grade-print{margin:0!important;padding:0!important}
+.grade-print .grade-scroll{padding:0 1px}
+.grade-print h2{font-size:16px!important;margin:2px 0!important}
+.grade-print h3{font-size:14px!important;margin:2px 0!important}
+.grade-print table{font-size:${font}px!important}
+.grade-print th{padding:2px 4px!important;min-width:0!important;line-height:1.25!important}
+.grade-print td{height:${row}px;box-sizing:border-box;padding:0 5px!important;min-width:0!important;line-height:1.15!important}
+.grade-print td:nth-child(2){white-space:nowrap}
+.grade-print>.print-only:last-child{margin-top:14px!important;font-size:12px;break-inside:avoid}
+}`;
+}
 
 /** كشف درجات فصل في مادة. يعدّله معلم المادة، وتعرضه الإدارة للقراءة والطباعة. */
 export function GradeSheet({classId, subjectId, when, theme: t, girls, school, manager, onDirty}: Props) {
@@ -152,9 +174,14 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
   }
 
   function printSheet(empty: boolean) {
-    setBlank(empty);
-    // ننتظر رسم الكشف الفارغ قبل فتح الطباعة، ثم نعيد الدرجات بعدها.
-    setTimeout(() => { window.print(); setBlank(false); }, 80);
+    // نرسم الكشف ثم نطبع داخل ضغطة المعلم نفسها: سفاري يوقف الطباعة المؤجلة ويطلب السماح بها.
+    flushSync(() => setBlank(empty));
+    window.print();
+    // print() في الآيباد لا تنتظر إغلاق نافذة الطباعة، فيبقى الكشف فارغًا للطباعة حتى أول لمسة بعدها (الشاشة لا تتغير).
+    if (empty) {
+      const back = () => { removeEventListener('pointerdown', back, true); removeEventListener('keydown', back, true); setBlank(false); };
+      addEventListener('pointerdown', back, true); addEventListener('keydown', back, true);
+    }
   }
 
   if (state === 'loading') return <p>جارٍ التحميل...</p>;
@@ -183,7 +210,8 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
     {!items && !canEdit && <p style={cardStyle}>لم يضع {girls ? 'معلمة' : 'معلم'} المادة توزيع الدرجات لهذا الفصل الدراسي بعد.</p>}
     {canEdit && (!items || editing) && <ItemsEditor key={`${year}-${term}`} theme={t} items={items ?? defaultItems(names.subject)} busy={busy} canCancel={!!items} others={others.length} onSave={saveItems} onCancel={() => setEditing(false)}/>}
 
-    {items && !editing && <section style={{...cardStyle, padding: 12}}>
+    {items && !editing && <section className="grade-print" style={{...cardStyle, padding: 12}}>
+      <style>{onePage(students.length)}</style>
       <PrintHeader school={school} title={title} subtitle={sub}/>
       <div className="no-print" style={{display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10}}>
         <div style={{flex: 1, minWidth: 180}}><b style={{fontSize: 18}}>{names.subject} — {names.cls}</b><br/>
@@ -199,7 +227,7 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
           <thead><tr style={{background: t.soft}}>
             <th style={num}>م</th><th style={{...cellStyle, ...pin, background: t.soft}}>اسم {word}</th>
             {shown.map(it => <th key={it.key} style={{...num, minWidth: 74}}>{it.name}<br/><small style={{fontWeight: 400}}>من {it.max}</small>
-              {canEdit && <><br/><button type="button" className="no-print" onClick={() => fillFull(it)} title="كتابة الدرجة الكاملة للخانات الفارغة" style={{marginTop: 4, padding: '4px 8px', fontSize: 12, borderRadius: 8, border: `1px solid ${t.accent}`, background: 'white', color: t.primary, fontFamily: 'inherit', cursor: 'pointer'}}>كاملة للكل</button></>}</th>)}
+              {canEdit && <button type="button" className="no-print" onClick={() => fillFull(it)} title="كتابة الدرجة الكاملة للخانات الفارغة" style={{display: 'block', margin: '4px auto 0', padding: '4px 8px', fontSize: 12, borderRadius: 8, border: `1px solid ${t.accent}`, background: 'white', color: t.primary, fontFamily: 'inherit', cursor: 'pointer'}}>كاملة للكل</button>}</th>)}
             <th style={num}>المجموع<br/><small style={{fontWeight: 400}}>من {max}</small></th>
           </tr></thead>
           <tbody>{students.map((s, r) => <tr key={s.id}>
@@ -215,7 +243,7 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
                 <span className={canEdit ? 'print-only' : undefined}>{blank ? '' : v != null && !Number.isNaN(v) ? v : canEdit ? '' : '—'}</span>
               </td>;
             })}
-            <td style={{...num, fontWeight: 700, color: totals[r].complete ? t.primary : '#8a99a8'}}>{blank || !totals[r].count ? '' : totals[r].sum}</td>
+            <td style={{...num, fontWeight: 700, color: totals[r].complete ? t.primary : '#8a99a8'}}>{totals[r].count > 0 && <span className={blank ? 'no-print' : undefined}>{totals[r].sum}</span>}</td>
           </tr>)}</tbody>
         </table>
       </div>}

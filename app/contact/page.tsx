@@ -6,6 +6,7 @@ import {loadSession} from '../../lib/session';
 import type {CachedProfile} from '../../lib/offline';
 import {roleLabel} from '../../lib/roles';
 import {applySchoolType} from '../../lib/designTheme';
+import {IS_TEACHER_APP} from '../../lib/variant';
 import {ContactForm} from '../_components/ContactForm';
 
 // صفحة عامة: يفتحها أيضًا من تعذر عليه الدخول. من دخل بحسابه تُكتب مدرسته ونوع حسابه وحدها.
@@ -29,7 +30,7 @@ export default function Contact() {
   const girls = profile?.schools?.school_type === 'girls';
   const account = !profile ? undefined : solo ? 'معلم بلا مدرسة' : roleLabel(profile.role, girls);
   return (
-    <main style={{maxWidth: 560, margin: 'auto', padding: 20}}>
+    <main className={IS_TEACHER_APP ? 'teacher-colors' : undefined} style={{maxWidth: 560, margin: 'auto', padding: 20}}>
       <div style={{background: 'var(--d-side)', color: 'white', borderRadius: 12, padding: '18px 22px'}}>
         <h1 style={{margin: 0, fontSize: 22}}>اتصل بنا والاقتراحات</h1>
         <p style={{margin: '6px 0 0', lineHeight: 1.7}}>واجهتك مشكلة أو عندك فكرة؟ اكتبها هنا وتصلنا على الواتساب.</p>

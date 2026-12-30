@@ -11,6 +11,7 @@ import {
   CATALOG_NOTE, CATALOG_YEAR, GRADES, IEN_CATALOG_URL, MADRASATI_URL, MOE_COURSES_URL, STAGE_LABEL, STUDY_PLANS_URL, TERMS, TRACKS,
   catalogId, currentTerm, gradesOf, matchGrade, matchSubject, subjectsOf, type TermId, type TrackId,
 } from '../../lib/textbooks';
+import {BookGuide} from './BookGuide';
 import {BookViewer, openPdf} from './BookViewer';
 import {card, lightBtn, mainBtn, MUTED} from './ui';
 
@@ -192,6 +193,10 @@ export function TextbooksTool({t, girls, userId, classes, subjects, classId, sub
       <div style={{marginTop: 14}}>
         <p style={{margin: '0 0 8px', lineHeight: 1.7}}>{girls ? 'حمّلي' : 'حمّل'} الكتاب من عين، ثم {girls ? 'افتحيه' : 'افتحه'} هنا للعرض في الحصة. الملف يبقى على هذا الجهاز ولا يُرفع إلى مدار.</p>
         {picker}
+        <details style={{marginTop: 10}}>
+          <summary style={{color: t.primary, fontWeight: 700, cursor: 'pointer', padding: '6px 0'}}>كيف أضيف الكتاب؟ شرح مصوّر</summary>
+          <BookGuide t={t} girls={girls} site={IEN_CATALOG_URL} button={girls ? 'افتحي كتابًا من جهازك' : 'افتح كتابًا من جهازك'}/>
+        </details>
       </div>
 
       {recent.length > 0 && <>

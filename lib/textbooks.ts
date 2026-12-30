@@ -15,6 +15,7 @@
 
 import {stageKey, type Stage} from './violations';
 import {gradeOf} from './books';
+import {currentYearTerm} from './grades';
 
 export const CATALOG_YEAR = '1448';
 export const STUDY_PLANS_URL = 'https://www.moe.gov.sa/ar/education/general-education/study-plans';
@@ -264,9 +265,7 @@ export function catalogId(gradeId: string, term: TermId, subjectId: string, trac
 }
 
 /** الفصل الدراسي الحالي وفق تقويم العام بثلاثة فصول: الأول من أغسطس، والثاني من ديسمبر، والثالث من مارس. */
+/** الفصل الحالي نفسه المستخدم في الدرجات والاختبارات، حتى لا يختلف قسم عن آخر. */
 export function currentTerm(d = new Date()): TermId {
-  const m = d.getMonth();
-  if (m >= 7 && m <= 10) return 1;
-  if (m === 11 || m <= 1) return 2;
-  return 3;
+  return currentYearTerm(d).term === 1 ? 1 : 2;
 }

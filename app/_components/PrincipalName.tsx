@@ -26,12 +26,17 @@ async function load(): Promise<string> {
 /** بعد تعديل «بيانات المدرسة» يظهر الاسم الجديد فورًا. */
 export function forgetPrincipalName(): void { cache = null; }
 
-export function usePrincipalName(): string {
-  const [name, setName] = useState('');
+export function usePrincipalName(): string { return usePrincipalNameState() ?? ''; }
+
+/** مثلها، لكنها undefined حتى ينتهي التحميل، لمنع الطباعة قبل ظهور الاسم. بعد 8 ثوانٍ بلا رد نكمل دون اسم. */
+export function usePrincipalNameState(): string | undefined {
+  const [name, setName] = useState<string>();
   useEffect(() => {
     let on = true;
-    load().then(n => { if (on) setName(n); }, () => {});
-    return () => { on = false; };
+    const done = (n: string) => { if (on) setName(n); };
+    const late = setTimeout(() => { if (on) setName(n => n ?? ''); }, 8000);
+    load().then(done, () => done(''));
+    return () => { on = false; clearTimeout(late); };
   }, []);
   return name;
 }

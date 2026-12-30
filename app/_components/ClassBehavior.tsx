@@ -10,6 +10,7 @@ type Props = {t: Theme; schoolId: string; me: string; canManage: boolean; studen
 /** تسجيل سلوك طلاب فصل وعرض آخر الملاحظات. مشترك بين صفحة السلوك و«الإدارة الصفية». */
 export function ClassBehavior({t, schoolId, me, canManage, students}: Props) {
   const [rows, setRows] = useState<Row[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [studentId, setStudentId] = useState('');
   const [category, setCategory] = useState<'positive' | 'negative'>('positive');
   const [points, setPoints] = useState('1');
@@ -25,7 +26,7 @@ export function ClassBehavior({t, schoolId, me, canManage, students}: Props) {
     if (!key) return;
     const {data, error: e} = await supabase().from('behavior').select('id,student_id,category,points,notes,created_at,recorded_by').in('student_id', key.split(',')).order('created_at', {ascending: false}).limit(50);
     if (!alive.current) return;
-    if (e) setError('تعذر تحميل الملاحظات السابقة'); else setRows((data ?? []) as Row[]);
+    if (e) setError('تعذر تحميل الملاحظات السابقة'); else { setRows((data ?? []) as Row[]); setLoaded(true); }
   }, [key]);
   useEffect(() => { load(); }, [load]);
 
@@ -72,7 +73,8 @@ export function ClassBehavior({t, schoolId, me, canManage, students}: Props) {
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
       <h2 style={{color: t.primary, marginTop: 24}}>آخر الملاحظات</h2>
-      {rows.length === 0 && <p>لا توجد ملاحظات بعد.</p>}
+      {!loaded && !error && key && <p role="status">جارٍ التحميل...</p>}
+      {loaded && rows.length === 0 && <p>لا توجد ملاحظات بعد.</p>}
       <div style={{display: 'grid', gap: 8}}>
         {rows.map(r => (
           <div key={r.id} style={{background: 'white', borderRadius: 14, padding: '10px 14px', borderInlineStart: `5px solid ${r.category === 'positive' ? '#1d6f6b' : '#a12222'}`}}>

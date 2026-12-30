@@ -35,6 +35,7 @@ function Attendance() {
   const {ready, profile, theme: t} = useSchool();
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [periods, setPeriods] = useState<Period[]>(DEFAULT_PERIODS);
   const [timed, setTimed] = useState(false);
   // حصص الانتظار فقط حين يكون الفصل لزميل؛ null يعني أن الفصل من فصول المستخدم.
@@ -84,7 +85,7 @@ function Attendance() {
       const cached = readClass(id);
       const useCached = () => {
         if (!cached) return false;
-        setClassName(cached.name); setStudents(cached.students); setOffline(true); return true;
+        setClassName(cached.name); setStudents(cached.students); setLoaded(true); setOffline(true); return true;
       };
       if (isOffline() && useCached()) return;
       const db = supabase();
@@ -110,7 +111,7 @@ function Attendance() {
         if (!useCached()) setError('تعذر تحميل الفصل');
         return;
       }
-      setClassName(c.data.name); setStudents(s.data ?? []);
+      setClassName(c.data.name); setStudents(s.data ?? []); setLoaded(true);
       // فصل الزميل لا يُحفظ على الجهاز، فالوصول إليه ينتهي بنهاية اليوم.
       if (!cover) cacheClass(id, {name: c.data.name, students: s.data ?? []});
     })();
@@ -223,7 +224,7 @@ function Attendance() {
       <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>تسجيل الغياب بالحصة</h1>
-        <p style={{margin: '6px 0 0'}}>فصل: {className} — {students.length} {girls ? 'طالبة' : 'طالب'}</p>
+        <p style={{margin: '6px 0 0'}}>{loaded ? `فصل: ${className} — ${students.length} ${girls ? 'طالبة' : 'طالب'}` : error ? 'لم تُحمّل بيانات الفصل' : `جارٍ تحميل ${girls ? 'الطالبات' : 'الطلاب'}...`}</p>
       </div>
 
       {(offline || pending > 0) && (
@@ -241,7 +242,8 @@ function Attendance() {
 
       {coverOnly && <p role="status" style={{fontWeight: 700}}>حصة انتظار: يمكنك رصد {coverOnly.map(n => `الحصة ${periodName(n)}`).join('، ')} في هذا الفصل اليوم فقط.</p>}
       {focusPeriod > 0 && <p role="status" style={{fontWeight: 700}}>الحصة المحددة للتحضير: {periodName(focusPeriod)}</p>}
-      {students.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل بعد. أضفهم من صفحة الفصل.</p>}
+      {!loaded && !error && <p role="status">جارٍ التحميل...</p>}
+      {loaded && students.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل بعد. أضفهم من صفحة الفصل.</p>}
       {students.length > 0 && (
         <div style={{overflowX: 'auto', background: 'white', borderRadius: 16}}>
           <table style={{width: '100%', borderCollapse: 'collapse', minWidth: 160 + periods.length * 104}}>

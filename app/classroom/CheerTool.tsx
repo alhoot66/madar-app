@@ -25,13 +25,16 @@ export function CheerTool({tools: {t, girls, room, today, total, celebrate}, you
   const [span, setSpan] = useState<'today' | 'all'>('today');
   const [reason, setReason] = useState(REASONS[0]);
   const [print, setPrint] = useState<string[] | null>(null);
-  const [teacher, setTeacher] = useState('');
+  const [teacher, setTeacher] = useState<string>();
   const closePrint = useCallback(() => setPrint(null), []);
 
   useEffect(() => {
     let on = true;
-    supabase().from('profiles').select('full_name').eq('user_id', userId).maybeSingle().then(({data}) => { if (on) setTeacher((data?.full_name as string | undefined) ?? ''); }, () => {});
-    return () => { on = false; };
+    // بلا رد: نكمل دون الاسم (نقاط للكتابة باليد) بدل تعطيل طباعة الشهادة.
+    const none = () => { if (on) setTeacher(n => n ?? ''); };
+    const late = setTimeout(none, 8000);
+    supabase().from('profiles').select('full_name').eq('user_id', userId).maybeSingle().then(({data}) => { if (on) setTeacher((data?.full_name as string | undefined) ?? ''); }, none);
+    return () => { on = false; clearTimeout(late); };
   }, [userId]);
 
   const student = room.students.find(s => s.id === who);

@@ -3,7 +3,7 @@ import {principalTheme, teacherTheme} from '../lib/theme';
 import {APP_TITLE, IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../lib/variant';
 export const dynamic = 'force-static';
 
-// رابط المعلمين على الجوال: اسم «مدار للمعلمين» وأيقونة النجمة الذهبية عند الإضافة للشاشة الرئيسية.
+// رابط المعلمين على الجوال: اسم «مدار للمعلمين» وأيقونة المعلمين عند الإضافة للشاشة الرئيسية.
 const ICONS = IS_TEACHER_APP ? '/teacher' : '';
 
 export default function manifest(): MetadataRoute.Manifest {

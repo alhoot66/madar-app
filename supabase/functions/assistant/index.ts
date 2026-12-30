@@ -1,6 +1,6 @@
 // مساعد مدار: يجيب من يسأله عن طريقة استخدام البرنامج.
 //
-// مطفأ حتى يُضبط سرّان معًا في Supabase: ASSISTANT_ENABLED=on و ASSISTANT_API_KEY.
+// مطفأ حتى يُضبط السر ASSISTANT_API_KEY في Supabase، ويتوقف فورًا بحذفه. ظهور الزر له مفتاح آخر في Vercel (SUPPORT_ASSISTANT).
 // المفتاح هنا مستقل عن ANTHROPIC_API_KEY، حتى لا يشغّل المساعدُ صياغةَ ملاحظات الطلاب (student-comment) معه.
 //
 // الخصوصية: لا يقرأ المساعد أي بيانات من مدار: لا طلاب ولا مدارس ولا اسم السائل.
@@ -60,7 +60,7 @@ Deno.serve(async req => {
 
   const apiKey = Deno.env.get('ASSISTANT_API_KEY');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (Deno.env.get('ASSISTANT_ENABLED') !== 'on' || !apiKey || !serviceKey) return reply({error: 'المساعد غير مفعّل الآن.'}, 503);
+  if (!apiKey || !serviceKey) return reply({error: 'المساعد غير مفعّل الآن.'}, 503);
 
   let input: unknown;
   try { input = await req.json(); } catch { return reply({error: 'طلب غير صالح'}, 400); }
@@ -82,7 +82,7 @@ Deno.serve(async req => {
   if (verdict === 'key') return reply({error: 'وصلت إلى حد الأسئلة لهذا اليوم. جرّب غدًا أو راسلنا من «اتصل بنا».'}, 429);
   if (verdict !== 'ok') return reply({error: 'المساعد مشغول اليوم. جرّب غدًا أو راسلنا من «اتصل بنا».'}, 429);
 
-  const model = Deno.env.get('ASSISTANT_MODEL') || 'claude-opus-5-6';
+  const model = Deno.env.get('ASSISTANT_MODEL') || 'claude-haiku-5-5';
   const who = chat.audience === 'admin' ? 'واجهة الإدارة' : 'واجهة المعلم';
   const client = new Anthropic({apiKey, timeout: 40_000, maxRetries: 1});
   try {

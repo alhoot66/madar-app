@@ -124,7 +124,7 @@
 - `ai`: يجيب Claude من الدليل نفسه، والإجابات الجاهزة احتياط عند تعذره. قبل اختيارها:
   1. نفّذ `supabase/migrations/070_assistant_usage.sql`.
   2. انشر الدالة: `supabase functions deploy assistant --no-verify-jwt`.
-  3. في Supabase ← Edge Functions ← Secrets أضف `ASSISTANT_API_KEY` (مفتاح مستقل، برصيد مدفوع مقدمًا وبلا شحن تلقائي) ثم `ASSISTANT_ENABLED=on`. واختياريًا `ASSISTANT_MODEL`، والافتراضي `claude-opus-5-6`.
+  3. في Supabase ← Edge Functions ← Secrets أضف `ASSISTANT_API_KEY` (مفتاح مستقل، برصيد مدفوع مقدمًا وبلا شحن تلقائي). واختياريًا `ASSISTANT_MODEL`، والافتراضي `claude-haiku-5-5` لأنه الأرخص، و`claude-opus-5-6` أقوى وأغلى.
   4. أضف `SUPPORT_ASSISTANT=ai` في مشروع `madar-admin` أيضًا، لتظهر فقرة المساعد في سياسة الخصوصية هناك.
 
-للإيقاف فورًا: احذف `ASSISTANT_ENABLED`. الحد اليومي 150 سؤالًا لمن دخل بحسابه (20 للشخص) و50 لمن لم يدخل (8 للشخص)، في أول `assistant/index.ts`.
+للإيقاف فورًا: احذف `ASSISTANT_API_KEY`. الحد اليومي 150 سؤالًا لمن دخل بحسابه (20 للشخص) و50 لمن لم يدخل (8 للشخص)، في أول `assistant/index.ts`.

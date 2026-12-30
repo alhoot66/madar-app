@@ -50,7 +50,7 @@ export default function Login() {
       <main style={{background: 'white', width: '100%', maxWidth: 480, borderRadius: 16, boxShadow: '0 15px 35px rgba(0,0,0,0.25)', overflow: 'hidden', margin: 'auto'}}>
         <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '20px 24px', background: C.soft, borderBottom: `1px solid ${C.line}`}}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={LOGO_SRC} alt="شعار مدار" style={{height: 90, maxWidth: '100%', objectFit: 'contain', borderRadius: 10}}/>
+          <img src={LOGO_SRC} alt="شعار مدار" style={{height: 130, maxWidth: '100%', objectFit: 'contain'}}/>
         </div>
 
         <div style={{padding: '30px 28px'}}>

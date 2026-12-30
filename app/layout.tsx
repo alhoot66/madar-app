@@ -6,7 +6,7 @@ import {isLandingHost} from '../lib/sites';
 import {AppChrome} from './_components/AppChrome';
 import {DESIGN_BOOT, DESIGN_CSS} from '../lib/designTheme';
 
-// نسخة المعلمين تستخدم أيقونة النجمة الذهبية (للجوال عند الإضافة للشاشة الرئيسية).
+// نسخة المعلمين تستخدم أيقونة المعلمين (للجوال عند الإضافة للشاشة الرئيسية).
 const ICONS = IS_TEACHER_APP ? '/teacher' : '';
 
 export const metadata: Metadata = {

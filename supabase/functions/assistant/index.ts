@@ -7,7 +7,7 @@
 // يُرسل إلى Claude السؤال وما سبقه في المحادثة نفسها بعد حذف الأرقام والبريد والروابط، وواجهة السائل (معلم أو إدارة).
 // ولا تُحفظ الأسئلة في مدار: الجدول assistant_usage فيه عدد الأسئلة فقط.
 //
-// قبل النشر نفّذ 069_assistant_usage.sql. وينشر بلا تحقق JWT لأن صفحة الدخول تستخدمه قبل تسجيل الدخول:
+// قبل النشر نفّذ 070_assistant_usage.sql. وينشر بلا تحقق JWT لأن صفحة الدخول تستخدمه قبل تسجيل الدخول:
 //   supabase functions deploy assistant --no-verify-jwt
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1.7.0';

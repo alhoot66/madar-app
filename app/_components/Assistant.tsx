@@ -1,0 +1,125 @@
+'use client';
+import {useEffect, useRef, useState} from 'react';
+import Link from 'next/link';
+import {usePathname} from 'next/navigation';
+import {supabase} from '../../lib/supabase';
+import {useAssistantMode, type AssistantMode} from '../../lib/assistant';
+import {IS_PRINCIPAL_APP, IS_TEACHER_APP} from '../../lib/variant';
+import {findHelp, HELP, type Audience} from '../../supabase/functions/assistant/help';
+import {MAX_ANSWER, MAX_MESSAGES, MAX_QUESTION, type ChatMessage} from '../../supabase/functions/assistant/chat';
+
+// «مساعد مدار»: زر صغير على جانب الشاشة في كل الصفحات (طلب المستخدم 2026-12-30).
+// لا يظهر حتى يُضبط SUPPORT_ASSISTANT في Vercel (lib/assistant.ts). وإن تعذر الذكاء الاصطناعي يجيب من الإجابات الجاهزة.
+
+/** notice: لماذا لم يجب الذكاء الاصطناعي. ai: إجابة منه، وهي وحدها تُرسل مع السؤال التالي. */
+type Entry = {question: string; answer: string; ai?: boolean; notice?: string; more?: string[]};
+
+const FIRST: Record<Audience | 'login', string[]> = {
+  login: ['كيف أدخل إلى مدار؟', 'نسيت كلمة المرور', 'لم أجد اسمي في رابط المدرسة', 'ليس لدي حساب، كيف أسجل؟'],
+  teacher: ['كيف أسجل الغياب؟', 'كيف أرصد الدرجات؟', 'كيف أعمل اختبارًا؟', 'كيف أضيف الكتاب المدرسي؟'],
+  admin: ['كيف أضيف الطلاب؟', 'كيف يدخل المعلمون إلى مدار؟', 'كيف أنشئ جدول الحصص؟', 'كيف أوزع حصص الانتظار؟'],
+};
+const LOGIN_PAGES = ['/login', '/register', '/register-staff', '/register-solo', '/forgot-password', '/reset-password', '/change-password', '/join', '/s', '/contact', '/privacy'];
+
+export function Assistant() {
+  const mode = useAssistantMode();
+  return mode === 'off' ? null : <Helper mode={mode}/>;
+}
+
+function Helper({mode}: {mode: AssistantMode}) {
+  const path = (usePathname() ?? '').replace(/\/+$/, '');
+  const office = path.startsWith('/principal') || path.startsWith('/admin');
+  const audience: Audience = IS_PRINCIPAL_APP ? 'admin' : IS_TEACHER_APP ? 'teacher' : office ? 'admin' : 'teacher';
+  const [open, setOpen] = useState(false);
+  const [log, setLog] = useState<Entry[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState('');
+  const opener = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const last = useRef<HTMLDivElement>(null);
+  const turn = useRef(0); // إجابة وصلت بعد تسجيل الخروج أو مسح المحادثة تُهمل
+
+  // جهاز مشترك: لا تبقى أسئلة من خرج لمن يدخل بعده.
+  useEffect(() => { if (path === '/login') { turn.current++; setLog([]); setBusy(''); setOpen(false); } }, [path]);
+  useEffect(() => { if (open) field.current?.focus(); }, [open]);
+  useEffect(() => { last.current?.scrollIntoView({block: 'nearest'}); }, [log, busy, open]);
+
+  function close() { setOpen(false); setTimeout(() => opener.current?.focus()); }
+
+  function ready(question: string, notice?: string): Entry {
+    const [best, ...others] = findHelp(question, audience);
+    return {question, notice, answer: best?.a ?? 'لم أجد إجابة لهذا السؤال. جرّب كلمات أخرى، مثل: الغياب، الدرجات، كلمة المرور.', more: others.map(o => o.q)};
+  }
+
+  async function ask(raw: string) {
+    const question = raw.trim();
+    if (!question || busy) return;
+    setText('');
+    if (mode === 'ready') { setLog(l => [...l, ready(question)]); return; }
+    const mine = ++turn.current;
+    setBusy(question);
+    const past: ChatMessage[] = log.filter(e => e.ai).slice(-(MAX_MESSAGES - 1) / 2)
+      .flatMap(e => [{role: 'user' as const, text: e.question}, {role: 'assistant' as const, text: e.answer.slice(0, MAX_ANSWER)}]);
+    let entry: Entry;
+    try {
+      const {data, error} = await supabase().functions.invoke('assistant', {body: {audience, messages: [...past, {role: 'user', text: question}]}});
+      if (!error && typeof data?.text === 'string') entry = {question, answer: data.text, ai: true};
+      else {
+        let why = 'تعذر الوصول إلى المساعد الذكي.';
+        try { const body = await (error as {context?: Response} | null)?.context?.json(); if (typeof body?.error === 'string') why = body.error; } catch {}
+        entry = ready(question, why);
+      }
+    } catch { entry = ready(question, 'تعذر الوصول إلى المساعد الذكي.'); }
+    if (turn.current !== mine) return;
+    setBusy(''); setLog(l => [...l, entry]);
+  }
+
+  const chip = (q: string) => <button key={q} type="button" disabled={!!busy} onClick={() => ask(q)}
+    style={{textAlign: 'right', minHeight: 44, padding: '8px 14px', borderRadius: 12, border: '1px solid #cbd5e1', background: 'white', color: 'var(--d-side)', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer'}}>{q}</button>;
+  const asked: React.CSSProperties = {justifySelf: 'start', maxWidth: '88%', padding: '10px 14px', borderRadius: '14px 4px 14px 14px', background: 'var(--d-main)', color: 'white', overflowWrap: 'anywhere'};
+  const contact = office ? '/principal/contact' : '/contact';
+
+  return <div className={IS_TEACHER_APP ? 'teacher-colors' : undefined}>
+    <style>{`
+.assist-tab { position: fixed; left: 0; top: 58%; z-index: 40; width: 48px; min-height: 76px; padding: 8px 2px; border: 0; border-radius: 0 14px 14px 0; background: var(--d-main); color: white; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; display: grid; place-items: center; gap: 4px; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.28); }
+.assist-panel { position: fixed; z-index: 45; left: 18px; bottom: 18px; width: 390px; max-width: calc(100vw - 36px); height: min(620px, calc(100dvh - 36px)); display: flex; flex-direction: column; background: #f8fafc; color: #1e293b; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 40px rgba(15,44,73,.35); }
+.assist-tab:focus-visible, .assist-panel button:focus-visible, .assist-panel a:focus-visible, .assist-panel input:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+@media (max-width: 760px) { .assist-panel { left: 0; right: 0; bottom: 0; width: 100%; max-width: none; height: 82dvh; border-radius: 18px 18px 0 0; } }
+@media print { .assist-tab, .assist-panel { display: none !important; } }`}</style>
+    {!open && <button ref={opener} type="button" className="assist-tab" onClick={() => setOpen(true)} aria-label="افتح مساعد مدار">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 5h16v11H11l-4.5 3.5V16H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" strokeWidth="2.6"/></svg>
+      مساعد
+    </button>}
+    {open && <section className="assist-panel" role="dialog" aria-labelledby="assist-title" onKeyDown={e => { if (e.key === 'Escape') close(); }}>
+      <header style={{display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: 'var(--d-side)', color: 'white'}}>
+        <div style={{flex: 1}}>
+          <h2 id="assist-title" style={{margin: 0, fontSize: 18}}>مساعد مدار</h2>
+          <small style={{opacity: .9}}>{mode === 'ai' ? 'يجيب بالذكاء الاصطناعي، وقد يخطئ' : 'إجابات جاهزة عن استخدام مدار'}</small>
+        </div>
+        <button type="button" onClick={close} style={{minWidth: 64, minHeight: 44, border: '1px solid rgba(255,255,255,.5)', borderRadius: 10, background: 'transparent', color: 'white', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer'}}>إغلاق</button>
+      </header>
+      <div aria-live="polite" style={{flex: 1, overflowY: 'auto', padding: 14, display: 'grid', gap: 12, alignContent: 'start', lineHeight: 1.8, fontSize: 16}}>
+        {!log.length && !busy && <>
+          <p style={{margin: 0}}>أهلًا بك. اسألني عن طريقة استخدام مدار، أو اختر سؤالًا:</p>
+          {FIRST[LOGIN_PAGES.includes(path) ? 'login' : audience].filter(q => HELP.some(h => h.q === q)).map(chip)}
+        </>}
+        {log.map((e, i) => <div key={i} ref={i === log.length - 1 && !busy ? last : undefined} style={{display: 'grid', gap: 8}}>
+          <div style={asked}>{e.question}</div>
+          {e.notice && <small style={{color: '#78350f'}}>{e.notice} هذه أقرب إجابة جاهزة:</small>}
+          <div style={{justifySelf: 'end', maxWidth: '92%', padding: '10px 14px', borderRadius: '4px 14px 14px 14px', background: 'white', border: '1px solid #e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{e.answer}</div>
+          {i === log.length - 1 && !!e.more?.length && <><small style={{color: '#475569'}}>أو ربما تقصد:</small>{e.more.map(chip)}</>}
+        </div>)}
+        {busy && <div ref={last} style={{display: 'grid', gap: 8}}><div style={asked}>{busy}</div><div role="status" style={{justifySelf: 'end', color: '#475569'}}>يكتب الإجابة...</div></div>}
+        {!!log.length && <Link href={contact} onClick={() => setOpen(false)} style={{color: 'var(--d-main)', fontWeight: 700, padding: '6px 0'}}>لم تجد الجواب؟ تواصل معنا</Link>}
+      </div>
+      <form onSubmit={e => { e.preventDefault(); ask(text); }} style={{padding: '10px 14px calc(12px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #e2e8f0', background: 'white'}}>
+        <small style={{display: 'block', marginBottom: 6, color: '#78350f'}}>لا تكتب أسماء الطلاب أو أي معلومات عنهم.</small>
+        <div style={{display: 'flex', gap: 8}}>
+          <input ref={field} value={text} maxLength={MAX_QUESTION} onChange={e => setText(e.target.value)} aria-label="سؤالك" placeholder="اكتب سؤالك" enterKeyHint="send"
+            style={{flex: 1, minWidth: 0, minHeight: 48, boxSizing: 'border-box', padding: '0 12px', border: '1px solid #94a3b8', borderRadius: 10, fontFamily: 'inherit', fontSize: 16}}/>
+          <button disabled={!!busy || !text.trim()} style={{minWidth: 72, minHeight: 48, border: 0, borderRadius: 10, background: 'var(--d-main)', color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: 'pointer', opacity: busy || !text.trim() ? .55 : 1}}>إرسال</button>
+        </div>
+      </form>
+    </section>}
+  </div>;
+}

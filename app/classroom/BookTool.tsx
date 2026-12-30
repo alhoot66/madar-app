@@ -4,6 +4,7 @@ import type {PDFDocumentProxy, RenderTask} from 'pdfjs-dist';
 import {localRead, localWrite} from '../../lib/classroom';
 import {gradeOf, readBook, removeBook, saveBook, type Book} from '../../lib/books';
 import type {Theme} from '../../lib/theme';
+import {BookGuide} from './BookGuide';
 import {card, lightBtn, mainBtn, MUTED} from './ui';
 
 const IEN = 'https://ien.edu.sa';
@@ -130,10 +131,7 @@ export function BookTool({t, girls, userId, className, subject}: {t: Theme; girl
 
       {state === 'none' && <>
         <p style={{lineHeight: 1.8}}>{girls ? 'أضيفي' : 'أضف'} الكتاب الأصلي مرة واحدة، ثم يفتح هنا في كل حصة على آخر صفحة {girls ? 'وصلتِ' : 'وصلت'} إليها.</p>
-        <ol style={{lineHeight: 2, paddingInlineStart: 22}}>
-          <li>{girls ? 'حمّلي' : 'حمّل'} الكتاب من <a href={IEN} target="_blank" rel="noreferrer" style={{color: t.primary, fontWeight: 700}}>بوابة عين الرسمية</a>.</li>
-          <li>{girls ? 'اضغطي' : 'اضغط'} الزر التالي {girls ? 'واختاري' : 'واختر'} ملف الكتاب.</li>
-        </ol>
+        <BookGuide t={t} girls={girls} site={IEN} button="اختيار ملف الكتاب"/>
         {picker('اختيار ملف الكتاب', true)}
         <small style={{display: 'block', marginTop: 10, color: MUTED, lineHeight: 1.7}}>الكتاب يُحفظ على هذا الجهاز فقط، ولا يُرفع إلى مدار. ويظهر لكل شعب {grade || 'هذا الصف'}.</small>
       </>}

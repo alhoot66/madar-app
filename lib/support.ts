@@ -2,6 +2,10 @@
 import {useEffect, useState} from 'react';
 import {TEACHER_WEB} from './variant';
 
+/** بريد «اتصل بنا» (طلب المستخدم 2026-12-30: البريد بدل الواتساب). */
+export const SUPPORT_EMAIL = 'admin@madarschool.net';
+
+// رقم الواتساب بقي لزر طلب التجربة في صفحة الهبوط، ولنسخ البرنامج المثبّتة قبل هذا التغيير.
 // رقم الدعم يأتي من الموقع وليس من البرنامج نفسه، فيتغير عند الجميع بلا نسخة جديدة.
 const KEY = 'madar_support';
 const valid = (v: unknown): string | null => (typeof v === 'string' && /^\d{9,15}$/.test(v) ? v : null);

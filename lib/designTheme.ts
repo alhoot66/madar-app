@@ -1,8 +1,10 @@
 // ألوان تصميم المستخدم (الدخول، لوحة الإدارة، القائمة الجانبية...) كمتغيرات CSS،
 // تتبدل بحسب نوع المدرسة: البنين بألوان التصميم الأصلية، والبنات موف وأبيض.
+// و.teacher-colors لصفحة «اتصل بنا» في برنامج المعلمين: أخضر مثل بقية صفحاته، والكحلي يبقى للإدارة.
 export const DESIGN_CSS = `
 :root{--d-side:#0b2c3d;--d-mid:#165c6b;--d-main:#0e7490;--d-hover:#0b5d73;--d-bg:#f1f5f9;--d-soft:#ecfeff}
 html[data-school="girls"]{--d-side:#4a2353;--d-mid:#6a3a76;--d-main:#8a4f99;--d-hover:#6f3d7c;--d-bg:#faf5fb;--d-soft:#f5ecf8}
+html:not([data-school="girls"]) .teacher-colors{--d-side:#0f6b4f;--d-main:#0f6b4f}
 `;
 const KEY = 'madar_school_type';
 

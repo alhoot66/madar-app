@@ -30,6 +30,7 @@ export default function Requests() {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [rows, setRows] = useState<ApprovalRequest[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
@@ -39,6 +40,7 @@ export default function Requests() {
     if (!user) return;
     try {
       setRows(await fetchAll<ApprovalRequest>((a, b) => supabase().from('approval_requests').select(REQUEST_COLUMNS).eq('requested_by', user.id).order('created_at', {ascending: false}).order('id').range(a, b) as never));
+      setLoaded(true);
     } catch { setError('تعذر تحميل طلباتك. قد تكون الخدمة غير مفعّلة بعد في مدرستك.'); }
   }
   useEffect(() => { if (ready) load(); }, [ready]);
@@ -86,7 +88,8 @@ export default function Requests() {
       </form>
       <h2 style={{fontSize: 15, color: '#4a6072', margin: '22px 4px 8px'}}>طلباتي</h2>
       <div style={{display: 'grid', gap: 10}}>
-        {rows.length === 0 && <p style={{color: '#4a6072', margin: 0}}>لا طلبات بعد.</p>}
+        {!loaded && !error && <p role="status" style={{color: '#4a6072', margin: 0}}>جارٍ التحميل...</p>}
+        {loaded && rows.length === 0 && <p style={{color: '#4a6072', margin: 0}}>لا طلبات بعد.</p>}
         {rows.map(r => (
           <div key={r.id} style={{background: 'white', borderRadius: 14, padding: 14}}>
             <div style={{display: 'flex', justifyContent: 'space-between', gap: 8}}>

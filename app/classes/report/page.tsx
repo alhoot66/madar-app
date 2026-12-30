@@ -30,6 +30,7 @@ function Report() {
   const [month, setMonth] = useState(monthLocal());
   const [className, setClassName] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [error, setError] = useState('');
 
@@ -49,7 +50,7 @@ function Report() {
       if (c.error || s.error) { setError('تعذر تحميل الفصل'); return; }
       setClassName(c.data.name);
       const students: Student[] = s.data ?? [];
-      if (!students.length) { setLines([]); setNotes([]); return; }
+      if (!students.length) { setLines([]); setNotes([]); setLoaded(true); return; }
       const {data, error: e} = await db.from('attendance').select('student_id,status,day,reason').gte('day', `${month}-01`).lte('day', lastDay(month)).in('student_id', students.map(x => x.id));
       if (e) { setError('تعذر تحميل الغياب'); return; }
       const by: Record<string, Line> = {};
@@ -59,7 +60,7 @@ function Report() {
         else if (r.status === 'late') by[r.student_id].late++;
         else if (r.status === 'excused') by[r.student_id].excused++;
       }
-      setLines(students.map(st => by[st.id]));
+      setLines(students.map(st => by[st.id])); setLoaded(true);
       const nm = new Map(students.map(st => [st.id, st.full_name]));
       setNotes((data ?? []).filter(r => r.reason).sort((a, b) => a.day.localeCompare(b.day)).map(r => ({name: nm.get(r.student_id) ?? '', day: r.day, status: r.status, reason: r.reason as string})));
     })();
@@ -90,7 +91,7 @@ function Report() {
       <div className="no-print" style={{display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '14px 0'}}>
         <input aria-label="الشهر" type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} style={{padding: 10, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
         <button type="button" onClick={exportCsv} disabled={!lines.length} style={{minHeight: 42, padding: '0 16px', borderRadius: 10, border: `1.5px solid ${t.primary}`, background: 'white', color: t.primary, fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>تصدير Excel</button>
-        <button type="button" onClick={() => window.print()} style={{minHeight: 42, padding: '0 16px', borderRadius: 10, border: 0, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer'}}>طباعة / PDF</button>
+        <button type="button" disabled={!loaded} onClick={() => window.print()} style={{minHeight: 42, padding: '0 16px', borderRadius: 10, border: 0, background: t.primary, color: 'white', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer', opacity: loaded ? 1 : .5}}>طباعة / PDF</button>
       </div>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
       <table style={{width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: 14}}>
@@ -100,7 +101,8 @@ function Report() {
           {lines.length > 0 && <tr style={{fontWeight: 700}}><td style={{...cell, textAlign: 'start'}}>المجموع</td><td style={cell}>{tot.absent}</td><td style={cell}>{tot.late}</td><td style={cell}>{tot.excused}</td></tr>}
         </tbody>
       </table>
-      {lines.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل.</p>}
+      {!loaded && !error && <p role="status">جارٍ التحميل...</p>}
+      {loaded && lines.length === 0 && !error && <p>لا يوجد طلاب في هذا الفصل.</p>}
       {notes.length > 0 && (
         <section style={{marginTop: 16, background: 'white', borderRadius: 14, padding: '12px 16px'}}>
           <h2 style={{margin: '0 0 8px', fontSize: 17}}>أسباب الغياب والتأخر</h2>

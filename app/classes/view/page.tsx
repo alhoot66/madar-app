@@ -28,6 +28,7 @@ function ClassStudents() {
   const [editingName, setEditingName] = useState<string | null>(null);
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -50,9 +51,9 @@ function ClassStudents() {
       db.from('classes').select('name').eq('id', id).single(),
       db.from('students').select('id,full_name,guardian_phone').eq('class_id', id).order('full_name'),
     ]);
-    if (c.error) { setError('تعذر تحميل الفصل'); return; }
+    if (c.error || s.error) { setError('تعذر تحميل الفصل. تأكد من الإنترنت ثم افتح الصفحة مرة أخرى.'); return; }
     setClassName(c.data.name);
-    setStudents(s.data ?? []);
+    setStudents(s.data ?? []); setLoaded(true);
     if (!canManage) return;
     const [all, gone] = await Promise.all([db.from('classes').select('id,name').order('name'), db.rpc('students_left')]);
     setClasses((all.data ?? []).filter(x => x.id !== id));
@@ -149,7 +150,7 @@ function ClassStudents() {
       <HomeLink role={profile?.role} theme={t}/>
       <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>إضافة طلاب</h1>
-        <p style={{margin: '6px 0 0'}}>إلى فصل: {className} — فيه الآن {students.length} طالب</p>
+        <p style={{margin: '6px 0 0'}}>{loaded ? `إلى فصل: ${className} — فيه الآن ${students.length} طالب` : error ? 'لم تُحمّل بيانات الفصل' : 'جارٍ تحميل الطلاب...'}</p>
       </div>
 
       <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12}}>

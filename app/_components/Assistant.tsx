@@ -19,6 +19,9 @@ const FIRST: Record<Audience | 'login', string[]> = {
   teacher: ['كيف أسجل الغياب؟', 'كيف أرصد الدرجات؟', 'كيف أعمل اختبارًا؟', 'كيف أضيف الكتاب المدرسي؟'],
   admin: ['كيف أضيف الطلاب؟', 'كيف يدخل المعلمون إلى مدار؟', 'كيف أنشئ جدول الحصص؟', 'كيف أوزع حصص الانتظار؟'],
 };
+type Look = 'circle' | 'tab' | 'pill';
+const LOOK = (typeof window !== 'undefined' && (window as any).__look || 'circle') as Look; // مؤقت للتصوير
+const Logo = ({white, w}: {white?: boolean; w: number}) => <span aria-hidden="true" className={white ? 'a-logo white' : 'a-logo'} style={{width: w, height: Math.round(w * .49)}}/>;
 const LOGIN_PAGES = ['/login', '/register', '/register-staff', '/register-solo', '/forgot-password', '/reset-password', '/change-password', '/join', '/s', '/contact', '/privacy'];
 
 export function Assistant() {
@@ -75,31 +78,46 @@ function Helper({mode}: {mode: AssistantMode}) {
   }
 
   const chip = (q: string) => <button key={q} type="button" disabled={!!busy} onClick={() => ask(q)}
-    style={{textAlign: 'right', minHeight: 44, padding: '8px 14px', borderRadius: 12, border: '1px solid #cbd5e1', background: 'white', color: 'var(--d-side)', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer'}}>{q}</button>;
-  const asked: React.CSSProperties = {justifySelf: 'start', maxWidth: '88%', padding: '10px 14px', borderRadius: '14px 4px 14px 14px', background: 'var(--d-main)', color: 'white', overflowWrap: 'anywhere'};
+    style={{textAlign: 'right', minHeight: 44, padding: '8px 14px', borderRadius: 12, border: '1px solid var(--a-line)', background: 'white', color: 'var(--a-blue)', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer'}}>{q}</button>;
+  const asked: React.CSSProperties = {justifySelf: 'start', maxWidth: '88%', padding: '10px 14px', borderRadius: '14px 4px 14px 14px', background: 'var(--a-blue)', color: 'white', overflowWrap: 'anywhere'};
   const contact = office ? '/principal/contact' : '/contact';
 
-  return <div className={IS_TEACHER_APP ? 'teacher-colors' : undefined}>
+  return <div className="assist">
     <style>{`
-.assist-tab { position: fixed; left: 0; top: 58%; z-index: 40; width: 48px; min-height: 76px; padding: 8px 2px; border: 0; border-radius: 0 14px 14px 0; background: var(--d-main); color: white; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; display: grid; place-items: center; gap: 4px; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.28); }
-.assist-panel { position: fixed; z-index: 45; left: 18px; bottom: 18px; width: 390px; max-width: calc(100vw - 36px); height: min(620px, calc(100dvh - 36px)); display: flex; flex-direction: column; background: #f8fafc; color: #1e293b; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 40px rgba(15,44,73,.35); }
+.assist { --a-blue: #154885; --a-green: #2f7d44; --a-line: #cfe3d5; --a-bg: #f6faf7; }
+html[data-school="girls"] .assist { --a-blue: #4a2353; --a-green: #8a4f99; --a-line: #e4d2e9; --a-bg: #fbf7fc; }
+.a-logo { display: block; background: url(/brand/assistant-logo.svg) center / contain no-repeat; }
+html[data-school="girls"] .a-logo { background-image: url(/brand/assistant-logo-girls.svg); }
+.a-logo.white, html[data-school="girls"] .a-logo.white { background-image: url(/brand/assistant-logo-white.svg); }
+.assist-tab { position: fixed; z-index: 40; border: 0; font-family: inherit; font-weight: 700; cursor: pointer; display: grid; place-items: center; background: white; color: var(--a-blue); }
+.assist-tab.circle { left: 14px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 68px; height: 68px; border-radius: 50%; border: 3px solid var(--a-green); box-shadow: 0 4px 16px rgba(21,72,133,.32); }
+.assist-tab.tab { left: 0; top: 56%; width: 62px; padding: 9px 4px 0; border-radius: 0 14px 14px 0; overflow: hidden; box-shadow: 0 3px 14px rgba(21,72,133,.35); }
+.assist-tab.tab b { display: block; width: calc(100% + 8px); margin-top: 8px; padding: 4px 0 5px; background: var(--a-green); color: white; font-size: 13px; }
+.assist-tab.pill { left: 14px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); min-height: 54px; padding: 0 18px 0 14px; border-radius: 27px; grid-auto-flow: column; gap: 10px; font-size: 16px; background: var(--a-blue); color: white; box-shadow: 0 4px 16px rgba(21,72,133,.4); }
+.assist-panel { position: fixed; z-index: 45; left: 18px; bottom: 18px; width: 390px; max-width: calc(100vw - 36px); height: min(620px, calc(100dvh - 36px)); display: flex; flex-direction: column; background: var(--a-bg); color: #1e293b; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 40px rgba(21,72,133,.35); }
+.assist-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: white; color: var(--a-blue); border-bottom: 4px solid var(--a-green); }
+.assist-head .x { min-width: 64px; min-height: 44px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.assist-head.tab { background: var(--a-green); color: white; border: 0; }
+.assist-head.tab .logo { background: white; border-radius: 10px; padding: 8px 7px; display: grid; }
+.assist-head.pill { background: var(--a-blue); color: white; border: 0; }
 .assist-tab:focus-visible, .assist-panel button:focus-visible, .assist-panel a:focus-visible, .assist-panel input:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 @media (max-width: 760px) { .assist-panel { left: 0; right: 0; bottom: 0; width: 100%; max-width: none; height: 82dvh; border-radius: 18px 18px 0 0; } }
 @media print { .assist-tab, .assist-panel { display: none !important; } }`}</style>
-    {!open && <button ref={opener} type="button" className="assist-tab" onClick={() => setOpen(true)} aria-label="افتح مساعد مدار">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 5h16v11H11l-4.5 3.5V16H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" strokeWidth="2.6"/></svg>
-      مساعد
+    {!open && <button ref={opener} type="button" className={`assist-tab ${LOOK}`} onClick={() => setOpen(true)} aria-label="افتح مساعد مدار">
+      {LOOK === 'circle' ? <Logo w={52}/> : LOOK === 'tab' ? <><Logo w={50}/><b>مساعد</b></> : <><Logo white w={40}/>اسأل مدار</>}
     </button>}
     {open && <section className="assist-panel" role="dialog" aria-labelledby="assist-title" onKeyDown={e => { if (e.key === 'Escape') close(); }}>
-      <header style={{display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: 'var(--d-side)', color: 'white'}}>
+      <header className={`assist-head ${LOOK}`}>
+        <span className="logo"><Logo white={LOOK === 'pill'} w={LOOK === 'tab' ? 46 : 58}/></span>
         <div style={{flex: 1}}>
           <h2 id="assist-title" style={{margin: 0, fontSize: 18}}>مساعد مدار</h2>
           <small style={{opacity: .9}}>{mode === 'ai' ? 'يجيب بالذكاء الاصطناعي، وقد يخطئ' : 'إجابات جاهزة عن استخدام مدار'}</small>
         </div>
-        <button type="button" onClick={close} style={{minWidth: 64, minHeight: 44, border: '1px solid rgba(255,255,255,.5)', borderRadius: 10, background: 'transparent', color: 'white', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer'}}>إغلاق</button>
+        <button type="button" className="x" onClick={close}>إغلاق</button>
       </header>
       <div aria-live="polite" style={{flex: 1, overflowY: 'auto', padding: 14, display: 'grid', gap: 12, alignContent: 'start', lineHeight: 1.8, fontSize: 16}}>
         {!log.length && !busy && <>
+          {LOOK === 'pill' && <div style={{display: 'grid', placeItems: 'center', padding: '10px 0 2px'}}><Logo w={150}/></div>}
           <p style={{margin: 0}}>أهلًا بك. اسألني عن طريقة استخدام مدار، أو اختر سؤالًا:</p>
           {FIRST[LOGIN_PAGES.includes(path) ? 'login' : audience].filter(q => HELP.some(h => h.q === q)).map(chip)}
         </>}
@@ -110,14 +128,14 @@ function Helper({mode}: {mode: AssistantMode}) {
           {i === log.length - 1 && !!e.more?.length && <><small style={{color: '#475569'}}>أو ربما تقصد:</small>{e.more.map(chip)}</>}
         </div>)}
         {busy && <div ref={last} style={{display: 'grid', gap: 8}}><div style={asked}>{busy}</div><div role="status" style={{justifySelf: 'end', color: '#475569'}}>يكتب الإجابة...</div></div>}
-        {!!log.length && <Link href={contact} onClick={() => setOpen(false)} style={{color: 'var(--d-main)', fontWeight: 700, padding: '6px 0'}}>لم تجد الجواب؟ تواصل معنا</Link>}
+        {!!log.length && <Link href={contact} onClick={() => setOpen(false)} style={{color: 'var(--a-blue)', fontWeight: 700, padding: '6px 0'}}>لم تجد الجواب؟ تواصل معنا</Link>}
       </div>
       <form onSubmit={e => { e.preventDefault(); ask(text); }} style={{padding: '10px 14px calc(12px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #e2e8f0', background: 'white'}}>
         <small style={{display: 'block', marginBottom: 6, color: '#78350f'}}>لا تكتب أسماء الطلاب أو أي معلومات عنهم.</small>
         <div style={{display: 'flex', gap: 8}}>
           <input ref={field} value={text} maxLength={MAX_QUESTION} onChange={e => setText(e.target.value)} aria-label="سؤالك" placeholder="اكتب سؤالك" enterKeyHint="send"
             style={{flex: 1, minWidth: 0, minHeight: 48, boxSizing: 'border-box', padding: '0 12px', border: '1px solid #94a3b8', borderRadius: 10, fontFamily: 'inherit', fontSize: 16}}/>
-          <button disabled={!!busy || !text.trim()} style={{minWidth: 72, minHeight: 48, border: 0, borderRadius: 10, background: 'var(--d-main)', color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: 'pointer', opacity: busy || !text.trim() ? .55 : 1}}>إرسال</button>
+          <button disabled={!!busy || !text.trim()} style={{minWidth: 72, minHeight: 48, border: 0, borderRadius: 10, background: 'var(--a-green)', color: 'white', fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: 'pointer', opacity: busy || !text.trim() ? .55 : 1}}>إرسال</button>
         </div>
       </form>
     </section>}

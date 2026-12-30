@@ -115,3 +115,16 @@
 يمكن أيضًا إضافة المفتاح من لوحة Supabase: Edge Functions ثم Secrets. لا تضع المفتاح في ملفات `.env` الخاصة بالواجهة ولا في GitHub.
 
 **التكلفة:** كل ملاحظة طلب قصير، وتكلفته جزء صغير من السنت. تابع الاستهلاك من صفحة Billing في Claude Console، ويمكنك ضبط حد شهري للإنفاق من هناك.
+
+## مساعد مدار (زر «مساعد» على جانب الشاشة)
+
+لا يظهر لأحد حتى يُضبط المتغير `SUPPORT_ASSISTANT` في Vercel، مشروع `madar-teachers`، ثم إعادة النشر:
+
+- `ready`: إجابات جاهزة من `supabase/functions/assistant/help.ts`. بلا خدمة خارجية ولا تكلفة.
+- `ai`: يجيب Claude من الدليل نفسه، والإجابات الجاهزة احتياط عند تعذره. قبل اختيارها:
+  1. نفّذ `supabase/migrations/069_assistant_usage.sql`.
+  2. انشر الدالة: `supabase functions deploy assistant --no-verify-jwt`.
+  3. في Supabase ← Edge Functions ← Secrets أضف `ASSISTANT_API_KEY` (مفتاح مستقل، برصيد مدفوع مقدمًا وبلا شحن تلقائي) ثم `ASSISTANT_ENABLED=on`. واختياريًا `ASSISTANT_MODEL`، والافتراضي `claude-opus-5-6`.
+  4. أضف `SUPPORT_ASSISTANT=ai` في مشروع `madar-admin` أيضًا، لتظهر فقرة المساعد في سياسة الخصوصية هناك.
+
+للإيقاف فورًا: احذف `ASSISTANT_ENABLED`. الحد اليومي 150 سؤالًا لمن دخل بحسابه (20 للشخص) و50 لمن لم يدخل (8 للشخص)، في أول `assistant/index.ts`.

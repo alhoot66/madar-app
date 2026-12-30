@@ -1,36 +1,35 @@
 'use client';
 import type {Theme} from '../../lib/theme';
+import {Columns, Donut} from './charts';
 import {ANALYSIS_CSS, LOW, printAnalysis} from './analysis-print';
-import {PrintHeader, Signatures, btnStyle, cardStyle, cellStyle, tableStyle} from './PrincipalShell';
+import {PrintHeader, Signatures, btnStyle, cardStyle} from './PrincipalShell';
 
-/** came = حاضر + متأخر، total = كل السجلات، days = الأيام التي رُصد فيها الفصل. */
-export type ClassAttendance = {id: string; name: string; students: number; came: number; total: number; days: number};
+/** total = كل السجلات، days = الأيام التي رُصد فيها الفصل. */
+export type ClassAttendance = {id: string; name: string; students: number; present: number; late: number; excused: number; absent: number; total: number; days: number};
 
 const pct = (a: number, b: number) => Math.round(a / b * 1000) / 10;
 
 // ورقة واحدة حتى بالعرض: مسافات أضيق عند الطباعة.
-const PRINT_FIT = `@media print{#attendance-analysis td,#attendance-analysis th{padding:3px 8px!important}#attendance-analysis h2{font-size:17px;margin:2px 0!important}#attendance-analysis h3{font-size:14px;margin:2px 0!important}#attendance-analysis .aa-tiles{margin-bottom:8px!important}#attendance-analysis .aa-tiles>div{padding:4px 8px!important}#attendance-analysis .aa-tiles b{font-size:18px!important}#attendance-analysis .aa-follow{margin-top:8px!important;line-height:1.6!important;font-size:13px}#attendance-analysis>.print-only:last-child{margin-top:12px!important;font-size:13px;break-inside:avoid}}`;
-
-function Bar({value, color}: {value: number; color: string}) {
-  return <svg width="100%" height="14" aria-hidden style={{display: 'block'}}><rect width="100%" height="14" rx="4" fill="#edf1f4"/>{value > 0 && <rect x={`${100 - value}%`} width={`${value}%`} height="14" rx="4" fill={color}/>}</svg>;
-}
+const PRINT_FIT = `@media print{#attendance-analysis h2{font-size:17px;margin:2px 0!important}#attendance-analysis h3{font-size:14px;margin:2px 0!important}#attendance-analysis .aa-tiles{margin-bottom:8px!important}#attendance-analysis .aa-tiles>div{padding:4px 8px!important}#attendance-analysis .aa-tiles b{font-size:18px!important}#attendance-analysis .aa-follow{margin-top:8px!important;line-height:1.6!important;font-size:13px}#attendance-analysis>.print-only:last-child{margin-top:12px!important;font-size:13px;break-inside:avoid}}@media print and (orientation:portrait){#attendance-analysis .pa-row{flex-wrap:wrap!important}#attendance-analysis .pa-row>figure{flex:1 1 100%!important}}`;
 
 /** تحليل الحضور الشهري لكل الفصول، حسابًا داخل الجهاز. يوضح اكتمال الرصد لأن النسبة وحدها قد تُبنى على أيام قليلة. */
 export function AttendanceAnalysis({rows: all, schoolDays, subtitle, school, theme: t, girls}: {
   rows: ClassAttendance[]; schoolDays: number; subtitle: string; school?: string | null; theme: Theme; girls: boolean;
 }) {
   const rows = all.filter(r => r.students > 0);
-  const done = rows.filter(r => r.total > 0).map(r => ({...r, rate: pct(r.came, r.total)})).sort((a, b) => b.rate - a.rate || b.days - a.days);
+  const done = rows.filter(r => r.total > 0).map(r => ({...r, rate: pct(r.present + r.late, r.total)})).sort((a, b) => b.rate - a.rate || b.days - a.days);
   if (!done.length || schoolDays < 1) return null;
   const none = rows.filter(r => !r.total);
   const few = done.filter(r => r.days < schoolDays / 2);
-  const total = done.reduce((n, r) => n + r.total, 0);
-  const rate = pct(done.reduce((n, r) => n + r.came, 0), total);
+  const sum = (k: 'present' | 'late' | 'excused' | 'absent' | 'total') => done.reduce((n, r) => n + r[k], 0);
+  const total = sum('total');
+  const rate = pct(sum('present') + sum('late'), total);
   const covered = Math.min(100, pct(rows.reduce((n, r) => n + Math.min(r.days, schoolDays), 0), rows.length * schoolDays));
   const best = done[0], worst = done[done.length - 1];
   const word = girls ? 'طالبة' : 'طالب';
   const of = (n: number) => `${n} من ${schoolDays}`;
-  const mid: React.CSSProperties = {...cellStyle, verticalAlign: 'middle'}, num: React.CSSProperties = {...mid, textAlign: 'center', whiteSpace: 'nowrap'};
+  const part = (name: string, k: 'present' | 'late' | 'excused' | 'absent', color: string) => ({name, count: sum(k), percent: pct(sum(k), total), color});
+  const rateOf = new Map(done.map(r => [r.id, r.rate]));
   const tiles: [string, string, string][] = [
     ['نسبة الحضور العامة', `${rate}%`, `من ${total} سجلًا`],
     ...(best.rate > worst.rate ? [
@@ -52,13 +51,10 @@ export function AttendanceAnalysis({rows: all, schoolDays, subtitle, school, the
       {tiles.map(([label, value, note]) => <div key={label} style={{border: '1px solid #d9e4ea', borderRadius: 12, padding: '10px 12px', textAlign: 'center'}}>
         <span style={{fontSize: 13, color: '#4a6072'}}>{label}</span><br/><b style={{fontSize: 24}}>{value}</b><br/><small style={{color: '#4a6072'}}>{note}</small></div>)}
     </div>
-    <table style={tableStyle}>
-      <thead><tr style={{background: t.soft}}><th style={mid}>الفصل</th><th style={{...mid, width: '30%'}} colSpan={2}>نسبة الحضور</th><th style={{...mid, width: '30%'}} colSpan={2}>أيام الرصد من {schoolDays}</th></tr></thead>
-      <tbody>{done.map(r => <tr key={r.id}><td style={mid}>{r.name}</td>
-        <td style={num}><b>{r.rate}%</b></td><td style={{...mid, width: '24%'}}><Bar value={r.rate} color={t.primary}/></td>
-        <td style={num}><b>{r.days}</b></td><td style={{...mid, width: '24%'}}><Bar value={Math.min(100, r.days / schoolDays * 100)} color={r.days < schoolDays / 2 ? LOW : t.primary}/></td></tr>)}
-      </tbody>
-    </table>
+    <div className="pa-row">
+      <Donut title="توزيع سجلات الحضور" center={`${rate}%`} unit="حضور" parts={[part('حاضر', 'present', t.primary), part('متأخر', 'late', '#d08a1d'), part('بعذر', 'excused', '#7d93b5'), part('غائب', 'absent', LOW)]}/>
+      <Columns title="نسبة الحضور في كل فصل" max={100} columns={rows.map(r => { const v = rateOf.get(r.id); return {key: r.id, name: r.name, value: v ?? null, label: v == null ? 'لم يُرصد' : `${v}%`, note: v == null ? undefined : `رُصد ${of(r.days)}`, color: t.primary}; })}/>
+    </div>
     {(none.length > 0 || few.length > 0) && <div className="aa-follow" style={{marginTop: 14, lineHeight: 1.9}}>
       <b>فصول تحتاج متابعة في الرصد</b>
       {none.length > 0 && <div><b style={{color: LOW}}>لم يُرصد حضورها هذا الشهر:</b> {none.map(r => `${r.name} (${r.students} ${word})`).join('، ')}</div>}

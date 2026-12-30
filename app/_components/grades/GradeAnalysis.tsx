@@ -1,6 +1,7 @@
 'use client';
 import {analyse} from '../../../lib/grade-analysis';
 import type {Theme} from '../../../lib/theme';
+import {Columns, Donut} from '../charts';
 import {ANALYSIS_CSS, LOW, printAnalysis} from '../analysis-print';
 import {PrintHeader, Signatures, btnStyle, cardStyle, cellStyle, tableStyle} from '../PrincipalShell';
 
@@ -20,7 +21,6 @@ export function GradeAnalysis({sums, max, students, title, sub, teacher, school,
     ['نصف الدرجة فأكثر', `${a.half.percent}%`, `${a.half.count} من ${a.count}`],
   ];
   const left = students - a.count;
-  let at = 0;
   return <section id="grade-analysis" className="print-analysis" style={cardStyle}>
     <style>{ANALYSIS_CSS}</style>
     <PrintHeader school={school} title={`تحليل نتائج ${title}`} subtitle={sub}/>
@@ -34,31 +34,15 @@ export function GradeAnalysis({sums, max, students, title, sub, teacher, school,
       {tiles.map(([label, value, note]) => <div key={label} style={{border: '1px solid #d9e4ea', borderRadius: 12, padding: '10px 12px', textAlign: 'center'}}>
         <span style={{fontSize: 13, color: '#4a6072'}}>{label}</span><br/><b style={{fontSize: 26}}>{value}</b><br/><small style={{color: '#4a6072'}}>{note}</small></div>)}
     </div>
-    <div className="pa-row">
+    <Columns title={`عدد ${girls ? 'الطالبات' : 'الطلاب'} في كل تصنيف`} max={top} height={130} columns={a.categories.map((c, i) => ({key: c.name, name: c.name, value: c.count, label: String(c.count), color: i === a.categories.length - 1 ? LOW : t.primary}))}/>
+    <div className="pa-row" style={{marginTop: 18}}>
+      <Donut title="توزيع التقديرات" center={a.count} unit={girls ? 'طالبة' : 'طالب'} parts={a.groups.map((g, i) => ({...g, color: shades[i]}))}/>
       <div style={{flex: '2 1 380px', minWidth: 0}}>
         <table style={tableStyle}>
-          <thead><tr style={{background: t.soft}}><th style={cellStyle}>التصنيف</th><th style={num}>من درجة</th><th style={num}>العدد</th><th style={num}>النسبة</th><th style={{...cellStyle, width: '32%'}}>{girls ? 'الطالبات' : 'الطلاب'} في كل تصنيف</th></tr></thead>
-          <tbody>{a.categories.map((c, i) => {
-            const w = c.count / top * 100;
-            return <tr key={c.name}><td style={{...cellStyle, verticalAlign: 'middle'}}>{c.name}</td><td style={num}>{i < a.categories.length - 1 ? c.from : `أقل من ${a.categories[i - 1].from}`}</td><td style={num}><b>{c.count}</b></td><td style={num}>{c.percent}%</td>
-              <td style={{...cellStyle, verticalAlign: 'middle'}}><svg width="100%" height="16" aria-hidden style={{display: 'block'}}>{c.count > 0 && <rect x={`${100 - w}%`} width={`${w + 10}%`} height="16" rx="4" fill={i === a.categories.length - 1 ? LOW : t.primary}/>}</svg></td></tr>;
-          })}</tbody>
+          <thead><tr style={{background: t.soft}}><th style={cellStyle}>التصنيف</th><th style={num}>من درجة</th><th style={num}>العدد</th><th style={num}>النسبة</th></tr></thead>
+          <tbody>{a.categories.map((c, i) => <tr key={c.name}><td style={{...cellStyle, verticalAlign: 'middle'}}>{c.name}</td><td style={num}>{i < a.categories.length - 1 ? c.from : `أقل من ${a.categories[i - 1].from}`}</td><td style={num}><b>{c.count}</b></td><td style={num}>{c.percent}%</td></tr>)}</tbody>
         </table>
       </div>
-      <figure style={{flex: '1 1 220px', margin: 0, textAlign: 'center'}}>
-        <figcaption style={{fontWeight: 700, marginBottom: 8}}>توزيع التقديرات</figcaption>
-        <svg viewBox="0 0 120 120" width="170" role="img" aria-label={a.groups.map(g => `${g.name} ${g.percent}%`).join('، ')}>
-          {a.groups.map((g, i) => {
-            const share = g.count / a.count * 100, start = at; at += share;
-            return g.count > 0 && <circle key={g.name} cx="60" cy="60" r="46" fill="none" stroke={shades[i]} strokeWidth="22" pathLength={100} strokeDasharray={share > 99.9 ? undefined : `${share - .7} ${100 - share + .7}`} strokeDashoffset={-start} transform="rotate(-90 60 60)"><title>{`${g.name}: ${g.count} (${g.percent}%)`}</title></circle>;
-          })}
-          <text x="60" y="60" textAnchor="middle" fontSize="20" fontWeight="700" fill="#1d2b36">{a.count}</text>
-          <text x="60" y="74" textAnchor="middle" fontSize="10" fill="#4a6072">{girls ? 'طالبة' : 'طالب'}</text>
-        </svg>
-        <div style={{display: 'inline-grid', gridTemplateColumns: 'auto auto auto', gap: '4px 10px', textAlign: 'start', fontSize: 14, marginTop: 8}}>
-          {a.groups.map((g, i) => <div key={g.name} style={{display: 'contents'}}><span style={{display: 'flex', alignItems: 'center', gap: 6}}><svg width="12" height="12" aria-hidden><rect width="12" height="12" rx="3" fill={shades[i]}/></svg>{g.name}</span><b>{g.count}</b><span>{g.percent}%</span></div>)}
-        </div>
-      </figure>
     </div>
     <Signatures girls={girls} who={['teacher', 'admin']} teacherName={teacher}/>
   </section>;

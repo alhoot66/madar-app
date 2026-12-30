@@ -7,6 +7,7 @@ body[data-print=both] .print-analysis{break-before:page}
 body[data-print=analysis] main section:not(.print-analysis){display:none!important}
 .print-analysis{margin:0!important;padding:0 1px!important}
 .print-analysis .pa-row{flex-wrap:nowrap}
+.print-analysis .chart-scroll{overflow:visible!important;--col-min:0px}
 }`;
 
 /** الطباعة تبدأ داخل الضغطة نفسها (سفاري يمنع المؤجلة)، وتُزال العلامة عند أول لمسة بعدها لأن print() في الآيباد لا تنتظر. */

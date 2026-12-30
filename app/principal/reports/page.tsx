@@ -118,7 +118,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
   const attRows = () => {
     const days = new Map<string, Set<string>>();
     for (const r of att) { const c = classOf.get(r.student_id); if (c) days.set(c, (days.get(c) ?? new Set()).add(r.day)); }
-    return classes.map(c => { const a = sumClass(c.id, attByStudent, zeroAtt); return {id: c.id, name: c.name, students: studentsOf(c.id).length, came: a.present + a.late, total: a.present + a.absent + a.late + a.excused, days: days.get(c.id)?.size ?? 0}; });
+    return classes.map(c => { const a = sumClass(c.id, attByStudent, zeroAtt); return {id: c.id, name: c.name, students: studentsOf(c.id).length, ...a, total: a.present + a.absent + a.late + a.excused, days: days.get(c.id)?.size ?? 0}; });
   };
 
   const staff = members.filter(m => m.active !== false);
@@ -164,7 +164,8 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
       </section>
     ))}
 
-    {(kind === 'attendance' || kind === 'behavior') && <section style={cardStyle}>
+    {(kind === 'attendance' || kind === 'behavior') && <section className="month-summary" style={{...cardStyle, overflowX: 'auto'}}>
+      <style>{'@media print{.month-summary{overflow:visible!important}}'}</style>
       <PrintHeader school={school} title={`${kindLabel}${classId ? ` — ${className.get(classId)}` : ''}`} subtitle={`شهر ${monthLabel}${kind === 'attendance' ? ` · الأيام الدراسية حتى الآن: ${schoolDays}` : ''}`}/>
       <h2 className="no-print" style={{marginTop: 0, fontSize: 18}}>{kindLabel} — {monthLabel}</h2>
       {loading ? <p>جارٍ التحميل...</p> : kind === 'attendance' ? (

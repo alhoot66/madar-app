@@ -59,6 +59,8 @@ export default function TestsPage() {
       </div>
       {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
+      <Link href="/tests/forms" style={{display: 'block', marginTop: 16, padding: '14px 16px', background: 'white', borderRadius: 16, color: t.primary, textDecoration: 'none', fontWeight: 700}}>النماذج الجاهزة: تصفح حسب الصف والمادة والفصل، ثم عاين أو اطبع أو انسخ إلى اختبارك</Link>
+
       <h2 style={{fontSize: 18, margin: '20px 0 10px'}}>اختبار جديد</h2>
       <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10}}>
         {KINDS.map(k => (

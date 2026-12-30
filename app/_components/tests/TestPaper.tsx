@@ -29,8 +29,8 @@ export function TestPaper({test, girls, school, teacher, answers}: {test: Teache
       </div>
       <h2 style={{textAlign: 'center', fontSize: 20, margin: '12px 0', lineHeight: 1.6}}>{answers && 'نموذج إجابة '}{kindLabel(test.kind)}{test.subject && ` في مادة ${test.subject}`}<br/><span style={{fontSize: 15, fontWeight: 400}}>{termLabel(test.term)} {test.school_year}هـ</span></h2>
       {!answers && <table><tbody>
-        <tr><td colSpan={2}>{girls ? 'اسم الطالبة' : 'اسم الطالب'}:</td><td style={{width: '30%'}}>الفصل:</td></tr>
-        <tr><td>اليوم والتاريخ: {test.test_day && formatDay(test.test_day)}</td><td style={{width: '30%'}}>التوقيع:</td><td style={{whiteSpace: 'nowrap'}}>الدرجة: <span style={{display: 'inline-block', minWidth: 50}}/> من {total}</td></tr>
+        <tr><td colSpan={2}>{girls ? 'اسم الطالبة' : 'اسم الطالب'}:</td><td style={{width: '30%'}}>{girls ? 'رقم الطالبة' : 'رقم الطالب'}:</td></tr>
+        <tr><td>الفصل:</td><td>اليوم والتاريخ: {test.test_day && formatDay(test.test_day)}</td><td style={{whiteSpace: 'nowrap'}}>الدرجة: <span style={{display: 'inline-block', minWidth: 50}}/> من {total}</td></tr>
       </tbody></table>}
       {test.note.trim() && <p style={{margin: '12px 0 0', whiteSpace: 'pre-wrap'}}>{test.note}</p>}
 

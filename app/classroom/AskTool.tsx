@@ -3,7 +3,8 @@ import {useEffect, useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {isOffline} from '../../lib/offline';
 import {localRead, localWrite, shuffle} from '../../lib/classroom';
-import {LETTERS, loadBank, sameSubject, testError, type BankQuestion} from '../../lib/tests';
+import {LETTERS, loadBank, sameGrade, sameSubject, testError, type BankQuestion} from '../../lib/tests';
+import {gradeOf} from '../../lib/books';
 import {usePicker} from './usePicker';
 import {card, lightBtn, mainBtn, MUTED, type Tools} from './ui';
 
@@ -29,7 +30,8 @@ export function AskTool({tools: {t, girls, room, store, addPoint, undoPoint, cel
     let on = true;
     loadBank(supabase()).then(({madar, mine}) => {
       if (!on) return;
-      const list = [...madar, ...mine].filter(q => q.grade && className.startsWith(q.grade.trim()) && sameSubject(q.subject, subject));
+      const grade = gradeOf(className);
+      const list = [...madar, ...mine].filter(q => q.grade && sameGrade(q.grade, grade) && sameSubject(q.subject, subject));
       setBank(list); localWrite(bankKey, list);
     }).catch(e => { if (on) setError(testError((e as Error).message, 'تعذر تحميل بنك الأسئلة. تستطيع كتابة سؤالك.')); });
     return () => { on = false; };

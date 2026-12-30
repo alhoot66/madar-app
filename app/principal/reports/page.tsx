@@ -6,6 +6,8 @@ import {monthLocal, monthEnd, schoolDaysBetween, todayLocal, dayStartIso, nextDa
 import {downloadCsv} from '../../../lib/csv';
 import {roleLabel} from '../../../lib/roles';
 import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
+import {SignBar, useSheetSignature} from '../../_components/SignSheet';
+import {usePrincipalName} from '../../_components/PrincipalName';
 import {AttendanceAnalysis} from '../../_components/AttendanceAnalysis';
 import type {Theme} from '../../../lib/theme';
 
@@ -25,10 +27,10 @@ const KINDS: {value: Kind; label: string}[] = [
 ];
 
 export default function ReportsPage() {
-  return <PrincipalShell title="التقارير والطباعة">{({profile, theme, girls}) => <Reports theme={theme} school={profile.schools?.name} girls={girls}/>}</PrincipalShell>;
+  return <PrincipalShell title="التقارير والطباعة">{({profile, theme, girls}) => <Reports theme={theme} school={profile.schools?.name} girls={girls} isPrincipal={profile.role === 'admin'}/>}</PrincipalShell>;
 }
 
-function Reports({theme: t, school, girls}: {theme: Theme; school?: string | null; girls: boolean}) {
+function Reports({theme: t, school, girls, isPrincipal}: {theme: Theme; school?: string | null; girls: boolean; isPrincipal: boolean}) {
   const [kind, setKind] = useState<Kind>('roster');
   const [classId, setClassId] = useState('');
   const [month, setMonth] = useState(monthLocal());
@@ -39,6 +41,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
   const [members, setMembers] = useState<Member[]>([]);
   const [assigns, setAssigns] = useState<Assign[]>([]);
   const [subjects, setSubjects] = useState<Map<string, string>>(new Map());
+  const [loadedFor, setLoadedFor] = useState(''); // التقرير والشهر اللذان تخصهما البيانات المعروضة
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,8 +73,8 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
     (async () => {
       const db = supabase();
       try {
-        if (kind === 'attendance') { const r = await fetchAll<Att>((x, y) => db.from('attendance').select('student_id,status,day').gte('day', from).lte('day', to).range(x, y)); if (current) setAtt(r); }
-        else { const r = await fetchAll<Beh>((x, y) => db.from('behavior').select('student_id,category,points').gte('created_at', dayStartIso(from)).lt('created_at', nextDayStartIso(to)).range(x, y)); if (current) setBeh(r); }
+        if (kind === 'attendance') { const r = await fetchAll<Att>((x, y) => db.from('attendance').select('student_id,status,day').gte('day', from).lte('day', to).range(x, y)); if (current) { setAtt(r); setLoadedFor(`${kind}:${month}`); } }
+        else { const r = await fetchAll<Beh>((x, y) => db.from('behavior').select('student_id,category,points').gte('created_at', dayStartIso(from)).lt('created_at', nextDayStartIso(to)).range(x, y)); if (current) { setBeh(r); setLoadedFor(`${kind}:${month}`); } }
       } catch { if (current) setError('تعذر تحميل بيانات الشهر.'); }
       if (current) setLoading(false);
     })();
@@ -124,21 +127,32 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
   const staff = members.filter(m => m.active !== false);
   const assignText = (uid: string) => assigns.filter(a => a.teacher_id === uid).map(a => `${className.get(a.class_id) ?? '?'} — ${subjects.get(a.subject_id) ?? '?'}`);
 
-  function csv() {
-    const name = `madar-${kind}${kind === 'attendance' || kind === 'behavior' ? `-${month}` : ''}.csv`;
-    if (kind === 'roster') downloadCsv(name, [['الفصل', 'م', 'اسم الطالب'], ...shown.flatMap(c => studentsOf(c.id).map((s, i) => [c.name, i + 1, s.full_name]))]);
-    else if (kind === 'attendance') downloadCsv(name, classId
+  /** جدول التقرير المعروض كما يُنزَّل ويُعتمد. */
+  function sheetRows(): (string | number)[][] {
+    if (kind === 'roster') return [['الفصل', 'م', 'اسم الطالب'], ...shown.flatMap(c => studentsOf(c.id).map((s, i) => [c.name, i + 1, s.full_name]))];
+    if (kind === 'attendance') return classId
       ? [['م', 'الطالب', 'حاضر', 'غائب', 'متأخر', 'بعذر', 'نسبة الحضور'], ...studentsOf(classId).map((s, i) => { const a = attByStudent.get(s.id) ?? zeroAtt; return [i + 1, s.full_name, a.present, a.absent, a.late, a.excused, rate(a)]; })]
-      : [['الفصل', 'عدد الطلاب', 'حاضر', 'غائب', 'متأخر', 'بعذر', 'نسبة الحضور'], ...shown.map(c => { const a = sumClass(c.id, attByStudent, zeroAtt); return [c.name, studentsOf(c.id).length, a.present, a.absent, a.late, a.excused, rate(a)]; })]);
-    else if (kind === 'behavior') downloadCsv(name, classId
+      : [['الفصل', 'عدد الطلاب', 'حاضر', 'غائب', 'متأخر', 'بعذر', 'نسبة الحضور'], ...shown.map(c => { const a = sumClass(c.id, attByStudent, zeroAtt); return [c.name, studentsOf(c.id).length, a.present, a.absent, a.late, a.excused, rate(a)]; })];
+    if (kind === 'behavior') return classId
       ? [['م', 'الطالب', 'إيجابي', 'سلبي', 'مجموع النقاط'], ...studentsOf(classId).map((s, i) => { const b = behByStudent.get(s.id) ?? zeroBeh; return [i + 1, s.full_name, b.pos, b.neg, b.points]; })]
-      : [['الفصل', 'إيجابي', 'سلبي', 'مجموع النقاط'], ...shown.map(c => { const b = sumClass(c.id, behByStudent, zeroBeh); return [c.name, b.pos, b.neg, b.points]; })]);
-    else downloadCsv(name, [['م', 'الاسم', 'الدور', 'الفصول والمواد'], ...staff.map((m, i) => [i + 1, m.full_name, roleWord(m.role), assignText(m.user_id).join(' | ')])]);
+      : [['الفصل', 'إيجابي', 'سلبي', 'مجموع النقاط'], ...shown.map(c => { const b = sumClass(c.id, behByStudent, zeroBeh); return [c.name, b.pos, b.neg, b.points]; })];
+    return [['م', 'الاسم', 'الدور', 'الفصول والمواد'], ...staff.map((m, i) => [i + 1, m.full_name, roleWord(m.role), assignText(m.user_id).join(' | ')])];
   }
+  const csv = () => downloadCsv(`madar-${kind}${kind === 'attendance' || kind === 'behavior' ? `-${month}` : ''}.csv`, sheetRows());
 
   const monthLabel = new Date(`${month}-15T12:00:00`).toLocaleDateString('ar-SA', {month: 'long', year: 'numeric', calendar: 'gregory'});
   const th = (s: string) => <th style={cellStyle}>{s}</th>;
   const kindLabel = KINDS.find(k => k.value === kind)!.label;
+
+  // اعتماد المدير: يرتبط بما يظهر في الورقة نفسها، فأي تغيّر في الأرقام أو الأسماء يحتاج اعتمادًا جديدًا.
+  const monthly = kind === 'attendance' || kind === 'behavior';
+  const principalName = usePrincipalName();
+  const sheetTitle = `${kindLabel}${kind !== 'staff' ? ` — ${classId ? className.get(classId) : 'كل الفصول'}` : ''}${monthly ? ` — ${monthLabel}` : ''}`;
+  const sheetReady = !error && classes.length > 0 && (!monthly || (!loading && loadedFor === `${kind}:${month}`));
+  const s = useSheetSignature(isPrincipal, sheetReady ? {
+    key: ['report', kind, kind !== 'staff' && classId ? classId : 'all', monthly ? month : ''].join(':'), title: sheetTitle,
+    content: [school ?? '', principalName, kind === 'attendance' ? schoolDays : '', sheetRows()],
+  } : null);
 
   return <>
     <div className="no-print" style={{...cardStyle, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end'}}>
@@ -152,6 +166,8 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
     </div>
     {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
+    <SignBar s={s} theme={t}/>
+
     {kind === 'roster' && shown.map((c, ci) => (
       <section key={c.id} style={cardStyle} className={ci > 0 ? 'page-break' : undefined}>
         <PrintHeader school={school} title={`كشف أسماء طلاب ${c.name}`}/>
@@ -160,7 +176,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
           <thead><tr>{th('م')}{th('اسم الطالب')}<th style={{...cellStyle, width: '35%'}}>ملاحظات</th></tr></thead>
           <tbody>{studentsOf(c.id).map((s, i) => <tr key={s.id}><td style={{...cellStyle, width: 40}}>{i + 1}</td><td style={cellStyle}>{s.full_name}</td><td style={cellStyle}/></tr>)}</tbody>
         </table>
-        <Signatures girls={girls}/>
+        <Signatures girls={girls} sig={s.sig}/>
       </section>
     ))}
 
@@ -194,7 +210,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
         </table>
       )}
       {kind === 'attendance' && <small className="no-print" style={{color: '#4a6072'}}>نسبة الحضور = (حاضر + متأخر) ÷ الأيام المسجّلة. الأيام غير المسجّلة لا تُحسب.</small>}
-      <Signatures girls={girls}/>
+      <Signatures girls={girls} sig={s.sig}/>
     </section>}
 
     {kind === 'attendance' && !classId && !loading && <AttendanceAnalysis rows={attRows()} schoolDays={schoolDays} subtitle={`شهر ${monthLabel} · الأيام الدراسية حتى الآن: ${schoolDays}`} school={school} theme={t} girls={girls}/>}
@@ -208,7 +224,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
           <tr key={m.user_id}><td style={cellStyle}>{i + 1}</td><td style={cellStyle}><b>{m.full_name}</b></td><td style={cellStyle}>{roleWord(m.role)}</td>
             <td style={cellStyle}>{list.length ? list.map((x, j) => <div key={j}>{x}</div>) : <span style={{color: '#9fb0c0'}}>—</span>}</td><td style={cellStyle}>{list.length}</td></tr>); })}</tbody>
       </table>
-      <Signatures girls={girls} who={['deputy', 'admin']}/>
+      <Signatures girls={girls} who={['deputy', 'admin']} sig={s.sig}/>
     </section>}
   </>;
 }

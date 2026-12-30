@@ -53,7 +53,7 @@ export function StudentSheet({tools: {t, girls, room, today, total, addPoint, un
   const n = today(student.id);
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="student-title" onClick={e => { if (e.target === e.currentTarget) close(); }}
-      style={{position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(15,44,73,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center'}}>
+      style={{position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(15,44,73,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center'}}>
       <div style={{background: 'white', width: '100%', maxWidth: 560, boxSizing: 'border-box', borderRadius: '24px 24px 0 0', padding: '18px 18px calc(20px + env(safe-area-inset-bottom))', maxHeight: '88vh', overflow: 'auto'}}>
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 10}}>
           <h2 id="student-title" style={{margin: 0, fontSize: 21, lineHeight: 1.5}}>{student.full_name}</h2>

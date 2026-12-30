@@ -50,6 +50,8 @@ export function useLessonTimer() {
       const s = left || minutes * 60;
       setLeft(s); setDone(false); setEndAt(Date.now() + s * 1000);
     },
+    /** يبدأ مدة جديدة بضغطة واحدة (من السبورة). */
+    begin(m: number) { unlockBellAudio(); setMinutes(m); setLeft(m * 60); setDone(false); setEndAt(Date.now() + m * 60_000); },
     pause() { setEndAt(null); },
   };
 }

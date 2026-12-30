@@ -9,7 +9,7 @@ const FEATURES: {title: string; text: string}[] = [
   {title: 'الحضور والسلوك', text: 'رصد يومي للغياب والتأخر، ومتابعة السلوك والمواظبة، وتنبيهات الغياب المتكرر.'},
   {title: 'الدرجات والاختبارات', text: 'رصد الدرجات والكشوف، وجدول الاختبارات واللجان والملاحظة وغياب الاختبارات.'},
   {title: 'الاعتماد والتقارير', text: 'طلبات اعتماد إلكترونية يراجعها المدير، وتقارير قابلة للطباعة لكشوف الفصول والحضور والسلوك.'},
-  {title: 'الجرس والإدارة الصفية', text: 'جرس المدرسة والفصل، وأدوات الحصة: المقاعد والمشاركة والاختيار العشوائي والمؤقت والمجموعات.'},
+  {title: 'الجرس والإدارة الصفية', text: 'جرس المدرسة والفصل، وأدوات الحصة: الكتب الدراسية والمقاعد والمشاركة والاختيار العشوائي والمؤقت والمجموعات.'},
 ];
 
 const TRIAL_POINTS: {title: string; text: string}[] = [
@@ -31,7 +31,7 @@ export function Landing() {
         </a>
         <nav className="madar-landing-nav" aria-label="روابط الصفحة">
           <a className="madar-landing-jump" href="#features">المزايا</a>
-          <a className="madar-landing-jump" href="#trial">التجربة</a>
+          {SCHOOL_SIGNUP_OPEN && <a className="madar-landing-jump" href="#trial">التجربة</a>}
           <a className="madar-landing-jump" href="#enter">الدخول</a>
         </nav>
       </header>
@@ -52,7 +52,7 @@ export function Landing() {
               دخول المعلمين
               <small>للفصول والجدول والحضور</small>
             </a>
-            <LandingTrialCta className="madar-landing-btn madar-landing-btn-trial"/>
+            {SCHOOL_SIGNUP_OPEN && <LandingTrialCta className="madar-landing-btn madar-landing-btn-trial"/>}
             {SCHOOL_SIGNUP_OPEN && (
               <a className="madar-landing-btn madar-landing-btn-register" href={MANAGER_REGISTER}>سجّل مدرستك</a>
             )}
@@ -72,7 +72,8 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="madar-landing-trial" id="trial" aria-labelledby="trial-title">
+        {/* دعوة المدارس للتجربة موقوفة مع تسجيل المدارس حتى ترد إدارة التعليم. */}
+        {SCHOOL_SIGNUP_OPEN && <section className="madar-landing-trial" id="trial" aria-labelledby="trial-title">
           <h2 id="trial-title">جرّب مدار في مدرستك</h2>
           <p>اطلب تجربة واضحة قبل الاعتماد: نعرض لك كيف تدير المدرسة الحضور والمتابعة والتقارير من مكان واحد.</p>
           <div className="madar-landing-trial-grid">
@@ -87,7 +88,7 @@ export function Landing() {
             <LandingTrialCta className="madar-landing-btn madar-landing-btn-trial"/>
             <p className="madar-landing-trial-mail">أو راسلنا على <LandingTrialEmail/></p>
           </div>
-        </section>
+        </section>}
       </main>
 
       <footer className="madar-landing-foot">

@@ -19,9 +19,8 @@ const FIRST: Record<Audience | 'login', string[]> = {
   teacher: ['كيف أسجل الغياب؟', 'كيف أرصد الدرجات؟', 'كيف أعمل اختبارًا؟', 'كيف أضيف الكتاب المدرسي؟'],
   admin: ['كيف أضيف الطلاب؟', 'كيف يدخل المعلمون إلى مدار؟', 'كيف أنشئ جدول الحصص؟', 'كيف أوزع حصص الانتظار؟'],
 };
-type Look = 'circle' | 'tab' | 'pill';
-const LOOK = (typeof window !== 'undefined' && (window as any).__look || 'circle') as Look; // مؤقت للتصوير
-const Logo = ({white, w}: {white?: boolean; w: number}) => <span aria-hidden="true" className={white ? 'a-logo white' : 'a-logo'} style={{width: w, height: Math.round(w * .49)}}/>;
+// روبوت مدار: رسم خاص بنا يحمل الشعار، ونسخة بنفسجية لمدارس البنات (طلب المستخدم 2026-12-30).
+const Robot = ({w}: {w: number}) => <span aria-hidden="true" className="a-robot" style={{width: w, height: Math.round(w * 1.05)}}/>;
 const LOGIN_PAGES = ['/login', '/register', '/register-staff', '/register-solo', '/forgot-password', '/reset-password', '/change-password', '/join', '/s', '/contact', '/privacy'];
 
 export function Assistant() {
@@ -86,29 +85,23 @@ function Helper({mode}: {mode: AssistantMode}) {
     <style>{`
 .assist { --a-blue: #154885; --a-green: #2f7d44; --a-line: #cfe3d5; --a-bg: #f6faf7; }
 html[data-school="girls"] .assist { --a-blue: #4a2353; --a-green: #8a4f99; --a-line: #e4d2e9; --a-bg: #fbf7fc; }
-.a-logo { display: block; background: url(/brand/assistant-logo.svg) center / contain no-repeat; }
-html[data-school="girls"] .a-logo { background-image: url(/brand/assistant-logo-girls.svg); }
-.a-logo.white, html[data-school="girls"] .a-logo.white { background-image: url(/brand/assistant-logo-white.svg); }
-.assist-tab { position: fixed; z-index: 40; border: 0; font-family: inherit; font-weight: 700; cursor: pointer; display: grid; place-items: center; background: white; color: var(--a-blue); }
-.assist-tab.circle { left: 14px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 68px; height: 68px; border-radius: 50%; border: 3px solid var(--a-green); box-shadow: 0 4px 16px rgba(21,72,133,.32); }
-.assist-tab.tab { left: 0; top: 56%; width: 62px; padding: 9px 4px 0; border-radius: 0 14px 14px 0; overflow: hidden; box-shadow: 0 3px 14px rgba(21,72,133,.35); }
-.assist-tab.tab b { display: block; width: calc(100% + 8px); margin-top: 8px; padding: 4px 0 5px; background: var(--a-green); color: white; font-size: 13px; }
-.assist-tab.pill { left: 14px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); min-height: 54px; padding: 0 18px 0 14px; border-radius: 27px; grid-auto-flow: column; gap: 10px; font-size: 16px; background: var(--a-blue); color: white; box-shadow: 0 4px 16px rgba(21,72,133,.4); }
+.a-robot { display: block; background: url(/brand/assistant-robot.svg) center / contain no-repeat; }
+html[data-school="girls"] .a-robot { background-image: url(/brand/assistant-robot-girls.svg); }
+.assist-tab { position: fixed; z-index: 40; border: 0; font-family: inherit; font-weight: 700; cursor: pointer; display: grid; place-items: center; padding: 0; background: transparent; color: var(--a-blue); left: 8px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); filter: drop-shadow(0 4px 8px rgba(21,72,133,.3)); }
+.assist-tab b { margin-top: -6px; padding: 4px 14px 5px; border-radius: 14px; background: var(--a-green); color: white; font-size: 13px; }
+.assist-head .logo { background: white; border-radius: 50%; padding: 5px; }
 .assist-panel { position: fixed; z-index: 45; left: 18px; bottom: 18px; width: 390px; max-width: calc(100vw - 36px); height: min(620px, calc(100dvh - 36px)); display: flex; flex-direction: column; background: var(--a-bg); color: #1e293b; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 40px rgba(21,72,133,.35); }
-.assist-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: white; color: var(--a-blue); border-bottom: 4px solid var(--a-green); }
+.assist-head { display: flex; align-items: center; gap: 12px; padding: 6px 16px; background: var(--a-blue); color: white; }
 .assist-head .x { min-width: 64px; min-height: 44px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.assist-head.tab { background: var(--a-green); color: white; border: 0; }
-.assist-head.tab .logo { background: white; border-radius: 10px; padding: 8px 7px; display: grid; }
-.assist-head.pill { background: var(--a-blue); color: white; border: 0; }
 .assist-tab:focus-visible, .assist-panel button:focus-visible, .assist-panel a:focus-visible, .assist-panel input:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 @media (max-width: 760px) { .assist-panel { left: 0; right: 0; bottom: 0; width: 100%; max-width: none; height: 82dvh; border-radius: 18px 18px 0 0; } }
 @media print { .assist-tab, .assist-panel { display: none !important; } }`}</style>
-    {!open && <button ref={opener} type="button" className={`assist-tab ${LOOK}`} onClick={() => setOpen(true)} aria-label="افتح مساعد مدار">
-      {LOOK === 'circle' ? <Logo w={52}/> : LOOK === 'tab' ? <><Logo w={50}/><b>مساعد</b></> : <><Logo white w={40}/>اسأل مدار</>}
+    {!open && <button ref={opener} type="button" className="assist-tab" onClick={() => setOpen(true)} aria-label="افتح مساعد مدار">
+      <Robot w={76}/><b>مساعد</b>
     </button>}
     {open && <section className="assist-panel" role="dialog" aria-labelledby="assist-title" onKeyDown={e => { if (e.key === 'Escape') close(); }}>
-      <header className={`assist-head ${LOOK}`}>
-        <span className="logo"><Logo white={LOOK === 'pill'} w={LOOK === 'tab' ? 46 : 58}/></span>
+      <header className="assist-head">
+        <span className="logo"><Robot w={48}/></span>
         <div style={{flex: 1}}>
           <h2 id="assist-title" style={{margin: 0, fontSize: 18}}>مساعد مدار</h2>
           <small style={{opacity: .9}}>{mode === 'ai' ? 'يجيب بالذكاء الاصطناعي، وقد يخطئ' : 'إجابات جاهزة عن استخدام مدار'}</small>
@@ -117,7 +110,7 @@ html[data-school="girls"] .a-logo { background-image: url(/brand/assistant-logo-
       </header>
       <div aria-live="polite" style={{flex: 1, overflowY: 'auto', padding: 14, display: 'grid', gap: 12, alignContent: 'start', lineHeight: 1.8, fontSize: 16}}>
         {!log.length && !busy && <>
-          {LOOK === 'pill' && <div style={{display: 'grid', placeItems: 'center', padding: '10px 0 2px'}}><Logo w={150}/></div>}
+          <div style={{display: 'grid', placeItems: 'center'}}><Robot w={150}/></div>
           <p style={{margin: 0}}>أهلًا بك. اسألني عن طريقة استخدام مدار، أو اختر سؤالًا:</p>
           {FIRST[LOGIN_PAGES.includes(path) ? 'login' : audience].filter(q => HELP.some(h => h.q === q)).map(chip)}
         </>}

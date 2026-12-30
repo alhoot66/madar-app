@@ -41,13 +41,13 @@ const CSS = `
 }`;
 
 /** جداول المعلمين للطباعة: لكل معلم جدوله، وكل جدولين في ورقة A4. */
-export function TeacherWeekPrint({sheets, periods, school, girls, principal, signature = true, className}: {
+export function TeacherWeekPrint({sheets, periods, school, girls, principal, className}: {
   sheets: TeacherWeekSheet[];
   periods: number[];
   school?: string | null;
   girls: boolean;
+  /** اسم المدير تحت الجدول بلا توقيع، ويُترك فارغًا لإخفائه. */
   principal?: string;
-  signature?: boolean;
   className?: string;
 }) {
   const row = `${Math.min(11, 77 / Math.max(periods.length, 1))}mm`;
@@ -80,7 +80,7 @@ export function TeacherWeekPrint({sheets, periods, school, girls, principal, sig
               ))}
             </tbody>
           </table>
-          {signature && <footer>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}: {principal ? `${principal}   ` : ''}..............................</footer>}
+          {principal && <footer><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}</footer>}
         </article>
       ))}
     </div>

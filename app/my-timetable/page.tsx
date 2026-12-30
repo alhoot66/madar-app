@@ -156,7 +156,7 @@ export default function MyTimetable() {
           />
         </div>
         <TeacherWeekPrint className="print-only" periods={periods} school={profile?.schools?.name} girls={profile?.schools?.school_type === 'girls'}
-          principal={principal} signature={!profile?.schools?.solo}
+          principal={profile?.schools?.solo ? undefined : principal}
           sheets={[{
             id: 'me', name: myName, load: slots.length, time: n => periodTime(myStages, n),
             cells: Object.fromEntries([

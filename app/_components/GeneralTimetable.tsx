@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {PERIODS, WEEKDAYS} from '../../lib/schedule';
 import {classCodes} from '../../lib/class-code';
-import {PrincipalSign} from './PrincipalName';
+import {usePrincipalName} from './PrincipalName';
 
 type Props = {
   teachers: {user_id: string; full_name: string}[];
@@ -19,6 +19,7 @@ const line = '1px solid #555', thick = '2px solid #222';
 
 /** الجدول العام: كل المعلمين في ورقة A4 واحدة بالعرض (صف لكل معلم، و5 أيام × 7 حصص). */
 export function GeneralTimetable({teachers, classes, teacherAt, schoolId, school, girls}: Props) {
+  const principal = usePrincipalName();
   const [eduOffice, setEduOffice] = useState<string | null>(null);
   useEffect(() => {
     supabase().from('schools').select('edu_office').eq('id', schoolId).maybeSingle()
@@ -74,10 +75,7 @@ export function GeneralTimetable({teachers, classes, teacherAt, schoolId, school
           </tbody>
         </table>
         {legend.length > 0 && <div style={{marginTop: 5, fontSize: 10, lineHeight: 1.5}}><b>رموز الفصول: </b>{legend.map((c, i) => <span key={c.id} style={{display: 'inline-block', marginInlineEnd: 10}}><b>{codes.get(c.id)}</b> = {c.name}{i < legend.length - 1 ? '،' : ''}</span>)}</div>}
-        <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 6, padding: '0 60px', textAlign: 'center', breakInside: 'avoid'}}>
-          <div><b>{girls ? 'وكيلة المدرسة' : 'وكيل المدرسة'}</b><br/>..............................</div>
-          <div><PrincipalSign girls={girls}/></div>
-        </div>
+        {principal && <div style={{marginTop: 6, textAlign: 'end', fontSize: 12, breakInside: 'avoid'}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}</div>}
       </div>
     </div>
   );

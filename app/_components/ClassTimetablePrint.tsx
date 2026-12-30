@@ -1,13 +1,13 @@
 'use client';
 import {WEEKDAYS} from '../../lib/schedule';
 import {periodName} from '../../lib/bell';
-import {PrincipalName} from './PrincipalName';
+import {usePrincipalName} from './PrincipalName';
 
 export type PrintCell = {subject: string; teacher: string} | null;
 
-/** ورقة طباعة جدول فصل واحد: ترويسة، جدول الأيام والحصص، وتوقيعات. */
+/** ورقة طباعة جدول فصل واحد: ترويسة، جدول الأيام والحصص، واسم المدير بلا توقيع. */
 export function ClassTimetablePrint({
-  school, className, stage, girls, logoSrc = '/brand/logo.png', periods, cells, principalName,
+  school, className, stage, girls, logoSrc = '/brand/logo.png', periods, cells,
 }: {
   school: string;
   className: string;
@@ -16,8 +16,8 @@ export function ClassTimetablePrint({
   logoSrc?: string;
   periods: number[];
   cells: Record<string, PrintCell>;
-  principalName?: string;
 }) {
+  const principal = usePrincipalName();
   const ink = girls ? '#5e3268' : '#1c2b28';
   const head = girls ? '#8a4f99' : '#0f6b4f';
   const shade = girls ? '#f6eef8' : '#eef3f1';
@@ -67,17 +67,7 @@ export function ClassTimetablePrint({
           ))}
         </tbody>
       </table>
-      <footer style={{display: 'flex', justifyContent: 'space-between', marginTop: 12, padding: '0 24px', textAlign: 'center', fontSize: 13}}>
-        <div>
-          <b>{girls ? 'وكيلة الشؤون التعليمية' : 'وكيل الشؤون التعليمية'}</b>
-          <div style={{marginTop: 18}}>التوقيع: ........................</div>
-        </div>
-        <div>
-          <b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b>
-          <div style={{marginTop: 4}}>{principalName ?? <PrincipalName fallback="........................"/>}</div>
-          <div style={{marginTop: 10}}>التوقيع: ........................</div>
-        </div>
-      </footer>
+      {principal && <footer style={{marginTop: 12, padding: '0 24px', textAlign: 'end', fontSize: 13}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}</footer>}
     </article>
   );
 }

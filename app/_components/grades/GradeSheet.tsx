@@ -247,7 +247,7 @@ export function GradeSheet({classId, subjectId, when, theme: t, girls, school, m
           </tr>)}</tbody>
         </table>
       </div>}
-      <Signatures girls={girls} teacherName={names.teacher}/>
+      <Signatures girls={girls} teacherName={names.teacher} deputy/>
     </section>}
 
     {items && !editing && canEdit && students.length > 0 && <div className="no-print" style={{position: 'sticky', bottom: 0, zIndex: 2, marginTop: 12, padding: 12, background: 'white', borderRadius: 16, boxShadow: '0 -4px 14px rgba(12,36,33,0.10)', display: 'flex', gap: 12, alignItems: 'center'}}>

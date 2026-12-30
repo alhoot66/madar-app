@@ -73,7 +73,7 @@ export function ClassReport({classId, className, subjects, when, theme: t, girls
         </table>
       </div>
       <small>علامة * تعني أن رصد المادة لم يكتمل {girls ? 'للطالبة' : 'للطالب'}.</small>
-      <Signatures girls={girls} who={['deputy', 'admin']}/>
+      <Signatures girls={girls} who={['deputy', 'admin']} deputy/>
     </section>
   );
 }

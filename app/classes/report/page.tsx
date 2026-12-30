@@ -83,9 +83,9 @@ function Report() {
   return (
     <main style={{maxWidth: 720, margin: 'auto', padding: 20}}>
       <HomeLink role={profile?.role} theme={t} className="no-print"/>
-      <div style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
+      <div className="report-head" style={{background: t.primary, color: 'white', borderRadius: 24, padding: '20px 22px'}}>
         <h1 style={{margin: 0}}>تقرير الغياب الشهري</h1>
-        <p style={{margin: '6px 0 0'}}>{profile?.schools?.name} — فصل {className}</p>
+        <p style={{margin: '6px 0 0'}}>{profile?.schools?.name} — فصل {className} — {new Date(`${month}-15T12:00:00`).toLocaleDateString('ar-SA', {month: 'long', year: 'numeric', calendar: 'gregory'})}</p>
       </div>
       <div className="no-print" style={{display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '14px 0'}}>
         <input aria-label="الشهر" type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} style={{padding: 10, borderRadius: 10, border: '1px solid #b9cbd8', fontFamily: 'inherit', fontSize: 16}}/>
@@ -114,7 +114,9 @@ function Report() {
         <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>وكيل شؤون الطلاب</div>
         <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>{profile?.schools?.school_type === 'girls' ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/><PrincipalName/></div>
       </div>
-      <style>{'@media print{.no-print{display:none!important}.print-only{display:flex!important}body{background:white!important;color:black!important}main{max-width:none!important;padding:0!important}}'}</style>
+      <style>{'@media print{.no-print{display:none!important}.print-only{display:flex!important}body{background:white!important;color:black!important}main{max-width:none!important;padding:0!important}.report-head{background:none!important;color:black!important;padding:0 0 8px!important;text-align:center}.report-head h1{font-size:19px}.report-head p{margin:2px 0 0!important}}'}</style>
+      {/* الكشف في ورقة A4 واحدة: ارتفاع الصف بحسب عدد الطلاب. */}
+      <style>{`@media print{table{font-size:12px}th,td{height:${Math.min(28, Math.max(15, Math.floor(760 / (lines.length + 2))))}px;box-sizing:border-box;padding:0 8px!important;line-height:1.2;border:1px solid #999!important}tr{break-inside:avoid}}`}</style>
       <Link className="no-print" href={`/classes/attendance?id=${id}`} style={{display: 'block', marginTop: 20, textAlign: 'center', color: t.primary, fontWeight: 700}}>العودة إلى تسجيل الغياب</Link>
     </main>
   );

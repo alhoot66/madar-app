@@ -6,11 +6,12 @@ import {monthLocal, monthEnd, schoolDaysBetween, todayLocal, dayStartIso, nextDa
 import {downloadCsv} from '../../../lib/csv';
 import {roleLabel} from '../../../lib/roles';
 import {PrincipalShell, PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from '../../_components/PrincipalShell';
+import {AttendanceAnalysis} from '../../_components/AttendanceAnalysis';
 import type {Theme} from '../../../lib/theme';
 
 type Klass = {id: string; name: string; stage: string | null};
 type Student = {id: string; full_name: string; class_id: string};
-type Att = {student_id: string; status: string};
+type Att = {student_id: string; status: string; day: string};
 type Beh = {student_id: string; category: string; points: number};
 type Member = {user_id: string; full_name: string; role: string; active: boolean};
 type Assign = {teacher_id: string; class_id: string; subject_id: string};
@@ -69,7 +70,7 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
     (async () => {
       const db = supabase();
       try {
-        if (kind === 'attendance') { const r = await fetchAll<Att>((x, y) => db.from('attendance').select('student_id,status').gte('day', from).lte('day', to).range(x, y)); if (current) setAtt(r); }
+        if (kind === 'attendance') { const r = await fetchAll<Att>((x, y) => db.from('attendance').select('student_id,status,day').gte('day', from).lte('day', to).range(x, y)); if (current) setAtt(r); }
         else { const r = await fetchAll<Beh>((x, y) => db.from('behavior').select('student_id,category,points').gte('created_at', dayStartIso(from)).lt('created_at', nextDayStartIso(to)).range(x, y)); if (current) setBeh(r); }
       } catch { if (current) setError('تعذر تحميل بيانات الشهر.'); }
       if (current) setLoading(false);
@@ -114,6 +115,12 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
   const zeroBeh = {pos: 0, neg: 0, points: 0};
   const rate = (a: typeof zeroAtt) => { const total = a.present + a.absent + a.late + a.excused; return total ? `${Math.round(((a.present + a.late) / total) * 100)}%` : '—'; };
 
+  const attRows = () => {
+    const days = new Map<string, Set<string>>();
+    for (const r of att) { const c = classOf.get(r.student_id); if (c) days.set(c, (days.get(c) ?? new Set()).add(r.day)); }
+    return classes.map(c => { const a = sumClass(c.id, attByStudent, zeroAtt); return {id: c.id, name: c.name, students: studentsOf(c.id).length, came: a.present + a.late, total: a.present + a.absent + a.late + a.excused, days: days.get(c.id)?.size ?? 0}; });
+  };
+
   const staff = members.filter(m => m.active !== false);
   const assignText = (uid: string) => assigns.filter(a => a.teacher_id === uid).map(a => `${className.get(a.class_id) ?? '?'} — ${subjects.get(a.subject_id) ?? '?'}`);
 
@@ -139,8 +146,9 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
       {kind !== 'staff' && <label>الفصل<br/><select value={classId} onChange={e => setClassId(e.target.value)} style={inputStyle}><option value="">كل الفصول</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {(kind === 'attendance' || kind === 'behavior') && <label>الشهر<br/><input type="month" value={month} max={monthLocal()} onChange={e => e.target.value && setMonth(e.target.value)} style={inputStyle}/></label>}
       <span style={{flex: 1}}/>
-      <button type="button" onClick={() => window.print()} style={btnStyle(t, true)}>طباعة</button>
+      <button type="button" disabled={loading} onClick={() => window.print()} style={{...btnStyle(t, true), opacity: loading ? .5 : 1}}>طباعة</button>
       <button type="button" onClick={csv} style={btnStyle(t)}>تنزيل CSV</button>
+      {kind === 'attendance' && !classId && !loading && att.length > 0 && <button type="button" onClick={() => document.getElementById('attendance-analysis')?.scrollIntoView({behavior: 'smooth'})} style={btnStyle(t)}>تحليل الحضور</button>}
     </div>
     {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
 
@@ -187,6 +195,8 @@ function Reports({theme: t, school, girls}: {theme: Theme; school?: string | nul
       {kind === 'attendance' && <small className="no-print" style={{color: '#4a6072'}}>نسبة الحضور = (حاضر + متأخر) ÷ الأيام المسجّلة. الأيام غير المسجّلة لا تُحسب.</small>}
       <Signatures girls={girls}/>
     </section>}
+
+    {kind === 'attendance' && !classId && !loading && <AttendanceAnalysis rows={attRows()} schoolDays={schoolDays} subtitle={`شهر ${monthLabel} · الأيام الدراسية حتى الآن: ${schoolDays}`} school={school} theme={t} girls={girls}/>}
 
     {kind === 'staff' && <section style={cardStyle}>
       <PrintHeader school={school} title="بيان المنسوبين وإسناد الفصول والمواد"/>

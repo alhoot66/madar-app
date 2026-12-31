@@ -23,6 +23,7 @@ const ICONS: Record<string, string> = {
   '/admin': '🏫', '/classes': '👨‍🎓', '/admin/timetable': '🗓️', '/my-timetable': '🗓️', '/principal/cover': '🔄', '/principal/bell': '🔔', '/bell': '🔔',
   '/principal/admin-followup': '📋', '/principal/followup': '⚖️', '/principal/approvals': '✅', '/principal/reports': '🖨️',
   '/requests': '✍️', '/meetings': '👥', '/principal/meetings': '👥', '/account': '👤', '/classroom': '🪑', '/grades': '💯', '/tests': '🖊️', '/principal/exams': '📝', '/my-exams': '📝', '/classes/pick?to=attendance': '📝', '/classes/pick?to=behavior': '⚖️', '/classes/pick?to=report': '🖨️',
+  'https://q.tahdiri.com/powerpoint/library': '📽️',
 };
 
 /** الهيكل المشترك لواجهتي المعلم والمدير: كل الأقسام مربعات متساوية. */
@@ -68,6 +69,8 @@ export function RoleHome({title, roleLabel, schoolName, theme: t, links, modules
             {!m.href && <small style={{color: '#9fb0c0'}}>قيد التطوير</small>}
           </>;
           const box: React.CSSProperties = {aspectRatio: '1 / 1', minHeight: 160, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, textAlign: 'center', background: 'white', borderRadius: 18, color: t.primary, textDecoration: 'none', border: `1.5px solid ${t.accent}`, boxShadow: '0 4px 14px rgba(12,36,33,0.06)'};
+          // موقع خارجي: يُفتح خارج مدار، ولا يُرسل إليه عنوان الصفحة ولا أي بيانات.
+          if (m.href?.startsWith('https://')) return <a key={m.label} href={m.href} target="_blank" rel="noopener noreferrer" style={box}>{inner}</a>;
           return m.href
             ? <Link key={m.label} href={m.href} style={box}>{inner}</Link>
             : <div key={m.label} style={{...box, opacity: .55}}>{inner}</div>;

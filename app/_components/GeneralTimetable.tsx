@@ -1,4 +1,5 @@
 'use client';
+import {PrincipalMarks} from './PrincipalMarks';
 import {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {PERIODS, WEEKDAYS} from '../../lib/schedule';
@@ -75,7 +76,7 @@ export function GeneralTimetable({teachers, classes, teacherAt, schoolId, school
           </tbody>
         </table>
         {legend.length > 0 && <div style={{marginTop: 5, fontSize: 10, lineHeight: 1.5}}><b>رموز الفصول: </b>{legend.map((c, i) => <span key={c.id} style={{display: 'inline-block', marginInlineEnd: 10}}><b>{codes.get(c.id)}</b> = {c.name}{i < legend.length - 1 ? '،' : ''}</span>)}</div>}
-        {principal && <div style={{marginTop: 6, textAlign: 'end', fontSize: 12, breakInside: 'avoid'}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}</div>}
+        {principal && <div style={{marginTop: 6, textAlign: 'end', fontSize: 12, breakInside: 'avoid'}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}<PrincipalMarks compact/></div>}
       </div>
     </div>
   );

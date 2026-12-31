@@ -1,11 +1,11 @@
 'use client';
+import {PrincipalMarks} from '../../_components/PrincipalMarks';
 import {Suspense, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../../lib/supabase';
 import {useSchool} from '../../../lib/useSchool';
 import {monthLocal, STATUS_LABEL} from '../../../lib/dates';
-import {PrincipalName} from '../../_components/PrincipalName';
 import {isManager} from '../../../lib/roles';
 import {teacherCanOpenClass} from '../../../lib/my-classes';
 import {HomeLink} from '../../_components/HomeLink';
@@ -112,7 +112,7 @@ function Report() {
       <div className="print-only" style={{display: 'none', marginTop: 40, justifyContent: 'space-between', gap: 24}}>
         <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>المعلم</div>
         <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>وكيل شؤون الطلاب</div>
-        <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>{profile?.schools?.school_type === 'girls' ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/><PrincipalName/></div>
+        <div style={{flex: 1, borderTop: '1px solid #000', paddingTop: 6, textAlign: 'center'}}>{profile?.schools?.school_type === 'girls' ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/><PrincipalMarks/></div>
       </div>
       <style>{'@media print{.no-print{display:none!important}.print-only{display:flex!important}body{background:white!important;color:black!important}main{max-width:none!important;padding:0!important}.report-head{background:none!important;color:black!important;padding:0 0 8px!important;text-align:center}.report-head h1{font-size:19px}.report-head p{margin:2px 0 0!important}}'}</style>
       {/* الكشف في ورقة A4 واحدة: ارتفاع الصف بحسب عدد الطلاب. */}

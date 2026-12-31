@@ -1,23 +1,19 @@
 import {supabase} from './supabase';
 
-/** «توقيعي» (ملف 071): قراءة التوقيع وكتابته لحساب المدير نفسه فقط، ومفروض ذلك في قاعدة البيانات. */
-export type SheetSignature = {image: string; signed_at: string};
+/** «التوقيع والختم» (ملف 071): قراءتهما وكتابتهما لحساب المدير نفسه فقط، ومفروض ذلك في قاعدة البيانات. */
+export type MarkKind = 'signature' | 'stamp';
+export type Marks = Partial<Record<MarkKind, string>>;
 
 /** الجداول أو الدوال غير موجودة بعد (لم يُنفّذ ملف 071). */
 export const notInstalled = (e: {code?: string} | null) => Boolean(e?.code && ['42P01', '42883', 'PGRST202', 'PGRST205'].includes(e.code));
 
-/** بصمة محتوى الورقة: أي تغيّر فيها يلغي ظهور التوقيع حتى تُعتمد من جديد. */
-export async function sheetHash(content: unknown): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(content)));
-  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-export async function loadMySignature() {
-  return supabase().from('principal_signatures').select('image,updated_at').maybeSingle();
+export async function loadMyMarks(): Promise<{marks: Marks; error: {code?: string} | null}> {
+  const {data, error} = await supabase().from('principal_marks').select('kind,image');
+  return {marks: Object.fromEntries(((data ?? []) as {kind: MarkKind; image: string}[]).map(m => [m.kind, m.image])), error};
 }
 
 const MAX_SIDE = 1400;
-const OUT_WIDTH = 700;
+const OUT_WIDTH = {signature: 700, stamp: 560};
 
 export async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
@@ -47,14 +43,14 @@ function slide(a: Float32Array, start: number, step: number, n: number, r: numbe
 }
 
 /** سطوع الورقة تحت الحبر: «إغلاق» يمحو الخطوط الرفيعة ويُبقي حدود الظل في مكانها. */
-function paperLight(lum: Float32Array, w: number, h: number): Float32Array {
+function paperLight(lum: Float32Array, w: number, h: number, reach: number): Float32Array {
   const p = new Float32Array(lum.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { // تنعيم خفيف حتى لا يرفع التشويشُ السطوع
     let s = 0, n = 0;
     for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) { s += lum[j * w + i]; n++; }
     p[y * w + x] = s / n;
   }
-  const r = Math.max(6, Math.round(Math.max(w, h) * .025));
+  const r = Math.max(6, Math.round(Math.max(w, h) * reach));
   for (const max of [true, false]) {
     for (let y = 0; y < h; y++) slide(p, y * w, 1, w, r, max);
     for (let x = 0; x < w; x++) slide(p, x, w, h, r, max);
@@ -64,16 +60,16 @@ function paperLight(lum: Float32Array, w: number, h: number): Float32Array {
 }
 
 /**
- * يزيل خلفية الورقة ويقص حول التوقيع. إضاءة الورقة تُقدَّر حول كل نقطة، فلا يظهر ظل الجوال كحبر.
+ * يزيل خلفية الورقة ويقص حول التوقيع أو الختم. الختم يحتفظ بألوانه، والتوقيع بلون حبر واحد. إضاءة الورقة تُقدَّر حول كل نقطة، فلا يظهر ظل الجوال كحبر.
  * strength من 0 إلى 100: الأعلى يُبقي الحبر الخفيف. يعيد null إن لم يوجد حبر.
  */
-export function cleanSignature(src: HTMLCanvasElement, strength: number): string | null {
+export function cleanMark(kind: MarkKind, src: HTMLCanvasElement, strength: number): string | null {
   const w = src.width, h = src.height;
   const px = src.getContext('2d')!.getImageData(0, 0, w, h).data;
   const lum = new Float32Array(w * h);
   for (let i = 0; i < lum.length; i++) lum[i] = .3 * px[i * 4] + .59 * px[i * 4 + 1] + .11 * px[i * 4 + 2];
 
-  const paper = paperLight(lum, w, h);
+  const paper = paperLight(lum, w, h, kind === 'stamp' ? .08 : .025); // في الختم مساحات مصمتة أعرض من خط القلم
   const hi = .72 + strength / 100 * .22, lo = hi - .28; // نسبة سطوع النقطة إلى الورقة
   const alpha = new Uint8ClampedArray(w * h);
   const rows = new Uint32Array(h), cols = new Uint32Array(w);
@@ -98,11 +94,14 @@ export function cleanSignature(src: HTMLCanvasElement, strength: number): string
   const cut = document.createElement('canvas'); cut.width = cw; cut.height = ch;
   const out = new ImageData(cw, ch);
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-    const o = (y * cw + x) * 4;
-    out.data[o] = color[0]; out.data[o + 1] = color[1]; out.data[o + 2] = color[2]; out.data[o + 3] = alpha[(y + y0) * w + x + x0];
+    const o = (y * cw + x) * 4, i = (y + y0) * w + x + x0;
+    out.data[o + 3] = alpha[i];
+    // لون الحبر نفسه بعد طرح بياض الورقة منه.
+    const ink = (c: number) => 255 - (255 - Math.min(255, px[i * 4 + c] / paper[i] * 255)) / Math.max(.35, alpha[i] / 255);
+    for (let c = 0; c < 3; c++) out.data[o + c] = kind === 'stamp' ? ink(c) : color[c];
   }
   cut.getContext('2d')!.putImageData(out, 0, 0);
-  const k = Math.min(1, OUT_WIDTH / Math.max(cw, ch));
+  const k = Math.min(1, OUT_WIDTH[kind] / Math.max(cw, ch));
   const small = document.createElement('canvas'); small.width = Math.max(1, Math.round(cw * k)); small.height = Math.max(1, Math.round(ch * k));
   const sx = small.getContext('2d')!; sx.imageSmoothingQuality = 'high'; sx.drawImage(cut, 0, 0, small.width, small.height);
   return small.toDataURL('image/png');

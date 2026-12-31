@@ -1,4 +1,5 @@
 'use client';
+import {PrincipalMarks} from './PrincipalMarks';
 import {WEEKDAYS} from '../../lib/schedule';
 import {periodName} from '../../lib/bell';
 import {usePrincipalName} from './PrincipalName';
@@ -67,7 +68,7 @@ export function ClassTimetablePrint({
           ))}
         </tbody>
       </table>
-      {principal && <footer style={{marginTop: 12, padding: '0 24px', textAlign: 'end', fontSize: 13}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}</footer>}
+      {principal && <footer style={{marginTop: 12, padding: '0 24px', textAlign: 'end', fontSize: 13}}><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}<PrincipalMarks compact/></footer>}
     </article>
   );
 }

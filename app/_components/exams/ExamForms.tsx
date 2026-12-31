@@ -1,7 +1,7 @@
 'use client';
 // نماذج الاختبارات للطباعة: محضر استلام وتسليم أوراق الإجابة، محضر غياب طالب عن اختبار، محضر حالة غش.
+import {PrincipalMarks} from '../PrincipalMarks';
 import {OfficialHeader} from '../BehaviorForms';
-import {PrincipalName} from '../PrincipalName';
 import {hijri} from '../CoverForms';
 import {formatDay} from '../../../lib/dates';
 
@@ -18,7 +18,7 @@ function Sign({items, girls}: {items: string[]; girls: boolean}) {
   return (
     <div style={{display: 'flex', justifyContent: 'space-between', gap: 16, marginTop: 26, textAlign: 'center', flexWrap: 'wrap'}}>
       {items.map(x => <div key={x}><b>{x}</b><br/>الاسم: {dots}<br/>التوقيع: {dots}</div>)}
-      <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/>الاسم: <PrincipalName fallback={dots}/><br/>التوقيع: {dots}</div>
+      <div><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/><PrincipalMarks label="الاسم: " fallback={dots}><br/>التوقيع: {dots}</PrincipalMarks></div>
     </div>
   );
 }

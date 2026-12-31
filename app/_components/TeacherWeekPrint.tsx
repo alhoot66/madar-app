@@ -1,4 +1,5 @@
 'use client';
+import {PrincipalMarks} from './PrincipalMarks';
 import {WEEKDAYS} from '../../lib/schedule';
 import {periodName} from '../../lib/bell';
 
@@ -80,7 +81,7 @@ export function TeacherWeekPrint({sheets, periods, school, girls, principal, cla
               ))}
             </tbody>
           </table>
-          {principal && <footer><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}</footer>}
+          {principal && <footer><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}:</b> {principal}<PrincipalMarks compact/></footer>}
         </article>
       ))}
     </div>

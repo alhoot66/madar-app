@@ -54,7 +54,7 @@ export function AdminFrame({children}: {children: React.ReactNode}) {
     {href: '/principal/reports', label: 'التقارير'},
     {href: '/principal/bell', label: 'الجرس المدرسي'},
     {href: '/admin', label: 'بيانات المدرسة', match: ['/admin/school', '/admin/backup'], adminOnly: true},
-    {href: '/principal/signature', label: 'توقيعي', adminOnly: true},
+    {href: '/principal/signature', label: 'التوقيع والختم', adminOnly: true},
     {href: '/principal/share', label: 'مشاركة النظام', adminOnly: true},
   ];
   const isActive = (it: Item) => it.href === '/principal' ? path === '/principal' || path === '/principal/'

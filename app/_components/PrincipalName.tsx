@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {supabase} from '../../lib/supabase';
+import {PrincipalMarks} from './PrincipalMarks';
 
 // اسم مدير المدرسة من «بيانات المدرسة» (schools.principal_name)، يُكتب تلقائيًا في التقارير المطبوعة.
 // الطلب مشترك بين كل المواضع في الصفحة (قد يتكرر الاسم في عشرات الأوراق)، ويُعاد بعد دقيقة أو عند تغيّر الحساب.
@@ -43,6 +44,5 @@ export function PrincipalName({fallback = ''}: {fallback?: string}) {
 
 /** خانة توقيع المدير: المسمى، ثم الاسم، ثم سطر التوقيع. */
 export function PrincipalSign({girls}: {girls: boolean}) {
-  const name = usePrincipalName();
-  return <><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b>{name && <><br/>{name}</>}<br/>..............................</>;
+  return <><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/><PrincipalMarks><br/>..............................</PrincipalMarks></>;
 }

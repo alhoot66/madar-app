@@ -36,7 +36,7 @@ function schoolYearStart() {
 const MISSING = 'تعذر الحفظ أو التحميل. تأكد من تنفيذ ملف 029_student_violations.sql (أو madar-principal-all.sql) في Supabase.';
 const Badge = ({d}: {d: Degree}) => <span style={{display: 'inline-block', minWidth: 26, padding: '2px 8px', borderRadius: 999, background: DEGREE_COLOR[d], color: 'white', fontWeight: 700, textAlign: 'center'}}>{d}</span>;
 
-export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTab}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean; tab: BehaviorTab; setTab: (t: BehaviorTab) => void}) {
+export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTab, notes}: {notes?: React.ReactNode; theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean; tab: BehaviorTab; setTab: (t: BehaviorTab) => void}) {
   const [classes, setClasses] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [violations, setViolations] = useState<Violation[]>([]);
@@ -155,7 +155,7 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     })() : viewViolation ? <ViolationCard theme={t} v={viewViolation} s={stu.get(viewViolation.student_id)} c={cls.get(stu.get(viewViolation.student_id)?.class_id ?? '')} school={school} girls={girls}
       onBack={() => setOpenViolation('')} onReferral={() => setForm({kind: 'referral', studentId: viewViolation.student_id, degree: viewViolation.degree, problem: viewViolation.violation})} onWhatsapp={() => whatsapp(viewViolation)} onNotified={() => setNotified(viewViolation)} onDelete={() => remove(viewViolation)}/> : <>
 
-    {tab === 'home' && <Home theme={t} students={students} violations={violations} stu={stu} onAdd={() => setTab('add')} onOpen={id => setOpenViolation(id)}/>}
+    {tab === 'home' && <><div className="no-print"><Home theme={t} students={students} violations={violations} stu={stu} onAdd={() => setTab('add')} onOpen={id => setOpenViolation(id)}/></div>{notes}</>}
 
     {tab === 'students' && <Students theme={t} schoolId={schoolId} onAdded={loadStudents} students={students} classes={classes} cls={cls} violations={violations} studentWord={studentWord}
       onOpen={id => { setOpenStudent(id); setTab('record'); }}/>}

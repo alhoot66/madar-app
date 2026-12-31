@@ -34,11 +34,12 @@ function Sections({theme: t, schoolId, school, girls, isAdmin}: {theme: Theme; s
       {big('behavior', 'السلوك والمخالفات')}
       {big('attendance', 'الغياب والمواظبة')}
     </div>
-    {view === 'behavior' ? <Behavior theme={t} schoolId={schoolId} school={school} girls={girls} isAdmin={isAdmin} tab={tab} setTab={setTab}/> : <Followup theme={t} school={school} girls={girls}/>}
+    {view === 'behavior' ? <Behavior theme={t} schoolId={schoolId} school={school} girls={girls} isAdmin={isAdmin} tab={tab} setTab={setTab} notes={<Followup only="behavior" theme={t} school={school} girls={girls}/>}/> : <Followup only="attendance" theme={t} school={school} girls={girls}/>}
   </>;
 }
 
-function Followup({theme: t, school, girls}: {girls: boolean; theme: Theme; school?: string | null}) {
+// only: «behavior» ملاحظات سلوك المعلمين، و«attendance» الغياب والتأخر.
+function Followup({theme: t, school, girls, only}: {only: 'behavior' | 'attendance'; girls: boolean; theme: Theme; school?: string | null}) {
   const today = todayLocal();
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -121,11 +122,11 @@ function Followup({theme: t, school, girls}: {girls: boolean; theme: Theme; scho
   const period = from === to ? formatDay(from) : `من ${from} إلى ${to}`;
 
   function csv() {
-    downloadCsv(`madar-followup-${from}_${to}.csv`, [
+    downloadCsv(`madar-${only}-${from}_${to}.csv`, [
       ['النوع', 'التاريخ', 'الطالب', 'الفصل', 'الحالة/التصنيف', 'النقاط', 'ملاحظة', 'المسجِّل'],
-      ...attRows.map(r => ['مواظبة', r.day, sName(r.student_id), cName(r.student_id), STATUS_LABEL[r.status] ?? r.status, '', r.reason ?? '', '']),
-      ...behRows.map(r => ['سلوك', localDay(r.created_at), sName(r.student_id), cName(r.student_id), r.category === 'positive' ? 'إيجابي' : 'سلبي', r.points, r.notes ?? '', names.get(r.recorded_by) ?? '']),
-      ...flags.map(f => ['غياب متكرر', today, sName(f.studentId), cName(f.studentId), `متتالي ${f.streak} / الشهر ${f.month}`, '', '', '']),
+      ...(only === 'attendance' ? attRows : []).map(r => ['مواظبة', r.day, sName(r.student_id), cName(r.student_id), STATUS_LABEL[r.status] ?? r.status, '', r.reason ?? '', '']),
+      ...(only === 'behavior' ? behRows : []).map(r => ['سلوك', localDay(r.created_at), sName(r.student_id), cName(r.student_id), r.category === 'positive' ? 'إيجابي' : 'سلبي', r.points, r.notes ?? '', names.get(r.recorded_by) ?? '']),
+      ...(only === 'attendance' ? flags : []).map(f => ['غياب متكرر', today, sName(f.studentId), cName(f.studentId), `متتالي ${f.streak} / الشهر ${f.month}`, '', '', '']),
     ]);
   }
 
@@ -146,8 +147,9 @@ function Followup({theme: t, school, girls}: {girls: boolean; theme: Theme; scho
       <button type="button" onClick={csv} style={btnStyle(t)}>تنزيل CSV</button>
     </div>
     {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
-    <PrintHeader school={school} title="متابعة الطلاب والسلوك والمواظبة" subtitle={`${period}${classId ? ` — ${className.get(classId)}` : ''}`}/>
+    <PrintHeader school={school} title={only === 'behavior' ? 'ملاحظات السلوك' : 'الغياب والمواظبة'} subtitle={`${period}${classId ? ` — ${className.get(classId)}` : ''}`}/>
 
+    {only === 'attendance' && <>
     <section style={cardStyle}>
       <h2 style={{marginTop: 0, fontSize: 18}}>الغياب والتأخر حسب الفصل <small style={{color: '#4a6072', fontWeight: 400}}>({period})</small></h2>
       {loading ? <p>جارٍ التحميل...</p> : byClass.length === 0 ? <p style={{color: '#4a6072'}}>لا غياب ولا تأخر مسجّل في هذه الفترة.</p> :
@@ -179,7 +181,9 @@ function Followup({theme: t, school, girls}: {girls: boolean; theme: Theme; scho
               <td style={{...cellStyle, color: f.month >= MONTH_LIMIT ? '#a12222' : undefined, fontWeight: 700}}>{f.month}</td></tr>))}</tbody>
         </table>}
     </section>
+    </>}
 
+    {only === 'behavior' &&
     <section style={cardStyle}>
       <h2 style={{marginTop: 0, fontSize: 18}}>ملاحظات السلوك <small style={{color: '#4a6072', fontWeight: 400}}>({period})</small></h2>
       {loading ? <p>جارٍ التحميل...</p> : behRows.length === 0 ? <p style={{color: '#4a6072'}}>لا ملاحظات سلوك في هذه الفترة.</p> :
@@ -194,7 +198,7 @@ function Followup({theme: t, school, girls}: {girls: boolean; theme: Theme; scho
             </tr>))}</tbody>
         </table>}
       {behRows.length > 300 && <small className="no-print">يظهر أحدث 300 ملاحظة. نزّل CSV للقائمة كاملة.</small>}
-    </section>
+    </section>}
     <Signatures girls={girls} who={['deputy', 'admin']}/>
   </>;
 }

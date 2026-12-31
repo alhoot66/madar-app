@@ -12,6 +12,17 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 export function daysAgo(n: number): string {
   const d = new Date(); d.setDate(d.getDate() - n); return iso(d);
 }
+/** بداية العام الدراسي (1 أغسطس). */
+export function schoolYearStart(): string {
+  const d = new Date();
+  return `${d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1}-08-01`;
+}
+/** آخر n أيام دراسية (الأحد–الخميس) من الأقدم إلى الأحدث، وفيها اليوم إن كان دراسيًا. */
+export function lastSchoolDays(n: number): string[] {
+  const out: string[] = [];
+  for (const d = new Date(); out.length < n; d.setDate(d.getDate() - 1)) if (d.getDay() <= 4) out.unshift(iso(d));
+  return out;
+}
 /** أول يوم في الأسبوع الدراسي الحالي (الأحد). */
 export function weekStart(): string {
   const d = new Date(); d.setDate(d.getDate() - d.getDay()); return iso(d);

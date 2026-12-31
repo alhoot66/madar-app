@@ -3,7 +3,7 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 import {fetchAll} from '../../lib/fetch-all';
-import {todayLocal, monthStart} from '../../lib/dates';
+import {todayLocal, monthStart, schoolYearStart} from '../../lib/dates';
 import {downloadCsv} from '../../lib/csv';
 import {normalizePhone} from '../../lib/phone';
 import {waLink} from '../../lib/messages';
@@ -14,6 +14,7 @@ import {
 } from '../../lib/violations';
 import {CommitmentForm, MeritForm, ReferralForm, RulesView} from './BehaviorForms';
 import {PrintHeader, Signatures, cardStyle, cellStyle, tableStyle, btnStyle, inputStyle} from './PrincipalShell';
+import {CounselorCases} from './CounselorCases';
 import {PrincipalName} from './PrincipalName';
 
 // «السلوك والمواظبة» كما في نسخة مدار السابقة: الرئيسية، الطلاب، تسجيل مخالفة (مع المساعد الإجرائي)،
@@ -24,24 +25,18 @@ type Student = {id: string; full_name: string; class_id: string; guardian_phone:
 type Violation = {id: string; student_id: string; degree: Degree; violation: string; day: string; occurrence: number; deduction: number; procedure: string | null; notes: string | null; notified: boolean; created_at: string};
 type Merit = {id: string; student_id: string; merit: string; points: number; day: string; notes: string | null};
 type PrintForm = {kind: 'commit' | 'referral'; studentId: string; degree?: number; problem?: string};
-export type BehaviorTab = 'home' | 'students' | 'add' | 'reports' | 'record' | 'rules';
+export type BehaviorTab = 'home' | 'students' | 'add' | 'reports' | 'record' | 'rules' | 'cases';
 
 const MERITS_MISSING = 'تعذر حفظ السلوك المتميز. تأكد من تنفيذ ملف madar-principal-all.sql (الجزء 037_student_merits) في Supabase.';
-/** بداية العام الدراسي (1 أغسطس) لعدّ أيام الغياب. */
-function schoolYearStart() {
-  const d = new Date(); const y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
-  return `${y}-08-01`;
-}
-
 const MISSING = 'تعذر الحفظ أو التحميل. تأكد من تنفيذ ملف 029_student_violations.sql (أو madar-principal-all.sql) في Supabase.';
 const Badge = ({d}: {d: Degree}) => <span style={{display: 'inline-block', minWidth: 26, padding: '2px 8px', borderRadius: 999, background: DEGREE_COLOR[d], color: 'white', fontWeight: 700, textAlign: 'center'}}>{d}</span>;
 
-export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTab}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean; tab: BehaviorTab; setTab: (t: BehaviorTab) => void}) {
+export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTab, studentId = ''}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean; tab: BehaviorTab; setTab: (t: BehaviorTab) => void; studentId?: string}) {
   const [classes, setClasses] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [violations, setViolations] = useState<Violation[]>([]);
   const [error, setError] = useState('');
-  const [openStudent, setOpenStudent] = useState<string>('');
+  const [openStudent, setOpenStudent] = useState<string>(studentId);
   const [preselect, setPreselect] = useState<string>('');
   const [openViolation, setOpenViolation] = useState<string>('');
   const [merits, setMerits] = useState<Merit[]>([]);
@@ -133,7 +128,7 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
 
   return <>
     <div className="no-print" style={{...cardStyle, display: 'flex', flexWrap: 'wrap', gap: 8}}>
-      {tabBtn('home', 'الرئيسية')}{tabBtn('students', 'الطلاب')}{tabBtn('add', 'تسجيل مخالفة')}{tabBtn('reports', 'التقارير')}{tabBtn('rules', 'اللائحة')}
+      {tabBtn('home', 'الرئيسية')}{tabBtn('students', 'الطلاب')}{tabBtn('add', 'تسجيل مخالفة')}{tabBtn('cases', girls ? 'حالات الموجهة' : 'حالات الموجه')}{tabBtn('reports', 'التقارير')}{tabBtn('rules', 'اللائحة')}
       {isAdmin && <Link href="/admin/backup" style={{...btnStyle(t), display: 'inline-flex', alignItems: 'center', textDecoration: 'none'}}>النسخ الاحتياطي</Link>}
     </div>
     {error && <p role="alert" style={{color: '#a12222'}}>{error}</p>}
@@ -160,6 +155,9 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
     {tab === 'students' && <Students theme={t} schoolId={schoolId} onAdded={loadStudents} students={students} classes={classes} cls={cls} violations={violations} studentWord={studentWord}
       onOpen={id => { setOpenStudent(id); setTab('record'); }}/>}
 
+    {tab === 'cases' && <CounselorCases theme={t} schoolId={schoolId} girls={girls} violations={violations} onOpen={setOpenViolation}
+      student={id => { const s = stu.get(id); return s ? {name: s.full_name, className: cls.get(s.class_id)?.name ?? ''} : null; }}/>}
+
     {tab === 'record' && openStudent && (() => {
       const s = stu.get(openStudent); if (!s) return null;
       const vs = violations.filter(v => v.student_id === s.id);
@@ -174,6 +172,7 @@ export function Behavior({theme: t, schoolId, school, girls, isAdmin, tab, setTa
           <div style={{display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap'}}>
             <div><h2 style={{margin: 0}}>{s.full_name}</h2><p style={{margin: '4px 0 0', color: '#4a6072'}}>{c?.stage ?? ''} — {c?.name ?? ''}</p></div>
             <div className="no-print" style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+              <Link href={`/principal/student?id=${s.id}`} style={{...btnStyle(t), display: 'inline-flex', alignItems: 'center', textDecoration: 'none'}}>{girls ? 'ملف الطالبة' : 'ملف الطالب'}</Link>
               <button type="button" onClick={() => { setPreselect(s.id); setTab('add'); }} style={btnStyle(t, true)}>+ تسجيل مخالفة</button>
               <button type="button" onClick={() => setAddingMerit(a => !a)} style={btnStyle(t)}>+ سلوك متميز</button>
               <button type="button" onClick={() => setForm({kind: 'commit', studentId: s.id})} style={btnStyle(t)}>نموذج الالتزام المدرسي</button>
@@ -318,7 +317,7 @@ function Students({theme: t, schoolId, onAdded, students, classes, cls, violatio
       <table style={tableStyle}>
         <thead><tr><th style={cellStyle}>الاسم</th><th style={cellStyle}>المرحلة</th><th style={cellStyle}>الفصل</th><th style={cellStyle}>جوال ولي الأمر</th><th style={cellStyle}>المخالفات</th><th style={cellStyle}/></tr></thead>
         <tbody>{rows.length === 0 ? <tr><td colSpan={6} style={cellStyle}>لا يوجد طلاب.</td></tr> : rows.slice(0, 500).map(s => (
-          <tr key={s.id}><td style={cellStyle}><b>{s.full_name}</b></td><td style={cellStyle}>{cls.get(s.class_id)?.stage ?? ''}</td><td style={cellStyle}>{cls.get(s.class_id)?.name ?? ''}</td>
+          <tr key={s.id}><td style={cellStyle}><Link href={`/principal/student?id=${s.id}`} style={{color: t.primary, fontWeight: 700}}>{s.full_name}</Link></td><td style={cellStyle}>{cls.get(s.class_id)?.stage ?? ''}</td><td style={cellStyle}>{cls.get(s.class_id)?.name ?? ''}</td>
             <td style={{...cellStyle, direction: 'ltr', textAlign: 'right'}}>{s.guardian_phone ?? ''}</td><td style={cellStyle}>{count.get(s.id) ?? 0}</td>
             <td style={cellStyle}><button type="button" onClick={() => onOpen(s.id)} style={btnStyle(t)}>فتح السجل</button></td></tr>
         ))}</tbody>

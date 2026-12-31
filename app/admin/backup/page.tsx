@@ -32,6 +32,7 @@ const TABLES: {name: string; label: string}[] = [
   {name: 'approvals', label: 'الاعتمادات'},
   {name: 'teacher_invites', label: 'دعوات المعلمين'},
   {name: 'student_merits', label: 'السلوك المتميز'},
+  {name: 'violation_cases', label: 'حالات الموجه الطلابي'},
   {name: 'participation_points', label: 'نقاط المشاركة'},
   // ملاحظات الحصة ومخطط الجلوس خاصان بالمعلم، فلا تصل إليهما الإدارة ولا يُنسخان.
   {name: 'exam_terms', label: 'فترات الاختبارات'},

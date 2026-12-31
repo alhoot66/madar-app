@@ -30,7 +30,7 @@ type Data = {
 };
 
 // ورقة واحدة في الغالب: مسافات أضيق عند الطباعة.
-const PRINT_FIT = '@media print{#student-file section{padding:4px 8px!important;margin:0 0 8px!important}#student-file h2{font-size:15px;margin:0 0 4px!important}}';
+const PRINT_FIT = '@media print{#student-file section{padding:4px 8px!important;margin:0 0 8px!important}#student-file h2{font-size:15px;margin:0 0 4px!important}#student-file .sf-tiles{grid-template-columns:repeat(5,1fr)!important;margin:8px 0!important}#student-file .sf-tiles>div{padding:4px!important}}';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -124,7 +124,7 @@ function StudentFile({theme: t, girls, school}: {theme: Theme; girls: boolean; s
     </section>
     {data.failed.length > 0 && <p role="alert" style={{color: '#a12222'}}>تعذر تحميل: {data.failed.join('، ')}. حدّث الصفحة.</p>}
 
-    <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 10, margin: '16px 0'}}>
+    <div className="sf-tiles" style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 10, margin: '16px 0'}}>
       {tiles.map(([label, value, note]) => <div key={label} style={{background: 'white', border: '1px solid #e3e9ef', borderRadius: 12, padding: 12, textAlign: 'center'}}>
         <small>{label}</small><div style={{fontSize: 24, fontWeight: 800}}>{value}</div>{note && <small style={{color: '#4a6072'}}>{note}</small>}</div>)}
     </div>

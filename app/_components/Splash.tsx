@@ -3,14 +3,13 @@ import {useEffect, useState} from 'react';
 import {DOT_ORBIT, PRINCIPAL_MARK, TEACHER_MARK} from '../../lib/brandMark';
 import {IS_PRINCIPAL_APP} from '../../lib/variant';
 
-// الشاشة الافتتاحية لنسختي المعلمين والإدارة: شعار صاحب البرنامج يتحرك (رسم SVG بلا مقطع فيديو)،
-// ثم سطر الحقوق. تظهر عند فتح البرنامج مرة في كل جلسة، وتختفي وحدها أو بالنقر.
+// الشاشة الافتتاحية لنسختي المعلمين والإدارة: شعار صاحب البرنامج يتحرك (رسم SVG بلا مقطع فيديو).
+// بلا أسماء بطلب صاحب البرنامج (2026-12-30). تظهر عند فتح البرنامج مرة في كل جلسة، وتختفي وحدها أو بالنقر.
 const SHOW_MS = 4500;
 const FADE_MS = 500;
 const SEEN_KEY = 'madar_splash_seen';
 // النص كما اختاره صاحب البرنامج للشاشة الافتتاحية (الصورتان المرجعيتان).
 const SPLASH_TITLE = IS_PRINCIPAL_APP ? 'مدار الإدارة المدرسية' : 'مدار المعلمين';
-const SPLASH_CREDIT = ['برمجة وتطوير سعيد سعدي القرني', 'بإشراف محمد ال قريزيح'] as const;
 const MARK = IS_PRINCIPAL_APP ? PRINCIPAL_MARK : TEACHER_MARK;
 const BG = 'radial-gradient(circle at 50% 40%,#ffffff 0%,#f7fafc 50%,#e6eef4 100%)';
 
@@ -26,8 +25,7 @@ const CSS = `
 .ms-dot{animation:ms-in .3s ease both,ms-orbit 2.4s linear both}
 .ms-word{animation:ms-up .7s ease-out 1.5s both}
 .ms-role{animation:ms-up .7s ease-out 1.8s both}
-.ms-credit{animation:ms-in .7s ease-out 2.1s both}
-@media (prefers-reduced-motion:reduce){.ms-draw,.ms-open,.ms-dot,.ms-word,.ms-role,.ms-credit{animation:none}}
+@media (prefers-reduced-motion:reduce){.ms-draw,.ms-open,.ms-dot,.ms-word,.ms-role{animation:none}}
 `;
 
 function AnimatedLogo() {
@@ -79,11 +77,6 @@ export function Splash() {
       <style dangerouslySetInnerHTML={{__html: CSS}}/>
       <main style={{width: 'min(94vw,640px)', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center'}}>
         <AnimatedLogo/>
-        <div style={{height: 22}}/>
-        <p className="ms-credit" style={{margin: 0, fontWeight: 600, fontSize: 'clamp(15px,3.4vw,21px)', lineHeight: 1.8, color: '#3d566b'}}>
-          <span style={{display: 'block'}}>{SPLASH_CREDIT[0]}</span>
-          <span style={{display: 'block'}}>{SPLASH_CREDIT[1]}</span>
-        </p>
       </main>
     </div>
   );

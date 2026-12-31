@@ -1,5 +1,6 @@
 'use client';
 // بطاقة اختبار طالب واحد لولي الأمر: الجدول ورقم الجلوس واللجنة، بلا بيانات طلاب آخرين.
+import {PrincipalMarks} from '../PrincipalMarks';
 import {OfficialHeader} from '../BehaviorForms';
 import type {ParentSlip} from '../../../lib/exam-parent';
 
@@ -38,7 +39,7 @@ export function ParentSlipView({slip, girls, eduOffice}: {slip: ParentSlip; girl
       <p style={{marginTop: 14, fontSize: 13}}>هذه البطاقة خاصة بولي أمر {S} المذكور أعلاه، ولا تتضمن بيانات طلاب آخرين ولا الغياب ولا الأعذار.</p>
       <div style={{display: 'flex', justifyContent: 'space-between', marginTop: 24, textAlign: 'center'}}>
         <div>توقيع ولي الأمر<br/>........................</div>
-        <div>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/>........................</div>
+        <div>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}<br/><PrincipalMarks><br/>........................</PrincipalMarks></div>
       </div>
     </article>
   );

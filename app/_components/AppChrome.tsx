@@ -6,6 +6,7 @@ import {AndroidLinks} from './AndroidLinks';
 import {AdminFrame} from './AdminFrame';
 import {ContactButton} from './ContactButton';
 import {Assistant} from './Assistant';
+import {MarksBar} from './PrincipalMarks';
 import {IS_ROLE_APP} from '../../lib/variant';
 
 /** هيكل البرنامج: الشاشة الافتتاحية وعامل الخدمة وإطار الإدارة وزر التواصل والمساعد. صفحة الهبوط تعرض المحتوى وحده. */
@@ -19,6 +20,7 @@ export function AppChrome({landingHost, children}: {landingHost: boolean; childr
       <AndroidLinks />
       {IS_ROLE_APP && <Splash />}
       <AdminFrame>{children}</AdminFrame>
+      <MarksBar />
       <ContactButton />
       <Assistant />
     </>

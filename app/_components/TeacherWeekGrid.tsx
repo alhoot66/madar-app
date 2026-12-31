@@ -13,11 +13,11 @@ export function TimetableSlotLabel({label, blocked}: {label: SlotLabel | null; b
   return <span style={{color: '#b5c2cc'}}>—</span>;
 }
 
-export const TIMETABLE_PRINT_CSS = `.print-only{display:none}@media print{@page{size:A4 landscape;margin:10mm}.no-print{display:none!important}.print-only{display:block!important}main{max-width:none!important;padding:0!important}table{min-width:0!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}`;
+export const TIMETABLE_PRINT_CSS = `.print-only{display:none}@media print{.no-print{display:none!important}.print-only{display:block!important}main{max-width:none!important;padding:0!important}table{min-width:0!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}`;
 
 /** جدول أسبوعي للقراءة فقط: الأيام × الحصص، مع اسم الفصل والمادة. */
 export function TeacherWeekGrid({
-  slots, classes, subjects, blocked, periods, periodTimes, today, theme: t, title,
+  slots, classes, subjects, blocked, periods, periodTimes, today, theme: t,
 }: {
   slots: TeacherSlot[];
   classes: Map<string, {name: string}>;
@@ -27,7 +27,6 @@ export function TeacherWeekGrid({
   periodTimes: (period: number) => string;
   today: number | null;
   theme: Theme;
-  title: string;
 }) {
   const at = new Map(slots.map(s => [timetableSlotKey(s.weekday, s.period), s]));
   const labelOf = (slot?: TeacherSlot): SlotLabel | null => {
@@ -41,7 +40,6 @@ export function TeacherWeekGrid({
 
   return (
     <div>
-      <h2 className="print-only" style={{textAlign: 'center', margin: '0 0 8px'}}>{title}</h2>
       <div style={{overflowX: 'auto', background: 'white', borderRadius: 16, padding: 8}}>
         <table style={{borderCollapse: 'separate', borderSpacing: 4, width: '100%', minWidth: 640}}>
           <thead>

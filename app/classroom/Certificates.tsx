@@ -1,7 +1,7 @@
 'use client';
+import {PrincipalMarks} from '../_components/PrincipalMarks';
 import {useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {PrincipalName} from '../_components/PrincipalName';
 import type {Theme} from '../../lib/theme';
 import {lightBtn} from './ui';
 
@@ -48,7 +48,7 @@ export function Certificates({t, girls, names, reason, className, school, teache
           <div className="foot">
             <p><b>{girls ? 'المعلمة' : 'المعلم'}</b><br/>{teacher || dots}<br/>التوقيع: {dots}</p>
             <p><br/>{date}</p>
-            <p><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/><PrincipalName fallback={dots}/><br/>التوقيع: {dots}</p>
+            <p><b>{girls ? 'مديرة المدرسة' : 'مدير المدرسة'}</b><br/><PrincipalMarks fallback={dots}><br/>التوقيع: {dots}</PrincipalMarks></p>
           </div>
         </div></div></div>
       ))}

@@ -1,5 +1,6 @@
 'use client';
-import {useEffect, useMemo, useState} from 'react';
+import {Suspense, useEffect, useMemo, useState} from 'react';
+import {useSearchParams} from 'next/navigation';
 import {supabase} from '../../../lib/supabase';
 import {fetchAll} from '../../../lib/fetch-all';
 import {repeatedAbsence, STREAK_LIMIT, MONTH_LIMIT} from '../../../lib/alerts';
@@ -16,15 +17,22 @@ type Att = {student_id: string; day: string; status: string; reason?: string | n
 type Beh = {id: string; student_id: string; category: string; points: number; notes: string | null; recorded_by: string; created_at: string};
 
 export default function FollowupPage() {
-  return <PrincipalShell title="السلوك والمواظبة">{({profile, theme, girls}) => <Sections theme={theme} schoolId={profile.school_id} school={profile.schools?.name} girls={girls} isAdmin={profile.role === 'admin'}/>}</PrincipalShell>;
+  return <PrincipalShell title="السلوك والمواظبة">{({profile, theme, girls}) => <Suspense fallback={null}><Sections theme={theme} schoolId={profile.school_id} school={profile.schools?.name} girls={girls} isAdmin={profile.role === 'admin'}/></Suspense>}</PrincipalShell>;
 }
 
 // قسمان: «السلوك والمخالفات» (كما في نسخة مدار السابقة) و«الغياب والمواظبة» (متابعة الحضور والتنبيهات).
 function Sections({theme: t, schoolId, school, girls, isAdmin}: {theme: Theme; schoolId: string; school?: string | null; girls: boolean; isAdmin: boolean}) {
   const [view, setView] = useState<'behavior' | 'attendance'>('behavior');
   const [tab, setTab] = useState<BehaviorTab>('home');
-  // من الرئيسية: «الغياب» يفتح ?view=attendance مباشرة.
-  useEffect(() => { try { if (new URLSearchParams(window.location.search).get('view') === 'attendance') setView('attendance'); } catch {} }, []);
+  const [student, setStudent] = useState('');
+  // روابط مباشرة: ?view=attendance للغياب، و?view=cases لحالات الموجه، و?student= لسجل طالب.
+  const query = useSearchParams();
+  const wantView = query.get('view'), wantStudent = query.get('student');
+  useEffect(() => {
+    setView(wantView === 'attendance' ? 'attendance' : 'behavior');
+    setStudent(wantStudent ?? '');
+    setTab(wantStudent ? 'record' : wantView === 'cases' ? 'cases' : 'home');
+  }, [wantView, wantStudent]);
   const big = (k: typeof view, label: string) => (
     <button type="button" onClick={() => setView(k)} style={{flex: 1, minHeight: 48, borderRadius: 14, border: `1.5px solid ${t.primary}`, background: view === k ? t.primary : 'white', color: view === k ? 'white' : t.primary, fontFamily: 'inherit', fontWeight: 700, fontSize: 16, cursor: 'pointer'}}>{label}</button>
   );
@@ -34,7 +42,7 @@ function Sections({theme: t, schoolId, school, girls, isAdmin}: {theme: Theme; s
       {big('behavior', 'السلوك والمخالفات')}
       {big('attendance', 'الغياب والمواظبة')}
     </div>
-    {view === 'behavior' ? <Behavior theme={t} schoolId={schoolId} school={school} girls={girls} isAdmin={isAdmin} tab={tab} setTab={setTab} notes={<Followup only="behavior" theme={t} school={school} girls={girls}/>}/> : <Followup only="attendance" theme={t} school={school} girls={girls}/>}
+    {view === 'behavior' ? <Behavior key={student} studentId={student} theme={t} schoolId={schoolId} school={school} girls={girls} isAdmin={isAdmin} tab={tab} setTab={setTab} notes={<Followup only="behavior" theme={t} school={school} girls={girls}/>}/> : <Followup only="attendance" theme={t} school={school} girls={girls}/>}
   </>;
 }
 

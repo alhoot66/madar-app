@@ -9,6 +9,7 @@ import {teacherCanOpenClass} from '../../../lib/my-classes';
 import {parseNames, splitNew} from '../../../lib/names';
 import {StudentComment} from './StudentComment';
 import {normalizePhone, showPhone} from '../../../lib/phone';
+import {IS_TEACHER_APP} from '../../../lib/variant';
 import {HomeLink} from '../../_components/HomeLink';
 
 type Student = {id: string; full_name: string; guardian_phone: string | null};
@@ -197,7 +198,7 @@ function ClassStudents() {
           <ol style={{paddingInlineStart: 22}}>{students.map(s => (
             <li key={s.id} style={{padding: '4px 0'}}>
               <span style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
-                {s.full_name}
+                {canManage && !IS_TEACHER_APP ? <Link href={`/principal/student?id=${s.id}`} style={{color: t.primary, fontWeight: 700}}>{s.full_name}</Link> : s.full_name}
                 <span style={{display: 'flex', gap: 6}}>
                   <button type="button" onClick={() => setPhoneFor({id: s.id, value: s.guardian_phone ? showPhone(s.guardian_phone) : ''})} aria-label={`رقم ولي أمر ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>{s.guardian_phone ? showPhone(s.guardian_phone) : 'رقم ولي الأمر'}</button>
                   <button type="button" onClick={() => setCommentFor(s)} aria-label={`كتابة ملاحظة عن ${s.full_name}`} style={{...smallBtn, minHeight: 32, color: t.primary}}>ملاحظة</button>

@@ -68,6 +68,9 @@ export function responsible(degree: Degree, occ: number): string {
   return 'إدارة المدرسة + لجنة التوجيه الطلابي + الموجه الطلابي + إدارة التعليم';
 }
 
+/** هل تحيل اللائحة هذه المرة للموجه الطلابي؟ */
+export const needsCounselor = (degree: Degree, occ: number) => responsible(degree, occ).includes('الموجه الطلابي');
+
 /** الإجراء الواجب لهذه المرة؛ بعد آخر مرة في اللائحة يُطبّق إجراء آخر مرة. */
 export function getProcedure(stage: Stage, degree: Degree, occ: number): string {
   const obj = PROCEDURES[stage]?.[degree] ?? {};
